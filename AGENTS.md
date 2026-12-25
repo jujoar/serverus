@@ -1,54 +1,56 @@
 # AGENTS.md — Serverus
 
 ## Project Vision
-**Serverus** is a self-hosted platform (*source of truth*) to manage, request, and synchronize rhythm game song libraries across multiple devices.
-- **Initial game (MVP):** Clone Hero.
-- **Planned extensibility:** Beat Saber (and other rhythm games) via per-game libraries and external providers scoped by `game_id`.
+**Serverus** is a self-hosted, single-binary platform (*source of truth*) to manage, request, and synchronize rhythm game song libraries across multiple devices.
+- **Initial game (MVP):** Clone Hero (`game_id = "clone-hero"`).
+- **Planned extensibility:** Beat Saber (and other rhythm games) via per-game directories and external providers scoped by `game_id`.
 
-### Core Components
-1. **Server (`server/`):** Single source of truth. Manages a configurable songs directory per game (e.g., `CLONE_HERO_SONGS_DIR`), indexes the catalog in SQLite with SHA-256 hashes, integrates external song sources via adapters, processes downloads through an async queue, and serves the mobile web app.
-2. **Mobile Web App (`web/`):** Mobile-first PWA served by the Fastify server. Handles user authentication and roles, song search across connected providers, song requests, and live download queue status.
-3. **Sync Client (`client/`):** Runs on secondary PCs/devices (not needed on the server machine itself when `CLONE_HERO_SONGS_DIR` points directly to the game's songs folder). Reads the server manifest and syncs only diffs.
+### Deployment & First-Run Experience
+- **Single Executable (`serverus.exe`):** One binary handles both Server and Client roles, with the React UI embedded via `//go:embed`.
+- **Zero-config Setup Wizard:** Configuration is stored in `config.json` (with optional `.env`/env overrides for development).
+  - If `config.json` is missing (`mode: "unconfigured"`), launching Serverus starts a local HTTP server and opens the browser to `/setup`, letting the user choose **Server** (or Server + Local Play) or **Client**, pick/auto-detect the songs folder, or enter a server URL.
+  - Once configured, subsequent launches start directly in the saved mode.
+- **Same-Machine Optimization:** When Serverus runs on the same PC used to play, pointing the server's `clone-hero` songs directory directly to the game's `Songs` folder eliminates the need to run a separate sync client on that machine.
 
 ---
 
 ## Tech Stack
-- **Monorepo:** npm workspaces (`server/`, `web/`, `client/`, `shared/`).
-- **Backend (`server/`):** Node.js 20+, TypeScript, Fastify, SQLite (`better-sqlite3`), Zod for runtime and environment validation.
-- **Mobile Frontend (`web/`):** React + Vite + TypeScript + Tailwind CSS (served as static assets by Fastify in production).
-- **Sync Client (`client/`):** TypeScript (Node.js CLI) consuming the manifest and file download endpoints.
-- **Shared Types (`shared/`):** Shared TypeScript contracts across server, web, and client.
-- **Testing:** Vitest.
+- **Backend & Sync Client (Go 1.23+):**
+  - Standard library first: `net/http` (using Go 1.22+ method/path routing), `crypto/sha256`, `encoding/json`, `embed`, `testing`.
+  - Database: SQLite via pure-Go driver `modernc.org/sqlite` (no CGO/C++ compiler required on Windows).
+- **Frontend (`web/`):** React + Vite + TypeScript + Tailwind CSS (mobile-first PWA + local `/setup` and client status views), built into static files and embedded into the Go binary for release builds.
 
 ---
 
 ## Architecture & Agent Rules
 1. **Language Convention:**
-   - All code, identifiers, comments, error messages, documentation, and Git commit messages must be written in **English**.
-2. **Multi-game ready without over-engineering:**
-   - Every catalog, download, and manifest entity includes `game_id` (initial value: `"clone-hero"`).
-   - Core endpoints are scoped by game: `GET /api/games/:gameId/manifest`, `GET /api/games/:gameId/songs`.
-   - Do not implement Beat Saber logic yet; only keep the schema and routing ready for future games.
-3. **Provider Adapter Pattern (`SongProvider`):**
-   - External song sources live in `server/src/providers/` and implement a shared interface (`gameId`, `providerId`, `search()`, `download()`).
+   - All code, identifiers, comments, logs, documentation, and Git commit messages must be written in **English**.
+2. **Minimalism & Anti-Bloat (YAGNI):**
+   - Prefer the Go standard library and simple, explicit code over third-party frameworks or abstractions.
+   - Keep files small and focused (ideally < 200 lines) to stay friendly to local LLM context windows.
+   - Never add a Go dependency if stdlib covers the requirement cleanly.
+3. **Multi-Game Ready Without Over-Engineering:**
+   - Every catalog, download, and manifest record includes `game_id` (initial value: `"clone-hero"`).
+   - Game-scoped routes: `GET /api/games/{gameId}/manifest`, `GET /api/games/{gameId}/songs`.
+   - Do not implement Beat Saber logic yet; only keep schema and interfaces ready.
+4. **Provider Adapter Pattern:**
+   - External song sources live in `internal/providers/` implementing a `SongProvider` interface (`GameID()`, `ProviderID()`, `Search(...)`, `Download(...)`).
    - First provider (Phase 2): `enchor.us` for `clone-hero`.
-4. **Asynchronous Downloads:**
-   - Never block an HTTP request with file downloads. Use a SQLite-backed queue with states: `pending`, `downloading`, `completed`, `failed`.
-5. **Versioned Migrations:**
-   - Store SQLite schema migrations in `server/src/db/migrations/` (`001_init.sql`, `002_...sql`) and apply them automatically on server startup.
-6. **Small, Focused Modules:**
-   - Keep files concise (ideally < 200 lines) with clear single responsibilities to stay friendly to local model context limits.
+5. **Asynchronous Downloads:**
+   - Downloads never block HTTP handlers. Process via a SQLite-backed queue (`pending`, `downloading`, `completed`, `failed`) using Go goroutines.
+6. **Versioned Migrations:**
+   - Store SQL migrations in `internal/db/migrations/` (`001_init.sql`, etc.), embedded via `//go:embed` and applied automatically on startup.
 7. **Strict Scope & Verification:**
-   - Work strictly on the active phase. Do not scaffold files for future phases unless explicitly asked.
-   - Write unit tests with Vitest for every new service/route and run `npm test` before marking a task complete.
-   - Never hardcode secrets or machine-specific paths; use `.env` and keep `.env.example` up to date.
+   - Work strictly on the active phase. Do not scaffold files for future phases unless explicitly requested.
+   - Write unit tests with Go's standard `testing` package (`*_test.go`) for every new package/handler and run `go test ./...` before marking any step complete.
+   - Never hardcode secrets or machine-specific paths.
    - Update the Roadmap section in this file whenever a phase is completed.
 
 ---
 
 ## Roadmap
-- [ ] **Phase 1 (Active — Server Core):** npm workspaces + TypeScript + Vitest setup, Fastify server, SQLite with `001_init.sql` (`songs` and `downloads` tables with `game_id`), `clone-hero` directory scanner (supporting `.sng` files and song folders with SHA-256 hashing), and `GET /api/health` + `GET /api/games/:gameId/manifest` endpoints with tests.
-- [ ] **Phase 2 (Providers & Downloads):** `SongProvider` interface, `EnchorProvider` (`enchor.us`), search API, and async download queue with status tracking.
-- [ ] **Phase 3 (Users & Mobile Web App):** Authentication, roles (`admin` / `user`), song request workflow, and mobile-first web UI served by Fastify.
-- [ ] **Phase 4 (Sync Client):** CLI tool comparing local folder against `GET /api/games/:gameId/manifest`, downloading diffs, and verifying SHA-256 checksums.
-- [ ] **Phase 5+ (Expansion):** `beat-saber` provider (BeatSaver) and secure remote access (Tailscale / Cloudflare Tunnel).
+- [ ] **Phase 1 (Active — Server Core & Config):** Go module setup (`go.mod`), `config.json` loader/state (`unconfigured` / `server` / `client`), SQLite setup (`modernc.org/sqlite`) with embedded `001_init.sql` (`songs` and `downloads` tables with `game_id`), `clone-hero` directory scanner (supporting `.sng` files and song folders with SHA-256 hashing), and `net/http` endpoints `GET /api/health`, `GET /api/config/status`, and `GET /api/games/{gameId}/manifest` with `go test ./...`.
+- [ ] **Phase 2 (Providers & Download Queue):** `SongProvider` interface, `EnchorProvider` (`enchor.us`), search endpoint, async goroutine download worker with SQLite queue and progress reporting, and song file download endpoint for clients.
+- [ ] **Phase 3 (Users, Mobile Web App & Setup Wizard):** Auth + roles (`admin` / `user`), song request workflow, React + Vite + Tailwind UI (`web/`) covering the `/setup` wizard, mobile song browser/requests, and download queue status.
+- [ ] **Phase 4 (Sync Client & Single-Binary Build):** Client sync engine comparing local folder against `/api/games/{gameId}/manifest`, downloading diffs with SHA-256 verification, auto-opening browser on startup, and build script embedding `web/dist` via `//go:embed` into a standalone `serverus.exe`.
+- [ ] **Phase 5+ (Expansion):** `beat-saber` provider (BeatSaver) and remote access guide (Tailscale / Cloudflare Tunnel).
