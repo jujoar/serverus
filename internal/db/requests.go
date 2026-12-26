@@ -1,0 +1,133 @@
+package db
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"time"
+)
+
+// Song request statuses.
+const (
+	RequestPending  = "pending"
+	RequestApproved = "approved"
+	RequestDenied   = "denied"
+)
+
+// ErrAlreadyReviewed means the request is no longer pending.
+var ErrAlreadyReviewed = errors.New("song request already reviewed")
+
+const defaultRequestLimit = 100
+
+// SongRequest is a row of the song_requests table.
+type SongRequest struct {
+	ID             string
+	GameID         string
+	ProviderID     string
+	ProviderSongID string
+	Title          string
+	Artist         string
+	Charter        string
+	RequestedBy    int64
+	Status         string
+	ReviewedBy     int64  // 0 is stored as NULL
+	DownloadID     string // empty is stored as NULL
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
+const requestColumns = `id, game_id, provider_id, provider_song_id, title, artist, charter,
+	requested_by, status, COALESCE(reviewed_by, 0), COALESCE(download_id, ''), created_at, updated_at`
+
+func scanRequest(row interface{ Scan(...any) error }) (SongRequest, error) {
+	var r SongRequest
+	err := row.Scan(&r.ID, &r.GameID, &r.ProviderID, &r.ProviderSongID, &r.Title, &r.Artist, &r.Charter,
+		&r.RequestedBy, &r.Status, &r.ReviewedBy, &r.DownloadID, &r.CreatedAt, &r.UpdatedAt)
+	return r, err
+}
+
+// CreateSongRequest inserts a pending request. Status, review fields and
+// timestamps of r are ignored.
+func (d *DB) CreateSongRequest(ctx context.Context, r SongRequest) error {
+	_, err := d.db.ExecContext(ctx, `
+		INSERT INTO song_requests (
+			id, game_id, provider_id, provider_song_id, title, artist, charter, requested_by
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		r.ID, r.GameID, r.ProviderID, r.ProviderSongID, r.Title, r.Artist, r.Charter, r.RequestedBy)
+	if err != nil {
+		return fmt.Errorf("create song request %q: %w", r.ID, err)
+	}
+	return nil
+}
+
+// GetSongRequest returns the request with the given id; the bool is false if none exists.
+func (d *DB) GetSongRequest(ctx context.Context, id string) (SongRequest, bool, error) {
+	r, err := scanRequest(d.db.QueryRowContext(ctx,
+		`SELECT `+requestColumns+` FROM song_requests WHERE id = ?`, id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return SongRequest{}, false, nil
+	}
+	if err != nil {
+		return SongRequest{}, false, fmt.Errorf("get song request %q: %w", id, err)
+	}
+	return r, true, nil
+}
+
+// ListSongRequestsByGame returns up to limit requests, newest first. An empty
+// statusFilter matches every status.
+func (d *DB) ListSongRequestsByGame(ctx context.Context, gameID, statusFilter string, limit int) ([]SongRequest, error) {
+	if limit <= 0 {
+		limit = defaultRequestLimit
+	}
+	rows, err := d.db.QueryContext(ctx, `SELECT `+requestColumns+` FROM song_requests
+		WHERE game_id = ? AND (? = '' OR status = ?)
+		ORDER BY created_at DESC, rowid DESC LIMIT ?`, gameID, statusFilter, statusFilter, limit)
+	if err != nil {
+		return nil, fmt.Errorf("list song requests for %q: %w", gameID, err)
+	}
+	defer rows.Close()
+
+	requests := []SongRequest{}
+	for rows.Next() {
+		r, err := scanRequest(rows)
+		if err != nil {
+			return nil, fmt.Errorf("scan song request: %w", err)
+		}
+		requests = append(requests, r)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate song requests: %w", err)
+	}
+	return requests, nil
+}
+
+// ReviewSongRequest approves or denies a pending request. It returns
+// ErrAlreadyReviewed if the request is not pending, and an error wrapping
+// sql.ErrNoRows if it does not exist.
+func (d *DB) ReviewSongRequest(ctx context.Context, id, status string, reviewerID int64, downloadID string) error {
+	if status != RequestApproved && status != RequestDenied {
+		return fmt.Errorf("review song request %q: invalid status %q", id, status)
+	}
+	res, err := d.db.ExecContext(ctx, `UPDATE song_requests
+		SET status = ?, reviewed_by = ?, download_id = NULLIF(?, ''), updated_at = CURRENT_TIMESTAMP
+		WHERE id = ? AND status = ?`, status, reviewerID, downloadID, id, RequestPending)
+	if err != nil {
+		return fmt.Errorf("review song request %q: %w", id, err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("review song request %q: %w", id, err)
+	}
+	if n > 0 {
+		return nil
+	}
+	_, found, err := d.GetSongRequest(ctx, id)
+	switch {
+	case err != nil:
+		return err
+	case !found:
+		return fmt.Errorf("review song request %q: %w", id, sql.ErrNoRows)
+	}
+	return ErrAlreadyReviewed
+}
