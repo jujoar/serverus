@@ -1,9 +1,7 @@
 package server
 
 import (
-	"encoding/json"
 	"errors"
-	"io"
 	"net/http"
 	"strconv"
 	"strings"
@@ -115,9 +113,7 @@ func (s *server) enqueueDownload(w http.ResponseWriter, r *http.Request) {
 		Artist         string `json:"artist"`
 		Charter        string `json:"charter"`
 	}
-	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxRequestBody))
-	if err != nil || json.Unmarshal(body, &req) != nil {
-		writeError(w, http.StatusBadRequest, "invalid JSON body")
+	if !readJSON(w, r, &req) {
 		return
 	}
 	if strings.TrimSpace(req.ProviderSongID) == "" {

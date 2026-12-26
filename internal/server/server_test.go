@@ -55,7 +55,7 @@ func setup(t *testing.T) (h http.Handler, store *db.DB, root string, ids map[str
 	cfg := &config.Config{Mode: config.ModeServer, Server: &config.ServerConfig{
 		SongsDirs: map[string]string{"clone-hero": root},
 	}}
-	return New(cfg, store), store, root, songIDs(t, store)
+	return asAdmin(t, store, New(cfg, store)), store, root, songIDs(t, store)
 }
 
 func songIDs(t *testing.T, store *db.DB) map[string]string {
@@ -93,7 +93,7 @@ func TestStatusAndManifest(t *testing.T) {
 
 	for url, want := range map[string]string{
 		"/api/health":        `{"status":"ok"}`,
-		"/api/config/status": `{"configured":true,"games":["clone-hero"],"mode":"server"}`,
+		"/api/config/status": `{"configured":true,"games":["clone-hero"],"has_admin":true,"mode":"server"}`,
 	} {
 		rec := request(h, "GET", url)
 		if rec.Code != 200 || strings.TrimSpace(rec.Body.String()) != want {

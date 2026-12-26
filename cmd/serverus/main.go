@@ -92,7 +92,8 @@ func run(configPath, dbPath string) (err error) {
 
 	slog.Info("listening", "url", displayURL(cfg.Server.Host, ln.Addr()))
 	return serve(ctx, ln, server.New(cfg, store,
-		server.WithDownloads(registry, worker), server.WithLogger(logger)))
+		server.WithDownloads(registry, worker), server.WithLogger(logger),
+		server.WithConfigPath(configPath)))
 }
 
 // startWorker runs w until ctx is canceled or the returned function is called.

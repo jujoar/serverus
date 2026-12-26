@@ -95,48 +95,6 @@ func Load(path string) (*Config, error) {
 	return &cfg, nil
 }
 
-// Save writes config to path. Parent directory is created if missing.
-func Save(cfg *Config, path string) error {
-	if cfg.Version == "" {
-		cfg.Version = "dev"
-	}
-	if cfg.Mode == ModeUnconfigured {
-		cfg.Server = &ServerConfig{
-			Port: defaultPort,
-			Host: "localhost",
-		}
-	}
-
-	dir := getDir(path)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return fmt.Errorf("failed to create config directory %q: %w", dir, err)
-	}
-
-	file, err := os.Create(path)
-	if err != nil {
-		return fmt.Errorf("failed to create config file: %w", err)
-	}
-	defer file.Close()
-
-	encoder := json.NewEncoder(file)
-	encoder.SetIndent("", "  ")
-	if err := encoder.Encode(cfg); err != nil {
-		return fmt.Errorf("failed to encode config: %w", err)
-	}
-
-	return nil
-}
-
-// getDir returns the parent directory of a file path.
-func getDir(path string) string {
-	for i := len(path) - 1; i >= 0; i-- {
-		if path[i] == '/' || path[i] == '\\' {
-			return path[:i]
-		}
-	}
-	return "."
-}
-
 // Default returns an unconfigured Config.
 func Default() *Config {
 	return &Config{

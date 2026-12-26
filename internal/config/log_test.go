@@ -24,7 +24,7 @@ func TestLogSettings(t *testing.T) {
 			t.Fatal(err)
 		}
 		// A save and reload must not change the settings.
-		if err := Save(cfg, path); err != nil {
+		if err := Save(path, *cfg); err != nil {
 			t.Fatal(err)
 		}
 		if cfg, err = Load(path); err != nil {

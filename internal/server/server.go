@@ -7,6 +7,8 @@ import (
 	"maps"
 	"net/http"
 	"slices"
+	"sync"
+	"sync/atomic"
 
 	"serverus/internal/config"
 	"serverus/internal/db"
@@ -20,6 +22,10 @@ type server struct {
 	registry *providers.Registry // nil if unavailable
 	worker   *downloader.Worker  // nil if unavailable
 	logger   *slog.Logger
+
+	configPath string // "" disables /api/setup
+	setupMu    sync.Mutex
+	savedMode  atomic.Pointer[config.Mode] // set by /api/setup, pending a restart
 }
 
 type manifestSong struct {
@@ -53,6 +59,11 @@ func WithLogger(logger *slog.Logger) Option {
 	}
 }
 
+// WithConfigPath enables /api/setup, which writes the config file at path.
+func WithConfigPath(path string) Option {
+	return func(s *server) { s.configPath = path }
+}
+
 // New returns the API handler. A game exists when it has a songs directory in cfg.Server.
 func New(cfg *config.Config, store *db.DB, opts ...Option) http.Handler {
 	s := &server{cfg: cfg, store: store, logger: slog.Default()}
@@ -74,12 +85,26 @@ func New(cfg *config.Config, store *db.DB, opts ...Option) http.Handler {
 	}
 	get("/api/health", s.health)
 	get("/api/config/status", s.configStatus)
-	get("/api/games/{gameId}/manifest", s.manifest)
-	get("/api/games/{gameId}/songs/{songId}/download", s.download)
-	get("/api/games/{gameId}/search", s.search)
-	get("/api/games/{gameId}/downloads/{downloadId}", s.getDownload)
-	mux.HandleFunc("GET /api/games/{gameId}/downloads", s.listDownloads)
-	mux.HandleFunc("POST /api/games/{gameId}/downloads", s.enqueueDownload)
+	post := func(pattern string, h http.HandlerFunc) {
+		mux.HandleFunc("POST "+pattern, h)
+		notAllowed(pattern, "POST")
+	}
+	post("/api/setup", s.setup)
+	post("/api/auth/login", s.login)
+	post("/api/auth/logout", s.logout)
+	get("/api/auth/me", s.RequireAuth(s.me))
+	mux.HandleFunc("GET /api/users", s.RequireAdmin(s.listUsers))
+	mux.HandleFunc("POST /api/users", s.RequireAdmin(s.createUser))
+	notAllowed("/api/users", "GET, HEAD, POST")
+	mux.HandleFunc("PATCH /api/users/{userId}", s.RequireAdmin(s.updateUser))
+	notAllowed("/api/users/{userId}", "PATCH")
+
+	get("/api/games/{gameId}/manifest", s.RequireAuth(s.manifest))
+	get("/api/games/{gameId}/songs/{songId}/download", s.RequireAuth(s.download))
+	get("/api/games/{gameId}/search", s.RequireAuth(s.search))
+	get("/api/games/{gameId}/downloads/{downloadId}", s.RequireAuth(s.getDownload))
+	mux.HandleFunc("GET /api/games/{gameId}/downloads", s.RequireAuth(s.listDownloads))
+	mux.HandleFunc("POST /api/games/{gameId}/downloads", s.RequireAdmin(s.enqueueDownload))
 	notAllowed("/api/games/{gameId}/downloads", "GET, HEAD, POST")
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "not found")
@@ -97,11 +122,21 @@ func (s *server) configStatus(w http.ResponseWriter, r *http.Request) {
 	if s.cfg.Server != nil {
 		games = append(games, slices.Sorted(maps.Keys(s.cfg.Server.SongsDirs))...)
 	}
-	writeJSON(w, http.StatusOK, map[string]any{
-		"mode":       s.cfg.Mode,
-		"configured": s.cfg.IsConfigured(),
+	users, err := s.store.CountUsers(r.Context())
+	if err != nil {
+		internalError(w, err)
+		return
+	}
+	status := map[string]any{
+		"mode":       s.mode(),
+		"configured": s.mode() != config.ModeUnconfigured,
 		"games":      games,
-	})
+		"has_admin":  users > 0, // the first user is an admin, who cannot deactivate themselves
+	}
+	if s.savedMode.Load() != nil {
+		status["restart_required"] = true
+	}
+	writeJSON(w, http.StatusOK, status)
 }
 
 func (s *server) manifest(w http.ResponseWriter, r *http.Request) {

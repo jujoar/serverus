@@ -47,7 +47,7 @@ func setupQueue(t *testing.T) (http.Handler, *downloader.Worker) {
 	registry.Register(fakeProvider{})
 	worker := downloader.New(store, registry, dirs)
 	cfg := &config.Config{Mode: config.ModeServer, Server: &config.ServerConfig{SongsDirs: dirs}}
-	return New(cfg, store, WithDownloads(registry, worker)), worker
+	return asAdmin(t, store, New(cfg, store, WithDownloads(registry, worker))), worker
 }
 
 func post(h http.Handler, body string) *httptest.ResponseRecorder {
@@ -149,5 +149,5 @@ func TestDownloadsUnavailable(t *testing.T) {
 	cfg := &config.Config{Mode: config.ModeClient, Server: &config.ServerConfig{
 		SongsDirs: map[string]string{"clone-hero": t.TempDir()},
 	}}
-	wantError(t, New(cfg, store), "GET", gameURL+"downloads", 503)
+	wantError(t, asAdmin(t, store, New(cfg, store)), "GET", gameURL+"downloads", 503)
 }
