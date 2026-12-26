@@ -65,10 +65,12 @@ func ScanDir(gameID, rootDir string) ([]db.Song, error) {
 		if err != nil {
 			return fmt.Errorf("hash %q: %w", p, err)
 		}
+		meta := readSng(fsys, p)
 		songs = append(songs, db.Song{
 			GameID:   gameID,
-			Title:    strings.TrimSuffix(path.Base(p), ext),
-			Artist:   unknownArtist,
+			Title:    firstNonEmpty(meta["name"], strings.TrimSuffix(path.Base(p), ext)),
+			Artist:   firstNonEmpty(meta["artist"], unknownArtist),
+			Charter:  meta["charter"],
 			FileType: "sng",
 			FilePath: p,
 			FileHash: hex.EncodeToString(h.Sum(nil)),

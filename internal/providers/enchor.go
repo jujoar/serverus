@@ -3,7 +3,6 @@ package providers
 import (
 	"bytes"
 	"context"
-	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -15,6 +14,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"serverus/internal/sngmeta"
 )
 
 // EnchorProvider searches and downloads Clone Hero charts from enchor.us.
@@ -86,8 +87,8 @@ func (e *EnchorProvider) Search(ctx context.Context, query string, page int) ([]
 	for _, s := range out.Data {
 		results = append(results, SearchResult{
 			ProviderID: e.ProviderID(), ProviderSongID: s.MD5,
-			Title: stripTags(s.Name), Artist: stripTags(s.Artist), Album: stripTags(s.Album),
-			Genre: stripTags(s.Genre), Year: s.Year, Charter: stripTags(s.Charter),
+			Title: sngmeta.StripTags(s.Name), Artist: sngmeta.StripTags(s.Artist), Album: sngmeta.StripTags(s.Album),
+			Genre: sngmeta.StripTags(s.Genre), Year: s.Year, Charter: sngmeta.StripTags(s.Charter),
 			HasVideo: s.HasVideo, DurationMS: s.SongLength,
 		})
 	}
@@ -128,7 +129,7 @@ func (e *EnchorProvider) Download(ctx context.Context, providerSongID, destDir s
 	if _, err := io.Copy(tmp, src); err != nil {
 		return "", fmt.Errorf("enchor download: %w", err)
 	}
-	meta, err := readSNGMetadata(tmp)
+	meta, err := sngmeta.Read(tmp)
 	if err != nil {
 		return "", fmt.Errorf("enchor download: not a valid .sng: %w", err)
 	}
@@ -162,48 +163,10 @@ func (p *progressReader) Read(b []byte) (int, error) {
 	return n, err
 }
 
-// readSNGMetadata parses the unmasked key/value block at the start of a .sng:
-// "SNGPKG", version u32, xorMask [16], length u64, count u64, then pairs.
-func readSNGMetadata(r io.ReaderAt) (map[string]string, error) {
-	s := io.NewSectionReader(r, 0, 1<<20)
-	var head struct {
-		Magic         [6]byte
-		Version       uint32
-		Mask          [16]byte
-		Length, Count uint64
-	}
-	if err := binary.Read(s, binary.LittleEndian, &head); err != nil || string(head.Magic[:]) != "SNGPKG" {
-		return nil, fmt.Errorf("bad header")
-	}
-	readString := func() (string, error) {
-		var n uint32
-		if err := binary.Read(s, binary.LittleEndian, &n); err != nil || n > 64<<10 {
-			return "", fmt.Errorf("bad metadata")
-		}
-		b := make([]byte, n)
-		_, err := io.ReadFull(s, b)
-		return string(b), err
-	}
-	meta := map[string]string{}
-	for range min(head.Count, 256) {
-		key, err := readString()
-		if err != nil {
-			return nil, err
-		}
-		if meta[key], err = readString(); err != nil {
-			return nil, err
-		}
-	}
-	return meta, nil
-}
-
 var (
-	richTags     = regexp.MustCompile(`(?i)</?(color|size|b|i)\b[^>]*>`)
 	illegalChars = regexp.MustCompile(`[<>:"/\\|?*\x00-\x1f]`)
 	reservedName = regexp.MustCompile(`(?i)^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\.|$)`)
 )
-
-func stripTags(s string) string { return richTags.ReplaceAllString(s, "") }
 
 // songFileName builds a Windows-safe "Artist - Title (Charter).sng".
 func songFileName(meta map[string]string, fallback string) string {
@@ -217,7 +180,7 @@ func songFileName(meta map[string]string, fallback string) string {
 			name += " (" + meta["charter"] + ")"
 		}
 	}
-	name = illegalChars.ReplaceAllString(stripTags(strings.ToValidUTF8(name, "_")), "_")
+	name = illegalChars.ReplaceAllString(sngmeta.StripTags(strings.ToValidUTF8(name, "_")), "_")
 	if runes := []rune(name); len(runes) > 120 {
 		name = string(runes[:120])
 	}
