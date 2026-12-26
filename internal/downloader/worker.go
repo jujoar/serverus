@@ -1,0 +1,152 @@
+// Package downloader processes the SQLite-backed download queue.
+package downloader
+
+import (
+	"context"
+	"crypto/rand"
+	"errors"
+	"fmt"
+	"log"
+	"math"
+	"sync"
+	"time"
+
+	"serverus/internal/db"
+	"serverus/internal/providers"
+	"serverus/internal/scanner"
+)
+
+// ErrAlreadyQueued means the song already has a pending or running download.
+var ErrAlreadyQueued = errors.New("download already queued")
+
+// Worker downloads queued songs one at a time.
+type Worker struct {
+	store        *db.DB
+	registry     *providers.Registry
+	songsDirs    map[string]string // by game ID; read-only once Run starts
+	pollInterval time.Duration
+	notify       chan struct{}
+	enqueueMu    sync.Mutex // makes the duplicate check and insert one step
+}
+
+// New returns a worker; start it with Run.
+func New(store *db.DB, registry *providers.Registry, songsDirs map[string]string) *Worker {
+	return &Worker{
+		store:        store,
+		registry:     registry,
+		songsDirs:    songsDirs,
+		pollInterval: 2 * time.Second,
+		notify:       make(chan struct{}, 1),
+	}
+}
+
+// Notify wakes the worker without blocking.
+func (w *Worker) Notify() {
+	select {
+	case w.notify <- struct{}{}:
+	default:
+	}
+}
+
+// Enqueue adds a pending download for d's game, provider and song. The ID,
+// status, progress and error of d are replaced.
+func (w *Worker) Enqueue(ctx context.Context, d db.Download) (db.Download, error) {
+	w.enqueueMu.Lock()
+	defer w.enqueueMu.Unlock()
+
+	// shortcut: scans the game's whole history, add an indexed query when it grows large.
+	existing, err := w.store.ListDownloadsByGame(ctx, d.GameID, math.MaxInt32)
+	if err != nil {
+		return db.Download{}, err
+	}
+	for _, e := range existing {
+		active := e.Status == db.StatusPending || e.Status == db.StatusDownloading
+		if active && e.ProviderID == d.ProviderID && e.ProviderSongID == d.ProviderSongID {
+			return db.Download{}, ErrAlreadyQueued
+		}
+	}
+
+	d.ID, d.Status, d.Progress, d.ErrorMessage = rand.Text(), db.StatusPending, 0, ""
+	if err := w.store.CreateDownload(ctx, d); err != nil {
+		return db.Download{}, err
+	}
+	w.Notify()
+	created, _, err := w.store.GetDownload(ctx, d.ID) // for the database timestamps
+	return created, err
+}
+
+// Run processes the queue until ctx is cancelled, then returns nil.
+func (w *Worker) Run(ctx context.Context) error {
+	if _, err := w.store.ResetStaleDownloads(ctx); err != nil {
+		if ctx.Err() != nil {
+			return nil
+		}
+		return err
+	}
+	ticker := time.NewTicker(w.pollInterval)
+	defer ticker.Stop()
+
+	for ctx.Err() == nil {
+		job, ok, err := w.store.ClaimNextPendingDownload(ctx)
+		if err != nil && ctx.Err() == nil {
+			log.Printf("downloader: claim: %v", err)
+		}
+		if ok {
+			w.processOne(ctx, job)
+			continue
+		}
+		select {
+		case <-ctx.Done():
+		case <-w.notify:
+		case <-ticker.C:
+		}
+	}
+	return nil
+}
+
+func (w *Worker) processOne(ctx context.Context, job db.Download) {
+	err := w.download(ctx, job)
+	if err == nil || ctx.Err() != nil {
+		return // on shutdown the row stays downloading and is requeued at startup
+	}
+	log.Printf("downloader: job %s failed: %v", job.ID, err)
+	if err := w.store.FailDownload(ctx, job.ID, err.Error()); err != nil {
+		log.Printf("downloader: %v", err)
+	}
+}
+
+func (w *Worker) download(ctx context.Context, job db.Download) error {
+	provider, ok := w.registry.Get(job.GameID, job.ProviderID)
+	if !ok {
+		return fmt.Errorf("no provider %q for game %q", job.ProviderID, job.GameID)
+	}
+	destDir := w.songsDirs[job.GameID]
+	if destDir == "" {
+		return fmt.Errorf("no songs directory configured for game %q", job.GameID)
+	}
+
+	last := 0
+	_, err := provider.Download(ctx, job.ProviderSongID, destDir, func(percent int) {
+		if percent <= last || (percent-last < 5 && percent < 100) {
+			return
+		}
+		last = percent
+		if err := w.store.UpdateDownloadProgress(ctx, job.ID, percent); err != nil {
+			log.Printf("downloader: %v", err)
+		}
+	})
+	if err != nil {
+		return err
+	}
+
+	// The file is in place: record it even if shutdown starts now, so that
+	// the next startup does not download a second copy.
+	ctx = context.WithoutCancel(ctx)
+	if _, err := scanner.ScanAndSync(ctx, w.store, job.GameID, destDir); err != nil {
+		return fmt.Errorf("index downloaded song: %w", err)
+	}
+	if err := w.store.CompleteDownload(ctx, job.ID); err != nil {
+		log.Printf("downloader: %v", err)
+	}
+	return nil
+}
