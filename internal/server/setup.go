@@ -1,6 +1,7 @@
 package server
 
 import (
+	"cmp"
 	"mime"
 	"net/http"
 	"strings"
@@ -26,27 +27,43 @@ func (s *server) mode() config.Mode {
 	return s.cfg.Mode
 }
 
+// setupAllowed reports whether setup is still open, writing the error response if not.
+func (s *server) setupAllowed(w http.ResponseWriter, r *http.Request) bool {
+	users, err := s.store.CountUsers(r.Context())
+	if err != nil {
+		internalError(w, err)
+		return false
+	}
+	if s.mode() != config.ModeUnconfigured && users > 0 {
+		writeError(w, http.StatusConflict, "setup already completed")
+		return false
+	}
+	return true
+}
+
+// requireJSON rejects other content types: JSON forces a CORS preflight, so
+// other web pages cannot call the setup endpoints.
+func requireJSON(w http.ResponseWriter, r *http.Request) bool {
+	if t, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || t != "application/json" {
+		writeError(w, http.StatusUnsupportedMediaType, "Content-Type must be application/json")
+		return false
+	}
+	return true
+}
+
 // setup writes the config file and, in server mode, creates the first admin.
 //
 // The running config is deliberately left untouched: library scanning and the
 // download worker are wired at startup, so the new settings apply after a
 // restart. The response says so with restart_required.
 func (s *server) setup(w http.ResponseWriter, r *http.Request) {
-	// Requiring JSON forces a CORS preflight, so other web pages cannot run setup.
-	if t, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || t != "application/json" {
-		writeError(w, http.StatusUnsupportedMediaType, "Content-Type must be application/json")
+	if !requireJSON(w, r) {
 		return
 	}
 	s.setupMu.Lock()
 	defer s.setupMu.Unlock()
 
-	users, err := s.store.CountUsers(r.Context())
-	if err != nil {
-		internalError(w, err)
-		return
-	}
-	if s.mode() != config.ModeUnconfigured && users > 0 {
-		writeError(w, http.StatusConflict, "setup already completed")
+	if !s.setupAllowed(w, r) {
 		return
 	}
 	if s.configPath == "" {
@@ -73,6 +90,11 @@ func (s *server) setup(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if req.Server != nil {
+			if old := cfg.Server; old != nil { // keep what the wizard does not send
+				req.Server.Port = cmp.Or(req.Server.Port, old.Port)
+				req.Server.Host = cmp.Or(req.Server.Host, old.Host)
+				req.Server.LocalPlay = cmp.Or(req.Server.LocalPlay, old.LocalPlay)
+			}
 			cfg.Server = req.Server
 		}
 		if cfg.Server == nil {

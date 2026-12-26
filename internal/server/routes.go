@@ -22,6 +22,8 @@ func (s *server) routes() *http.ServeMux {
 	handle("GET", "/api/health", s.health)
 	handle("GET", "/api/config/status", s.configStatus)
 	handle("POST", "/api/setup", s.setup)
+	handle("GET", "/api/setup/defaults", s.localSetup(s.setupDefaults))
+	handle("POST", "/api/setup/browse-folder", s.localSetup(s.browseFolder))
 	handle("POST", "/api/auth/login", s.login)
 	handle("POST", "/api/auth/logout", s.logout)
 	handle("GET", "/api/auth/me", s.RequireAuth(s.me))

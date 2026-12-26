@@ -7,3 +7,7 @@ config.json
 skills-lock.json
 *.log
 *.log.*
+
+# Frontend
+web/node_modules/
+web/dist/

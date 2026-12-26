@@ -1,6 +1,7 @@
 package config
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -94,9 +95,9 @@ func Load(path string) (*Config, error) {
 		cfg.Mode = ModeUnconfigured
 	}
 
-	if cfg.Server != nil && (cfg.Server.Port == 0 || cfg.Server.Host == "") {
-		cfg.Server.Port = defaultPort
-		cfg.Server.Host = "localhost"
+	if cfg.Server != nil {
+		cfg.Server.Port = cmp.Or(cfg.Server.Port, defaultPort)
+		cfg.Server.Host = cmp.Or(cfg.Server.Host, "localhost")
 	}
 
 	return &cfg, nil

@@ -23,10 +23,12 @@ type server struct {
 	worker   *downloader.Worker  // nil if unavailable
 	logger   *slog.Logger
 
-	configPath string // "" disables /api/setup
-	setupMu    sync.Mutex
-	reviewMu   sync.Mutex                  // one song request review at a time
-	savedMode  atomic.Pointer[config.Mode] // set by /api/setup, pending a restart
+	configPath  string       // "" disables /api/setup
+	pickFolder  folderPicker // nil if this OS has no folder dialog
+	installDirs func() []string
+	setupMu     sync.Mutex
+	reviewMu    sync.Mutex                  // one song request review at a time
+	savedMode   atomic.Pointer[config.Mode] // set by /api/setup, pending a restart
 }
 
 type manifestSong struct {
@@ -67,7 +69,8 @@ func WithConfigPath(path string) Option {
 
 // New returns the API handler. A game exists when it has a songs directory in cfg.Server.
 func New(cfg *config.Config, store *db.DB, opts ...Option) http.Handler {
-	s := &server{cfg: cfg, store: store, logger: slog.Default()}
+	s := &server{cfg: cfg, store: store, logger: slog.Default(), pickFolder: nativeFolderPicker,
+		installDirs: cloneHeroInstallDirs}
 	for _, opt := range opts {
 		opt(s)
 	}
