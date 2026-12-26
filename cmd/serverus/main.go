@@ -6,7 +6,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"log"
+	"log/slog"
 	"maps"
 	"net"
 	"net/http"
@@ -20,6 +20,7 @@ import (
 	"serverus/internal/config"
 	"serverus/internal/db"
 	"serverus/internal/downloader"
+	"serverus/internal/logging"
 	"serverus/internal/providers"
 	"serverus/internal/scanner"
 	"serverus/internal/server"
@@ -33,15 +34,29 @@ func main() {
 	flag.Parse()
 
 	if err := run(*configPath, *dbPath); err != nil {
-		log.Fatalf("serverus: %v", err)
+		fmt.Fprintf(os.Stderr, "serverus: %v\n", err)
+		os.Exit(1)
 	}
 }
 
-func run(configPath, dbPath string) error {
+func run(configPath, dbPath string) (err error) {
 	cfg, err := loadConfig(configPath)
 	if err != nil {
 		return err
 	}
+
+	logger, logFile, err := logging.New(cfg.LogLevel, cfg.LogFilePath(), logging.DefaultMaxBytes)
+	if err != nil {
+		return fmt.Errorf("init logging: %w", err)
+	}
+	defer logFile.Close() // deferred first, so it closes after everything that logs
+	slog.SetDefault(logger)
+	defer func() {
+		if err != nil {
+			slog.Error("serverus failed", "err", err)
+		}
+	}()
+	warnConfig(cfg)
 
 	store, err := db.Open(dbPath)
 	if err != nil {
@@ -56,7 +71,7 @@ func run(configPath, dbPath string) error {
 	}
 	defer ln.Close()
 
-	log.Printf("mode: %s", cfg.Mode)
+	slog.Info("starting", "mode", cfg.Mode)
 	syncLibraries(store, cfg.Server.SongsDirs)
 
 	// Registered after the scan, so Ctrl+C during a long scan still kills the process.
@@ -70,12 +85,14 @@ func run(configPath, dbPath string) error {
 	var worker *downloader.Worker
 	if cfg.Mode == config.ModeServer {
 		worker = downloader.New(store, registry, cfg.Server.SongsDirs)
+		worker.Logger = logger
 		// Deferred after store.Close, so the worker exits before the database closes.
 		defer startWorker(ctx, worker)()
 	}
 
-	log.Printf("listening on %s", displayURL(cfg.Server.Host, ln.Addr()))
-	return serve(ctx, ln, server.New(cfg, store, server.WithDownloads(registry, worker)))
+	slog.Info("listening", "url", displayURL(cfg.Server.Host, ln.Addr()))
+	return serve(ctx, ln, server.New(cfg, store,
+		server.WithDownloads(registry, worker), server.WithLogger(logger)))
 }
 
 // startWorker runs w until ctx is canceled or the returned function is called.
@@ -86,7 +103,7 @@ func startWorker(ctx context.Context, w *downloader.Worker) (stop func()) {
 	go func() {
 		defer close(done)
 		if err := w.Run(workerCtx); err != nil {
-			log.Printf("ERROR: download worker stopped: %v", err)
+			slog.Error("download worker stopped", "err", err)
 		}
 	}()
 	return func() {
@@ -114,26 +131,30 @@ func loadConfig(path string) (*config.Config, error) {
 	if cfg.Mode != config.ModeServer {
 		cfg.Server.SongsDirs = nil
 	}
+	return cfg, nil
+}
+
+// warnConfig is separate from loadConfig because the logger depends on the config.
+func warnConfig(cfg *config.Config) {
 	if cfg.Mode == config.ModeClient {
-		log.Print("client mode is not implemented yet; only the status endpoints are useful")
+		slog.Warn("client mode is not implemented yet; only the status endpoints are useful")
 	}
 	if cfg.Mode == config.ModeServer && len(cfg.Server.SongsDirs) == 0 {
-		log.Print("warning: server mode without any songs_dirs")
+		slog.Warn("server mode without any songs_dirs")
 	}
-	return cfg, nil
 }
 
 // syncLibraries scans every game directory. A failure is logged and leaves that
 // game's previously stored songs untouched.
 func syncLibraries(store *db.DB, dirs map[string]string) {
 	for _, gameID := range slices.Sorted(maps.Keys(dirs)) {
-		log.Printf("%s: scanning %q", gameID, dirs[gameID])
+		slog.Info("scanning library", "game_id", gameID, "dir", dirs[gameID])
 		n, err := scanner.ScanAndSync(context.Background(), store, gameID, dirs[gameID])
 		if err != nil {
-			log.Printf("ERROR: %s: scan failed: %v", gameID, err)
+			slog.Error("scan failed", "game_id", gameID, "err", err)
 			continue
 		}
-		log.Printf("%s: synced %d songs", gameID, n)
+		slog.Info("library synced", "game_id", gameID, "songs", n)
 	}
 }
 
@@ -153,6 +174,7 @@ func serve(ctx context.Context, ln net.Listener, handler http.Handler) error {
 		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       2 * time.Minute,
+		ErrorLog:          slog.NewLogLogger(slog.Default().Handler(), slog.LevelError),
 	}
 	errc := make(chan error, 1)
 	go func() { errc <- srv.Serve(ln) }()
@@ -163,11 +185,11 @@ func serve(ctx context.Context, ln net.Listener, handler http.Handler) error {
 	case <-ctx.Done():
 	}
 
-	log.Print("shutting down")
+	slog.Info("shutting down")
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancel()
 	if err := srv.Shutdown(shutdownCtx); errors.Is(err, context.DeadlineExceeded) {
-		log.Print("shutdown timed out, closing open connections")
+		slog.Warn("shutdown timed out, closing open connections")
 		return srv.Close()
 	} else if err != nil {
 		return fmt.Errorf("shutdown: %w", err)

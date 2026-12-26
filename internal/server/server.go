@@ -3,7 +3,7 @@ package server
 
 import (
 	"encoding/json"
-	"log"
+	"log/slog"
 	"maps"
 	"net/http"
 	"slices"
@@ -19,6 +19,7 @@ type server struct {
 	store    *db.DB
 	registry *providers.Registry // nil if unavailable
 	worker   *downloader.Worker  // nil if unavailable
+	logger   *slog.Logger
 }
 
 type manifestSong struct {
@@ -43,9 +44,18 @@ func WithDownloads(registry *providers.Registry, worker *downloader.Worker) Opti
 	return func(s *server) { s.registry, s.worker = registry, worker }
 }
 
+// WithLogger sets the request and error logger; nil keeps slog.Default().
+func WithLogger(logger *slog.Logger) Option {
+	return func(s *server) {
+		if logger != nil {
+			s.logger = logger
+		}
+	}
+}
+
 // New returns the API handler. A game exists when it has a songs directory in cfg.Server.
 func New(cfg *config.Config, store *db.DB, opts ...Option) http.Handler {
-	s := &server{cfg: cfg, store: store}
+	s := &server{cfg: cfg, store: store, logger: slog.Default()}
 	for _, opt := range opts {
 		opt(s)
 	}
@@ -74,7 +84,7 @@ func New(cfg *config.Config, store *db.DB, opts ...Option) http.Handler {
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "not found")
 	})
-	return mux
+	return logRequests(s.logger, recoverPanics(s.logger, mux))
 }
 
 func (s *server) health(w http.ResponseWriter, r *http.Request) {
@@ -132,7 +142,7 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	if err := json.NewEncoder(w).Encode(v); err != nil {
-		log.Printf("write response: %v", err)
+		slog.Warn("write response", "err", err)
 	}
 }
 
@@ -140,8 +150,12 @@ func writeError(w http.ResponseWriter, status int, message string) {
 	writeJSON(w, status, map[string]string{"error": message})
 }
 
-// internalError logs the cause and hides it from the client.
+// internalError hides the cause from the client and adds it to the request log.
 func internalError(w http.ResponseWriter, err error) {
-	log.Printf("internal error: %v", err)
+	if rec, ok := w.(*recorder); ok {
+		rec.err = err
+	} else {
+		slog.Error("internal error", "err", err)
+	}
 	writeError(w, http.StatusInternalServerError, "internal server error")
 }

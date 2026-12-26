@@ -4,11 +4,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"strconv"
-	"strings"
 )
 
-const defaultPort = 8080
+const (
+	defaultPort     = 8080
+	defaultLogLevel = "info"
+	defaultLogFile  = "serverus.log"
+)
 
 // Mode represents application mode.
 type Mode string
@@ -25,6 +27,17 @@ type Config struct {
 	Mode    Mode          `json:"mode"`
 	Server  *ServerConfig `json:"server,omitempty"`
 	Client  *ClientConfig `json:"client,omitempty"`
+
+	LogLevel string  `json:"log_level,omitempty"` // debug, info, warn or error
+	LogFile  *string `json:"log_file,omitempty"`  // nil: default; "": no file
+}
+
+// LogFilePath returns the log file to write, or "" for none.
+func (cfg *Config) LogFilePath() string {
+	if cfg.LogFile == nil {
+		return defaultLogFile
+	}
+	return *cfg.LogFile
 }
 
 // ServerConfig is for server-side mode.
@@ -48,7 +61,7 @@ func Load(path string) (*Config, error) {
 
 	file, err := os.Open(path)
 	if os.IsNotExist(err) {
-		return &Config{Version: "dev", Mode: ModeUnconfigured}, nil
+		return &Config{Version: "dev", Mode: ModeUnconfigured, LogLevel: defaultLogLevel}, nil
 	}
 	if err != nil {
 		return nil, fmt.Errorf("failed to open config file: %w", err)
@@ -63,6 +76,10 @@ func Load(path string) (*Config, error) {
 
 	if cfg.Version == "" {
 		cfg.Version = "dev"
+	}
+
+	if cfg.LogLevel == "" {
+		cfg.LogLevel = defaultLogLevel
 	}
 
 	// Ensure required fields
@@ -123,80 +140,11 @@ func getDir(path string) string {
 // Default returns an unconfigured Config.
 func Default() *Config {
 	return &Config{
-		Version: "dev",
-		Mode:    ModeUnconfigured,
-		Server:  &ServerConfig{Port: defaultPort, Host: "localhost"},
-		Client:  &ClientConfig{}, // Client config exists but can be null-like if not set
-	}
-}
-
-// EnvOverride reads optional environment variables to override config.
-func (cfg *Config) EnvOverride() {
-	if cfg.Server == nil {
-		return
-	}
-
-	envPort, _ := readEnv("SERVERUS_PORT")
-	if envPort != "" {
-		port, err := parseInt(envPort)
-		if err == nil && port > 0 {
-			cfg.Server.Port = port
-		}
-	}
-
-	envHost, _ := readEnv("SERVERUS_HOST")
-	if envHost != "" {
-		cfg.Server.Host = envHost
-	}
-
-	envSongsDirs, _ := readEnv("SERVERUS_SONGS_DIRS")
-	if envSongsDirs != "" && cfg.Server.SongsDirs == nil {
-		cfg.Server.SongsDirs = make(map[string]string)
-	} else if envSongsDirs != "" {
-		loadJSONMap(envSongsDirs, &cfg.Server.SongsDirs)
-	}
-
-	if cfg.Client == nil {
-		cfg.Client = &ClientConfig{}
-	}
-
-	envServerURL, _ := readEnv("SERVERUS_SERVER_URL")
-	if envServerURL != "" {
-		cfg.Client.ServerURL = envServerURL
-	}
-
-	envSongsDirs, _ = readEnv("SERVERUS_SONGS_DIRS") // Also for client (same var name per design)
-	if envSongsDirs != "" && cfg.Client.SongsDirs == nil {
-		cfg.Client.SongsDirs = make(map[string]string)
-	} else if envSongsDirs != "" {
-		loadJSONMap(envSongsDirs, &cfg.Client.SongsDirs)
-	}
-}
-
-func readEnv(name string) (string, bool) {
-	v, ok := os.LookupEnv(name)
-	return v, ok
-}
-
-func parseInt(v string) (int, error) {
-	if len(v) > 10 { // guard against huge numbers
-		return 0, fmt.Errorf("value too large")
-	}
-	n, err := strconv.Atoi(v)
-	return n, err
-}
-
-func loadJSONMap(jsonStr string, dst *map[string]string) {
-	if jsonStr == "" || dst == nil || *dst == nil {
-		return
-	}
-	var tmp map[string]string
-	decoder := json.NewDecoder(strings.NewReader(jsonStr))
-	if err := decoder.Decode(&tmp); err != nil {
-		return
-	}
-	for k, v := range tmp {
-		(*dst)[k] = v
+		Version:  "dev",
+		Mode:     ModeUnconfigured,
+		LogLevel: defaultLogLevel,
+		Server:   &ServerConfig{Port: defaultPort, Host: "localhost"},
+		Client:   &ClientConfig{}, // Client config exists but can be null-like if not set
 	}
 }
 

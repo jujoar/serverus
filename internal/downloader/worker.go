@@ -6,8 +6,9 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
-	"log"
+	"log/slog"
 	"math"
+	"runtime/debug"
 	"sync"
 	"time"
 
@@ -21,6 +22,7 @@ var ErrAlreadyQueued = errors.New("download already queued")
 
 // Worker downloads queued songs one at a time.
 type Worker struct {
+	Logger       *slog.Logger // set before Run; New uses slog.Default()
 	store        *db.DB
 	registry     *providers.Registry
 	songsDirs    map[string]string // by game ID; read-only once Run starts
@@ -32,6 +34,7 @@ type Worker struct {
 // New returns a worker; start it with Run.
 func New(store *db.DB, registry *providers.Registry, songsDirs map[string]string) *Worker {
 	return &Worker{
+		Logger:       slog.Default(),
 		store:        store,
 		registry:     registry,
 		songsDirs:    songsDirs,
@@ -77,11 +80,15 @@ func (w *Worker) Enqueue(ctx context.Context, d db.Download) (db.Download, error
 
 // Run processes the queue until ctx is cancelled, then returns nil.
 func (w *Worker) Run(ctx context.Context) error {
-	if _, err := w.store.ResetStaleDownloads(ctx); err != nil {
+	stale, err := w.store.ResetStaleDownloads(ctx)
+	if err != nil {
 		if ctx.Err() != nil {
 			return nil
 		}
 		return err
+	}
+	if stale > 0 {
+		w.Logger.Info("requeued stale downloads", "count", stale)
 	}
 	ticker := time.NewTicker(w.pollInterval)
 	defer ticker.Stop()
@@ -89,7 +96,7 @@ func (w *Worker) Run(ctx context.Context) error {
 	for ctx.Err() == nil {
 		job, ok, err := w.store.ClaimNextPendingDownload(ctx)
 		if err != nil && ctx.Err() == nil {
-			log.Printf("downloader: claim: %v", err)
+			w.Logger.Error("claim download", "err", err)
 		}
 		if ok {
 			w.processOne(ctx, job)
@@ -105,17 +112,31 @@ func (w *Worker) Run(ctx context.Context) error {
 }
 
 func (w *Worker) processOne(ctx context.Context, job db.Download) {
-	err := w.download(ctx, job)
+	logger := w.Logger.With("download_id", job.ID, "game_id", job.GameID, "provider_id", job.ProviderID)
+	logger.Info("download started")
+	// A provider panic must not kill the process. The job fails even during
+	// shutdown, so that it is not requeued to panic again at the next startup.
+	defer func() {
+		if p := recover(); p != nil {
+			logger.Error("download panicked", "panic", p, "stack", string(debug.Stack()))
+			w.fail(context.WithoutCancel(ctx), logger, job.ID, fmt.Sprintf("panic: %v", p))
+		}
+	}()
+	err := w.download(ctx, logger, job)
 	if err == nil || ctx.Err() != nil {
 		return // on shutdown the row stays downloading and is requeued at startup
 	}
-	log.Printf("downloader: job %s failed: %v", job.ID, err)
-	if err := w.store.FailDownload(ctx, job.ID, err.Error()); err != nil {
-		log.Printf("downloader: %v", err)
+	logger.Error("download failed", "err", err)
+	w.fail(ctx, logger, job.ID, err.Error())
+}
+
+func (w *Worker) fail(ctx context.Context, logger *slog.Logger, id, message string) {
+	if err := w.store.FailDownload(ctx, id, message); err != nil {
+		logger.Error("record download failure", "err", err)
 	}
 }
 
-func (w *Worker) download(ctx context.Context, job db.Download) error {
+func (w *Worker) download(ctx context.Context, logger *slog.Logger, job db.Download) error {
 	provider, ok := w.registry.Get(job.GameID, job.ProviderID)
 	if !ok {
 		return fmt.Errorf("no provider %q for game %q", job.ProviderID, job.GameID)
@@ -132,7 +153,7 @@ func (w *Worker) download(ctx context.Context, job db.Download) error {
 		}
 		last = percent
 		if err := w.store.UpdateDownloadProgress(ctx, job.ID, percent); err != nil {
-			log.Printf("downloader: %v", err)
+			logger.Error("update download progress", "err", err)
 		}
 	})
 	if err != nil {
@@ -146,7 +167,9 @@ func (w *Worker) download(ctx context.Context, job db.Download) error {
 		return fmt.Errorf("index downloaded song: %w", err)
 	}
 	if err := w.store.CompleteDownload(ctx, job.ID); err != nil {
-		log.Printf("downloader: %v", err)
+		logger.Error("record download completion", "err", err)
+		return nil
 	}
+	logger.Info("download completed")
 	return nil
 }

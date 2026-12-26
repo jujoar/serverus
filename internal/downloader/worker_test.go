@@ -1,10 +1,13 @@
 package downloader
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -176,6 +179,31 @@ func TestFailureDoesNotStopWorker(t *testing.T) {
 		t.Errorf("unknown provider = %+v", got)
 	}
 	enqueue(t, w, "bad") // a failed download may be retried
+}
+
+func TestPanicFailsJobAndWorkerContinues(t *testing.T) {
+	w, store, _ := setup(t, fakeProvider{func(ctx context.Context, id, dir string, p providers.ProgressFunc) (string, error) {
+		if id == "bad" {
+			panic("kaboom")
+		}
+		return writeSNG(ctx, id, dir, p)
+	}})
+	var logs bytes.Buffer
+	w.Logger = slog.New(slog.NewTextHandler(&logs, nil))
+	bad := enqueue(t, w, "bad")
+	good := enqueue(t, w, "good")
+	stop := start(t, w)
+
+	waitStatus(t, store, good.ID, db.StatusCompleted)
+	if got := get(t, store, bad.ID); got.Status != db.StatusFailed || got.ErrorMessage != "panic: kaboom" {
+		t.Errorf("bad = %+v", got)
+	}
+	stop() // the buffer is safe to read once the worker has exited
+	for _, want := range []string{"level=ERROR", "download_id=" + bad.ID, "panic=kaboom", "stack="} {
+		if !strings.Contains(logs.String(), want) {
+			t.Errorf("logs miss %q: %s", want, logs.String())
+		}
+	}
 }
 
 func TestStaleDownloadRecovered(t *testing.T) {

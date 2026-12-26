@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -88,7 +87,7 @@ func (s *server) search(w http.ResponseWriter, r *http.Request) {
 	}
 	results, err := p.Search(r.Context(), query, page)
 	if err != nil {
-		log.Printf("search %s: %v", p.ProviderID(), err)
+		s.logger.Error("provider search failed", "game_id", gameID, "provider_id", p.ProviderID(), "err", err)
 		writeError(w, http.StatusBadGateway, "provider search failed")
 		return
 	}
