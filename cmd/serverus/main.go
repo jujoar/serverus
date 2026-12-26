@@ -19,6 +19,8 @@ import (
 
 	"serverus/internal/config"
 	"serverus/internal/db"
+	"serverus/internal/downloader"
+	"serverus/internal/providers"
 	"serverus/internal/scanner"
 	"serverus/internal/server"
 )
@@ -62,8 +64,35 @@ func run(configPath, dbPath string) error {
 	defer stop()
 	context.AfterFunc(ctx, stop) // a second Ctrl+C forces the exit
 
+	registry := providers.NewRegistry()
+	registry.Register(providers.NewEnchorProvider())
+
+	var worker *downloader.Worker
+	if cfg.Mode == config.ModeServer {
+		worker = downloader.New(store, registry, cfg.Server.SongsDirs)
+		// Deferred after store.Close, so the worker exits before the database closes.
+		defer startWorker(ctx, worker)()
+	}
+
 	log.Printf("listening on %s", displayURL(cfg.Server.Host, ln.Addr()))
-	return serve(ctx, ln, server.New(cfg, store))
+	return serve(ctx, ln, server.New(cfg, store, server.WithDownloads(registry, worker)))
+}
+
+// startWorker runs w until ctx is canceled or the returned function is called.
+// That function returns once the worker has exited.
+func startWorker(ctx context.Context, w *downloader.Worker) (stop func()) {
+	workerCtx, cancel := context.WithCancel(ctx)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		if err := w.Run(workerCtx); err != nil {
+			log.Printf("ERROR: download worker stopped: %v", err)
+		}
+	}()
+	return func() {
+		cancel()
+		<-done
+	}
 }
 
 // loadConfig returns the config with cfg.Server always set. Songs directories are

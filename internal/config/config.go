@@ -21,23 +21,23 @@ const (
 
 // Config holds Serverus configuration.
 type Config struct {
-	Version   string                `json:"version"`
-	Mode      Mode                  `json:"mode"`
-	Server    *ServerConfig         `json:"server,omitempty"`
-	Client    *ClientConfig         `json:"client,omitempty"`
+	Version string        `json:"version"`
+	Mode    Mode          `json:"mode"`
+	Server  *ServerConfig `json:"server,omitempty"`
+	Client  *ClientConfig `json:"client,omitempty"`
 }
 
 // ServerConfig is for server-side mode.
 type ServerConfig struct {
-	Port        int                    `json:"port"`
-	Host        string                 `json:"host"`
-	SongsDirs   map[string]string      `json:"songs_dirs"` // e.g., "clone-hero": "C:/Games/Clone Hero/Songs"
+	Port      int               `json:"port"`
+	Host      string            `json:"host"`
+	SongsDirs map[string]string `json:"songs_dirs"` // e.g., "clone-hero": "C:/Games/Clone Hero/Songs"
 }
 
 // ClientConfig is for client-side mode.
 type ClientConfig struct {
-	ServerURL  string                  `json:"server_url"`
-	SongsDirs  map[string]string       `json:"songs_dirs"` // per-game local sync folders (e.g., "clone-hero": "C:/MySyncFolder")
+	ServerURL string            `json:"server_url"`
+	SongsDirs map[string]string `json:"songs_dirs"` // per-game local sync folders (e.g., "clone-hero": "C:/MySyncFolder")
 }
 
 // Load reads config from path. If file does not exist, returns unconfigured state.

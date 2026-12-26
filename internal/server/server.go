@@ -10,11 +10,15 @@ import (
 
 	"serverus/internal/config"
 	"serverus/internal/db"
+	"serverus/internal/downloader"
+	"serverus/internal/providers"
 )
 
 type server struct {
-	cfg   *config.Config
-	store *db.DB
+	cfg      *config.Config
+	store    *db.DB
+	registry *providers.Registry // nil if unavailable
+	worker   *downloader.Worker  // nil if unavailable
 }
 
 type manifestSong struct {
@@ -31,23 +35,42 @@ type manifestSong struct {
 	FileSize int64  `json:"file_size"` // uncompressed bytes on disk, not the archive size
 }
 
+// Option adds an optional dependency to the server.
+type Option func(*server)
+
+// WithDownloads enables provider search and the download queue. Either may be nil.
+func WithDownloads(registry *providers.Registry, worker *downloader.Worker) Option {
+	return func(s *server) { s.registry, s.worker = registry, worker }
+}
+
 // New returns the API handler. A game exists when it has a songs directory in cfg.Server.
-func New(cfg *config.Config, store *db.DB) http.Handler {
+func New(cfg *config.Config, store *db.DB, opts ...Option) http.Handler {
 	s := &server{cfg: cfg, store: store}
+	for _, opt := range opts {
+		opt(s)
+	}
 	mux := http.NewServeMux()
 
-	get := func(pattern string, h http.HandlerFunc) {
-		mux.HandleFunc("GET "+pattern, h)
-		// The method-less pattern catches other methods so the 405 is JSON.
+	// The method-less pattern catches other methods so the 405 is JSON.
+	notAllowed := func(pattern, allow string) {
 		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Allow", "GET, HEAD")
+			w.Header().Set("Allow", allow)
 			writeError(w, http.StatusMethodNotAllowed, "method not allowed")
 		})
+	}
+	get := func(pattern string, h http.HandlerFunc) {
+		mux.HandleFunc("GET "+pattern, h)
+		notAllowed(pattern, "GET, HEAD")
 	}
 	get("/api/health", s.health)
 	get("/api/config/status", s.configStatus)
 	get("/api/games/{gameId}/manifest", s.manifest)
 	get("/api/games/{gameId}/songs/{songId}/download", s.download)
+	get("/api/games/{gameId}/search", s.search)
+	get("/api/games/{gameId}/downloads/{downloadId}", s.getDownload)
+	mux.HandleFunc("GET /api/games/{gameId}/downloads", s.listDownloads)
+	mux.HandleFunc("POST /api/games/{gameId}/downloads", s.enqueueDownload)
+	notAllowed("/api/games/{gameId}/downloads", "GET, HEAD, POST")
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "not found")
 	})
