@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"serverus/internal/auth"
+	"serverus/internal/config"
 	"serverus/internal/db"
 )
 
@@ -103,7 +104,29 @@ func (s *server) startSession(w http.ResponseWriter, r *http.Request, userID int
 	return token, nil
 }
 
+// ready answers 503 unless this is a set-up server with an active admin.
+func (s *server) ready(w http.ResponseWriter, r *http.Request) bool {
+	mode := s.mode()
+	if mode == config.ModeClient {
+		writeError(w, http.StatusServiceUnavailable, "server is running in client mode")
+		return false
+	}
+	admins, err := s.store.CountActiveAdmins(r.Context())
+	if err != nil {
+		internalError(w, err)
+		return false
+	}
+	if mode != config.ModeServer || admins == 0 {
+		writeError(w, http.StatusServiceUnavailable, "server setup is not complete")
+		return false
+	}
+	return true
+}
+
 func (s *server) login(w http.ResponseWriter, r *http.Request) {
+	if !s.ready(w, r) {
+		return
+	}
 	var req struct {
 		Username string `json:"username"`
 		Password string `json:"password"`

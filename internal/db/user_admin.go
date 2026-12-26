@@ -1,0 +1,76 @@
+package db
+
+import (
+	"context"
+	"errors"
+	"fmt"
+)
+
+// ErrLastAdmin means the change would leave no active admin.
+var ErrLastAdmin = errors.New("at least one active admin is required")
+
+const countActiveAdmins = `SELECT COUNT(*) FROM users WHERE role = 'admin' AND active = 1`
+
+// CountActiveAdmins returns the number of admins who can log in.
+func (d *DB) CountActiveAdmins(ctx context.Context) (int, error) {
+	var n int
+	if err := d.db.QueryRowContext(ctx, countActiveAdmins).Scan(&n); err != nil {
+		return 0, fmt.Errorf("count active admins: %w", err)
+	}
+	return n, nil
+}
+
+// UpdateUserRole changes a user's role. Like SetUserActive and DeleteUser, it
+// returns an error wrapping sql.ErrNoRows or ErrLastAdmin.
+func (d *DB) UpdateUserRole(ctx context.Context, id int64, role string) error {
+	return d.changeUser(ctx, id, `UPDATE users SET role = ? WHERE id = ?`, role, id)
+}
+
+// DeleteUser removes a user; their sessions and song requests go with them.
+func (d *DB) DeleteUser(ctx context.Context, id int64) error {
+	return d.changeUser(ctx, id, `DELETE FROM users WHERE id = ?`, id)
+}
+
+// SetUserActive enables or disables a user; disabling also ends their sessions.
+func (d *DB) SetUserActive(ctx context.Context, id int64, active bool) error {
+	return d.changeUser(ctx, id, `UPDATE users SET active = ? WHERE id = ?`, active, id)
+}
+
+// changeUser applies one statement to an existing user, rolling it back if it
+// removed the last active admin.
+func (d *DB) changeUser(ctx context.Context, id int64, query string, args ...any) error {
+	fail := func(err error) error { return fmt.Errorf("change user %d: %w", id, err) }
+	tx, err := d.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fail(err)
+	}
+	defer tx.Rollback()
+
+	var wasAdmin bool
+	err = tx.QueryRowContext(ctx,
+		`SELECT role = 'admin' AND active = 1 FROM users WHERE id = ?`, id).Scan(&wasAdmin)
+	if err != nil {
+		return fail(err)
+	}
+	if _, err := tx.ExecContext(ctx, query, args...); err != nil {
+		return fail(err)
+	}
+	// Disabled users keep no sessions.
+	if _, err := tx.ExecContext(ctx,
+		`DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE id = ? AND active = 0)`, id); err != nil {
+		return fail(err)
+	}
+	if wasAdmin {
+		var admins int
+		if err := tx.QueryRowContext(ctx, countActiveAdmins).Scan(&admins); err != nil {
+			return fail(err)
+		}
+		if admins == 0 {
+			return fail(ErrLastAdmin)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return fail(err)
+	}
+	return nil
+}

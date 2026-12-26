@@ -40,7 +40,9 @@ func TestSetupServer(t *testing.T) {
 		wantStatus(t, send(h, "POST", "/api/setup", "", bad), 400)
 	}
 	plain := httptest.NewRecorder() // no Content-Type, as a cross-site form would send
-	h.ServeHTTP(plain, httptest.NewRequest("POST", "/api/setup", strings.NewReader(body)))
+	req := httptest.NewRequest("POST", "/api/setup", strings.NewReader(body))
+	req.RemoteAddr = "127.0.0.1:50000"
+	h.ServeHTTP(plain, req)
 	wantStatus(t, plain, 415)
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
 		t.Fatalf("config written by a rejected request: %v", err)

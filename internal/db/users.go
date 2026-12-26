@@ -114,30 +114,6 @@ func (d *DB) CountUsers(ctx context.Context) (int, error) {
 	return n, nil
 }
 
-// SetUserActive enables or disables a user; disabling also ends their sessions.
-// It returns an error wrapping sql.ErrNoRows if the user does not exist.
-func (d *DB) SetUserActive(ctx context.Context, id int64, active bool) error {
-	tx, err := d.db.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("set user %d active: %w", id, err)
-	}
-	defer tx.Rollback()
-
-	res, err := tx.ExecContext(ctx, `UPDATE users SET active = ? WHERE id = ?`, active, id)
-	if err != nil {
-		return fmt.Errorf("set user %d active: %w", id, err)
-	}
-	if n, err := res.RowsAffected(); err != nil || n == 0 {
-		return fmt.Errorf("set user %d active: %w", id, errors.Join(err, sql.ErrNoRows))
-	}
-	if !active {
-		if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE user_id = ?`, id); err != nil {
-			return fmt.Errorf("end sessions of user %d: %w", id, err)
-		}
-	}
-	return tx.Commit()
-}
-
 // CreateSession stores a session; CreatedAt is set by the database.
 func (d *DB) CreateSession(ctx context.Context, s Session) error {
 	_, err := d.db.ExecContext(ctx,

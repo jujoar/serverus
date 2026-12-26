@@ -1,19 +1,23 @@
 package server
 
 import (
-	"database/sql"
 	"errors"
 	"net/http"
-	"strconv"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"serverus/internal/auth"
 	"serverus/internal/db"
 )
 
-const minPasswordLen = 8
+// Upper bounds keep anonymous input, and the hashing of it, small.
+const (
+	maxUsernameRunes = 32
+	minPasswordBytes = 8
+	maxPasswordBytes = 128
+)
 
 // userView is the public form of db.User; it never carries the password hash.
 type userView struct {
@@ -28,13 +32,20 @@ func viewUser(u db.User) userView {
 	return userView{ID: u.ID, Username: u.Username, Role: u.Role, Active: u.Active, CreatedAt: u.CreatedAt}
 }
 
-// validCredentials writes a 400 and returns false for an unacceptable new account.
+// validCredentials writes a 400 and returns false for an unacceptable new
+// account. The username must already be trimmed.
 func validCredentials(w http.ResponseWriter, username, password string) bool {
 	switch {
 	case username == "":
 		writeError(w, http.StatusBadRequest, "username is required")
-	case utf8.RuneCountInString(password) < minPasswordLen:
-		writeError(w, http.StatusBadRequest, "password must have at least 8 characters")
+	case utf8.RuneCountInString(username) > maxUsernameRunes:
+		writeError(w, http.StatusBadRequest, "username must have at most 32 characters")
+	case strings.ContainsFunc(username, unicode.IsControl):
+		writeError(w, http.StatusBadRequest, "username must not contain control characters")
+	case len(password) < minPasswordBytes:
+		writeError(w, http.StatusBadRequest, "password must have at least 8 bytes")
+	case len(password) > maxPasswordBytes:
+		writeError(w, http.StatusBadRequest, "password must have at most 128 bytes")
 	default:
 		return true
 	}
@@ -64,7 +75,7 @@ func (s *server) createUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req.Username = strings.TrimSpace(req.Username)
-	if req.Role != db.RoleAdmin && req.Role != db.RoleUser {
+	if !validRole(req.Role) {
 		writeError(w, http.StatusBadRequest, "role must be admin or user")
 		return
 	}
@@ -85,41 +96,4 @@ func (s *server) createUser(w http.ResponseWriter, r *http.Request) {
 	default:
 		writeJSON(w, http.StatusCreated, viewUser(u))
 	}
-}
-
-func (s *server) updateUser(w http.ResponseWriter, r *http.Request) {
-	id, err := strconv.ParseInt(r.PathValue("userId"), 10, 64)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid user id")
-		return
-	}
-	var req struct {
-		Active *bool `json:"active"`
-	}
-	if !readJSON(w, r, &req) {
-		return
-	}
-	if req.Active == nil {
-		writeError(w, http.StatusBadRequest, "active is required")
-		return
-	}
-	if self, _ := auth.UserFromContext(r.Context()); self.ID == id && !*req.Active {
-		writeError(w, http.StatusBadRequest, "you cannot deactivate your own account")
-		return
-	}
-	err = s.store.SetUserActive(r.Context(), id, *req.Active)
-	if errors.Is(err, sql.ErrNoRows) {
-		writeError(w, http.StatusNotFound, "user not found")
-		return
-	}
-	if err != nil {
-		internalError(w, err)
-		return
-	}
-	u, _, err := s.store.GetUserByID(r.Context(), id)
-	if err != nil {
-		internalError(w, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, viewUser(u))
 }

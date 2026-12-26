@@ -93,7 +93,7 @@ func TestStatusAndManifest(t *testing.T) {
 
 	for url, want := range map[string]string{
 		"/api/health":        `{"status":"ok"}`,
-		"/api/config/status": `{"configured":true,"games":["clone-hero"],"has_admin":true,"mode":"server"}`,
+		"/api/config/status": `{"configured":true,"games":["clone-hero"],"has_admin":true,"is_local":false,"mode":"server"}`,
 	} {
 		rec := request(h, "GET", url)
 		if rec.Code != 200 || strings.TrimSpace(rec.Body.String()) != want {

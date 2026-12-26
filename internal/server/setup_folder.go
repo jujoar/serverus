@@ -12,11 +12,17 @@ import (
 // folderPicker asks the user for a folder; an empty path means cancelled.
 type folderPicker func(context.Context) (string, error)
 
+// isLoopback reports whether the request comes from this machine.
+func isLoopback(r *http.Request) bool {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	ip := net.ParseIP(host)
+	return err == nil && ip != nil && ip.IsLoopback()
+}
+
 // localSetup limits h to requests from this machine while setup is still open.
 func (s *server) localSetup(h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		host, _, err := net.SplitHostPort(r.RemoteAddr)
-		if ip := net.ParseIP(host); err != nil || ip == nil || !ip.IsLoopback() {
+		if !isLoopback(r) {
 			writeError(w, http.StatusForbidden, "only available on this computer")
 			return
 		}

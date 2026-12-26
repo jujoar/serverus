@@ -57,6 +57,10 @@ func requireJSON(w http.ResponseWriter, r *http.Request) bool {
 // download worker are wired at startup, so the new settings apply after a
 // restart. The response says so with restart_required.
 func (s *server) setup(w http.ResponseWriter, r *http.Request) {
+	if !isLoopback(r) {
+		writeError(w, http.StatusForbidden, "setup is only allowed from the host machine")
+		return
+	}
 	if !requireJSON(w, r) {
 		return
 	}

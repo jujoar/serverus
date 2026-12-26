@@ -44,6 +44,7 @@ func asAdmin(t *testing.T, store *db.DB, h http.Handler) http.Handler {
 func send(h http.Handler, method, url, token, body string) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(method, url, strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
+	req.RemoteAddr = "127.0.0.1:50000"
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
@@ -110,6 +111,7 @@ func TestLoginLogout(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	newSession(t, store, "root", db.RoleAdmin, time.Hour) // login needs an admin
 	const good = `{"username":"ana","password":"password123"}`
 	wantStatus(t, send(h, "POST", "/api/auth/login", "", `{"username":"ana","password":"wrong-pass"}`), 401)
 	wantStatus(t, send(h, "POST", "/api/auth/login", "", `{"username":"bob","password":"password123"}`), 401)

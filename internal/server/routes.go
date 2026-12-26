@@ -27,9 +27,14 @@ func (s *server) routes() *http.ServeMux {
 	handle("POST", "/api/auth/login", s.login)
 	handle("POST", "/api/auth/logout", s.logout)
 	handle("GET", "/api/auth/me", s.RequireAuth(s.me))
+	handle("POST", "/api/auth/register", s.register)
+	handle("GET", "/api/account-requests", s.RequireAdmin(s.listAccountRequests))
+	handle("POST", "/api/account-requests/{requestId}/approve", s.RequireAdmin(s.approveAccountRequest))
+	handle("POST", "/api/account-requests/{requestId}/deny", s.RequireAdmin(s.denyAccountRequest))
 	handle("GET", "/api/users", s.RequireAdmin(s.listUsers))
 	handle("POST", "/api/users", s.RequireAdmin(s.createUser))
 	handle("PATCH", "/api/users/{userId}", s.RequireAdmin(s.updateUser))
+	handle("DELETE", "/api/users/{userId}", s.RequireAdmin(s.deleteUser))
 
 	const game = "/api/games/{gameId}"
 	handle("GET", game+"/manifest", s.RequireAuth(s.manifest))

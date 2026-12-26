@@ -97,6 +97,7 @@ func (s *server) configStatus(w http.ResponseWriter, r *http.Request) {
 		"configured": s.mode() != config.ModeUnconfigured,
 		"games":      games,
 		"has_admin":  users > 0, // the first user is an admin, who cannot deactivate themselves
+		"is_local":   isLoopback(r),
 	}
 	if s.savedMode.Load() != nil {
 		status["restart_required"] = true
