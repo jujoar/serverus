@@ -1,0 +1,124 @@
+// Package server exposes the Serverus HTTP API.
+package server
+
+import (
+	"encoding/json"
+	"log"
+	"maps"
+	"net/http"
+	"slices"
+
+	"serverus/internal/config"
+	"serverus/internal/db"
+)
+
+type server struct {
+	cfg   *config.Config
+	store *db.DB
+}
+
+type manifestSong struct {
+	ID       int64  `json:"id"`
+	Title    string `json:"title"`
+	Artist   string `json:"artist"`
+	Album    string `json:"album"`
+	Genre    string `json:"genre"`
+	Year     string `json:"year"`
+	Charter  string `json:"charter"`
+	FileType string `json:"file_type"`
+	FilePath string `json:"file_path"`
+	FileHash string `json:"file_hash"`
+	FileSize int64  `json:"file_size"` // uncompressed bytes on disk, not the archive size
+}
+
+// New returns the API handler. A game exists when it has a songs directory in cfg.Server.
+func New(cfg *config.Config, store *db.DB) http.Handler {
+	s := &server{cfg: cfg, store: store}
+	mux := http.NewServeMux()
+
+	get := func(pattern string, h http.HandlerFunc) {
+		mux.HandleFunc("GET "+pattern, h)
+		// The method-less pattern catches other methods so the 405 is JSON.
+		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Allow", "GET, HEAD")
+			writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		})
+	}
+	get("/api/health", s.health)
+	get("/api/config/status", s.configStatus)
+	get("/api/games/{gameId}/manifest", s.manifest)
+	get("/api/games/{gameId}/songs/{songId}/download", s.download)
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		writeError(w, http.StatusNotFound, "not found")
+	})
+	return mux
+}
+
+func (s *server) health(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+}
+
+// configStatus reports the mode and game IDs; local directory paths are not exposed.
+func (s *server) configStatus(w http.ResponseWriter, r *http.Request) {
+	games := []string{}
+	if s.cfg.Server != nil {
+		games = append(games, slices.Sorted(maps.Keys(s.cfg.Server.SongsDirs))...)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"mode":       s.cfg.Mode,
+		"configured": s.cfg.IsConfigured(),
+		"games":      games,
+	})
+}
+
+func (s *server) manifest(w http.ResponseWriter, r *http.Request) {
+	gameID, _, songs, ok := s.gameSongs(w, r)
+	if !ok {
+		return
+	}
+	out := make([]manifestSong, 0, len(songs))
+	for _, song := range songs {
+		out = append(out, manifestSong{
+			ID: song.ID, Title: song.Title, Artist: song.Artist, Album: song.Album,
+			Genre: song.Genre, Year: song.Year, Charter: song.Charter, FileType: song.FileType,
+			FilePath: song.FilePath, FileHash: song.FileHash, FileSize: song.FileSize,
+		})
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"game_id": gameID, "songs": out})
+}
+
+// gameSongs resolves {gameId} and loads its songs, writing the error response on failure.
+func (s *server) gameSongs(w http.ResponseWriter, r *http.Request) (gameID, dir string, songs []db.Song, ok bool) {
+	gameID = r.PathValue("gameId")
+	if s.cfg.Server != nil {
+		dir = s.cfg.Server.SongsDirs[gameID]
+	}
+	if dir == "" {
+		writeError(w, http.StatusNotFound, "unknown game")
+		return
+	}
+	songs, err := s.store.ListSongsByGame(r.Context(), gameID)
+	if err != nil {
+		internalError(w, err)
+		return
+	}
+	return gameID, dir, songs, true
+}
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	if err := json.NewEncoder(w).Encode(v); err != nil {
+		log.Printf("write response: %v", err)
+	}
+}
+
+func writeError(w http.ResponseWriter, status int, message string) {
+	writeJSON(w, status, map[string]string{"error": message})
+}
+
+// internalError logs the cause and hides it from the client.
+func internalError(w http.ResponseWriter, err error) {
+	log.Printf("internal error: %v", err)
+	writeError(w, http.StatusInternalServerError, "internal server error")
+}
