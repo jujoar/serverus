@@ -1,0 +1,89 @@
+package server
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"net/http"
+	"os"
+	"slices"
+	"strconv"
+
+	"serverus/internal/auth"
+	"serverus/internal/db"
+	"serverus/internal/scanner"
+)
+
+// deleteSong removes a song from disk, then from the catalog. Play history stays.
+func (s *server) deleteSong(w http.ResponseWriter, r *http.Request) {
+	if _, ok := s.queueGame(w, r); !ok {
+		return
+	}
+	id, err := strconv.ParseInt(r.PathValue("songId"), 10, 64)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid song id")
+		return
+	}
+	defer scanner.Lock()() // or a running scan could restore the song
+
+	gameID, root, songs, ok := s.gameSongs(w, r)
+	if !ok {
+		return
+	}
+	i := slices.IndexFunc(songs, func(song db.Song) bool { return song.ID == id })
+	if i < 0 {
+		writeError(w, http.StatusNotFound, "song not found")
+		return
+	}
+	song := songs[i]
+
+	// An unmounted drive must not look like an already deleted song.
+	if _, err := os.Stat(root); err != nil {
+		internalError(w, fmt.Errorf("songs dir unavailable: %w", err))
+		return
+	}
+	full, info, err := resolve(root, song.FilePath)
+	switch {
+	case errors.Is(err, errUnsafePath):
+		writeError(w, http.StatusBadRequest, "unsafe song path")
+		return
+	case errors.Is(err, fs.ErrNotExist): // already gone
+	case err != nil:
+		internalError(w, err)
+		return
+	case info.IsDir() != (song.FileType == "folder"):
+		writeError(w, http.StatusConflict, "song changed on disk, rescan first")
+		return
+	default:
+		remove := os.Remove
+		if info.IsDir() {
+			remove = os.RemoveAll // removes links inside without following them
+		}
+		if err := remove(full); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			internalError(w, fmt.Errorf("remove song: %w", err))
+			return
+		}
+	}
+	if _, _, err := s.store.DeleteSong(context.WithoutCancel(r.Context()), gameID, id); err != nil {
+		internalError(w, err)
+		return
+	}
+	user, _ := auth.UserFromContext(r.Context())
+	s.logger.Info("song deleted", "user", user.Username, "game_id", gameID, "song_id", id, "file_path", song.FilePath)
+	writeJSON(w, http.StatusOK, map[string]any{"game_id": gameID, "song_id": id, "file_path": song.FilePath})
+}
+
+func (s *server) rescan(w http.ResponseWriter, r *http.Request) {
+	gameID, ok := s.queueGame(w, r)
+	if !ok {
+		return
+	}
+	// A scan cut short by a disconnect would only waste the work.
+	n, err := scanner.ScanAndSync(context.WithoutCancel(r.Context()), s.store, gameID, s.cfg.Server.SongsDirs[gameID])
+	if err != nil {
+		internalError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"game_id": gameID, "synced": n})
+}

@@ -1,0 +1,60 @@
+package server
+
+import (
+	"net/http"
+	"slices"
+	"strings"
+)
+
+// routes registers the API. Each path also gets a method-less pattern that
+// catches other methods, so that the 405 is JSON.
+func (s *server) routes() *http.ServeMux {
+	mux := http.NewServeMux()
+	allowed := map[string][]string{} // by path
+	handle := func(method, path string, h http.HandlerFunc) {
+		mux.HandleFunc(method+" "+path, h)
+		if method == http.MethodGet {
+			method = "GET, HEAD"
+		}
+		allowed[path] = append(allowed[path], method)
+	}
+
+	handle("GET", "/api/health", s.health)
+	handle("GET", "/api/config/status", s.configStatus)
+	handle("POST", "/api/setup", s.setup)
+	handle("POST", "/api/auth/login", s.login)
+	handle("POST", "/api/auth/logout", s.logout)
+	handle("GET", "/api/auth/me", s.RequireAuth(s.me))
+	handle("GET", "/api/users", s.RequireAdmin(s.listUsers))
+	handle("POST", "/api/users", s.RequireAdmin(s.createUser))
+	handle("PATCH", "/api/users/{userId}", s.RequireAdmin(s.updateUser))
+
+	const game = "/api/games/{gameId}"
+	handle("GET", game+"/manifest", s.RequireAuth(s.manifest))
+	handle("DELETE", game+"/songs/{songId}", s.RequireAdmin(s.deleteSong))
+	handle("GET", game+"/songs/{songId}/download", s.RequireAuth(s.download))
+	handle("POST", game+"/rescan", s.RequireAdmin(s.rescan))
+	handle("GET", game+"/search", s.RequireAuth(s.search))
+	handle("GET", game+"/downloads", s.RequireAuth(s.listDownloads))
+	handle("POST", game+"/downloads", s.RequireAdmin(s.enqueueDownload))
+	handle("GET", game+"/downloads/{downloadId}", s.RequireAuth(s.getDownload))
+	handle("GET", game+"/requests", s.RequireAuth(s.listRequests))
+	handle("POST", game+"/requests", s.RequireAuth(s.createRequest))
+	handle("POST", game+"/requests/{requestId}/approve", s.RequireAdmin(s.approveRequest))
+	handle("POST", game+"/requests/{requestId}/deny", s.RequireAdmin(s.denyRequest))
+	handle("GET", game+"/plays", s.RequireAuth(s.listPlays))
+	handle("POST", game+"/plays", s.RequireAuth(s.recordPlay))
+
+	for path, methods := range allowed {
+		slices.Sort(methods)
+		allow := strings.Join(methods, ", ")
+		mux.HandleFunc(path, func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Allow", allow)
+			writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		})
+	}
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		writeError(w, http.StatusNotFound, "not found")
+	})
+	return mux
+}

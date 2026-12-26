@@ -25,6 +25,7 @@ type server struct {
 
 	configPath string // "" disables /api/setup
 	setupMu    sync.Mutex
+	reviewMu   sync.Mutex                  // one song request review at a time
 	savedMode  atomic.Pointer[config.Mode] // set by /api/setup, pending a restart
 }
 
@@ -70,46 +71,7 @@ func New(cfg *config.Config, store *db.DB, opts ...Option) http.Handler {
 	for _, opt := range opts {
 		opt(s)
 	}
-	mux := http.NewServeMux()
-
-	// The method-less pattern catches other methods so the 405 is JSON.
-	notAllowed := func(pattern, allow string) {
-		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Allow", allow)
-			writeError(w, http.StatusMethodNotAllowed, "method not allowed")
-		})
-	}
-	get := func(pattern string, h http.HandlerFunc) {
-		mux.HandleFunc("GET "+pattern, h)
-		notAllowed(pattern, "GET, HEAD")
-	}
-	get("/api/health", s.health)
-	get("/api/config/status", s.configStatus)
-	post := func(pattern string, h http.HandlerFunc) {
-		mux.HandleFunc("POST "+pattern, h)
-		notAllowed(pattern, "POST")
-	}
-	post("/api/setup", s.setup)
-	post("/api/auth/login", s.login)
-	post("/api/auth/logout", s.logout)
-	get("/api/auth/me", s.RequireAuth(s.me))
-	mux.HandleFunc("GET /api/users", s.RequireAdmin(s.listUsers))
-	mux.HandleFunc("POST /api/users", s.RequireAdmin(s.createUser))
-	notAllowed("/api/users", "GET, HEAD, POST")
-	mux.HandleFunc("PATCH /api/users/{userId}", s.RequireAdmin(s.updateUser))
-	notAllowed("/api/users/{userId}", "PATCH")
-
-	get("/api/games/{gameId}/manifest", s.RequireAuth(s.manifest))
-	get("/api/games/{gameId}/songs/{songId}/download", s.RequireAuth(s.download))
-	get("/api/games/{gameId}/search", s.RequireAuth(s.search))
-	get("/api/games/{gameId}/downloads/{downloadId}", s.RequireAuth(s.getDownload))
-	mux.HandleFunc("GET /api/games/{gameId}/downloads", s.RequireAuth(s.listDownloads))
-	mux.HandleFunc("POST /api/games/{gameId}/downloads", s.RequireAdmin(s.enqueueDownload))
-	notAllowed("/api/games/{gameId}/downloads", "GET, HEAD, POST")
-	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		writeError(w, http.StatusNotFound, "not found")
-	})
-	return logRequests(s.logger, recoverPanics(s.logger, mux))
+	return logRequests(s.logger, recoverPanics(s.logger, s.routes()))
 }
 
 func (s *server) health(w http.ResponseWriter, r *http.Request) {

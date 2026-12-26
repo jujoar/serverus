@@ -12,6 +12,7 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"sync"
 
 	"serverus/internal/db"
 )
@@ -81,8 +82,18 @@ func ScanDir(gameID, rootDir string) ([]db.Song, error) {
 	return songs, nil
 }
 
+// syncMu keeps an older scan from pruning or restoring what a newer change did.
+var syncMu sync.Mutex
+
+// Lock blocks ScanAndSync until unlock is called. Hold it while removing songs.
+func Lock() (unlock func()) {
+	syncMu.Lock()
+	return syncMu.Unlock
+}
+
 // ScanAndSync scans rootDir, upserts every song found and prunes the ones gone from disk.
 func ScanAndSync(ctx context.Context, store *db.DB, gameID, rootDir string) (int, error) {
+	defer Lock()()
 	songs, err := ScanDir(gameID, rootDir)
 	if err != nil {
 		return 0, err

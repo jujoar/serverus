@@ -45,6 +45,13 @@ type ServerConfig struct {
 	Port      int               `json:"port"`
 	Host      string            `json:"host"`
 	SongsDirs map[string]string `json:"songs_dirs"` // e.g., "clone-hero": "C:/Games/Clone Hero/Songs"
+	LocalPlay *LocalPlayConfig  `json:"local_play,omitempty"`
+}
+
+// LocalPlayConfig records the songs played on the server's own machine.
+type LocalPlayConfig struct {
+	DeviceName      string `json:"device_name"`       // empty: the hostname
+	CurrentSongFile string `json:"current_song_file"` // Clone Hero's currentsong.txt; empty disables
 }
 
 // ClientConfig is for client-side mode.

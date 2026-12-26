@@ -88,6 +88,7 @@ func run(configPath, dbPath string) (err error) {
 		worker.Logger = logger
 		// Deferred after store.Close, so the worker exits before the database closes.
 		defer startWorker(ctx, worker)()
+		defer startLocalPlay(ctx, store, cfg.Server.LocalPlay)()
 	}
 
 	slog.Info("listening", "url", displayURL(cfg.Server.Host, ln.Addr()))
