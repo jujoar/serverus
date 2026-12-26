@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, errorText, type Song } from '../api'
+import ErrorBanner from '../components/ErrorBanner'
+import ScanProgress from '../components/ScanProgress'
+import { useScanStatus } from '../hooks/useScanStatus'
 import ConfirmDialog from './ConfirmDialog'
 
 // shortcut: renders every match, virtualize the list if large libraries get slow.
@@ -10,6 +13,7 @@ export default function LibraryView({ isAdmin }: { isAdmin: boolean }) {
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
   const [doomed, setDoomed] = useState<Song>()
+  const [rescanning, setRescanning] = useState(false)
 
   const load = useCallback(async () => {
     try {
@@ -19,6 +23,7 @@ export default function LibraryView({ isAdmin }: { isAdmin: boolean }) {
     }
   }, [])
   useEffect(() => void load(), [load])
+  const scan = useScanStatus(rescanning, load)
 
   async function run(action: () => Promise<string>) {
     setBusy(true)
@@ -35,24 +40,31 @@ export default function LibraryView({ isAdmin }: { isAdmin: boolean }) {
     }
   }
 
+  async function rescan() {
+    setRescanning(true)
+    await run(async () => `Rescan complete: ${(await api.rescan()).synced} songs synced.`)
+    setRescanning(false)
+  }
+
   const needle = filter.trim().toLowerCase()
   const shown = songs?.filter((s) => [s.title, s.artist, s.charter].some((v) => v.toLowerCase().includes(needle)))
 
   return (
     <section className="flex flex-col gap-3">
+      <ErrorBanner message={error} onDismiss={() => setError('')} onRetry={() => { setError(''); void load() }} />
       <div className="flex gap-2">
         <input className="input" type="search" aria-label="Filter library" placeholder="Filter by title, artist, charter" value={filter} onChange={(e) => setFilter(e.target.value)} />
         {isAdmin && (
-          <button className="btn-secondary" disabled={busy} onClick={() => void run(async () => `Rescan complete: ${(await api.rescan()).synced} songs synced.`)}>
+          <button className="btn-secondary" disabled={busy || !!scan} onClick={() => void rescan()}>
             Rescan
           </button>
         )}
       </div>
-      {error && <p role="alert" className="text-red-400">{error}</p>}
-      {notice && <p role="status" className="text-emerald-400">{notice}</p>}
+      {scan && <ScanProgress status={scan} />}
+      {notice && <p role="status" className="text-success">{notice}</p>}
       {!songs && !error && <p>Loading…</p>}
       {songs && shown && (
-        <p className="text-sm text-zinc-400">
+        <p className="text-sm text-muted">
           {shown.length === songs.length ? `${songs.length} songs` : `${shown.length} of ${songs.length} songs`}
         </p>
       )}
@@ -61,12 +73,12 @@ export default function LibraryView({ isAdmin }: { isAdmin: boolean }) {
           <li key={song.id} className="card flex items-center gap-3">
             <div className="mr-auto min-w-0">
               <p className="truncate font-semibold">{song.title}</p>
-              <p className="truncate text-zinc-400">{song.artist}</p>
-              {song.charter && <p className="truncate text-sm text-zinc-500">Charted by {song.charter}</p>}
+              <p className="truncate text-muted">{song.artist}</p>
+              {song.charter && <p className="truncate text-sm text-muted">Charted by {song.charter}</p>}
             </div>
             <span className="badge">{song.file_type}</span>
             {isAdmin && (
-              <button className="btn-secondary text-red-400" disabled={busy} onClick={() => setDoomed(song)}>Delete</button>
+              <button className="btn-secondary text-danger" data-quick-delete disabled={busy} onClick={() => setDoomed(song)}>Delete</button>
             )}
           </li>
         ))}

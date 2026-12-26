@@ -41,6 +41,7 @@ func (s *server) routes() *http.ServeMux {
 	handle("DELETE", game+"/songs/{songId}", s.RequireAdmin(s.deleteSong))
 	handle("GET", game+"/songs/{songId}/download", s.RequireAuth(s.download))
 	handle("POST", game+"/rescan", s.RequireAdmin(s.rescan))
+	handle("GET", game+"/scan-status", s.RequireAuth(s.scanStatus))
 	handle("GET", game+"/search", s.RequireAuth(s.search))
 	handle("GET", game+"/downloads", s.RequireAuth(s.listDownloads))
 	handle("POST", game+"/downloads", s.RequireAdmin(s.enqueueDownload))

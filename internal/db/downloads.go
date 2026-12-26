@@ -158,6 +158,11 @@ func (d *DB) FailDownload(ctx context.Context, id, errMsg string) error {
 		`status = ?, error_message = ?`, StatusFailed, errMsg)
 }
 
+// SetDownloadMetadata replaces the title, artist and charter of a download.
+func (d *DB) SetDownloadMetadata(ctx context.Context, id, title, artist, charter string) error {
+	return d.updateDownload(ctx, id, `title = ?, artist = ?, charter = ?`, title, artist, charter)
+}
+
 // updateDownload applies a constant SET clause to one row and touches updated_at.
 // It returns an error wrapping sql.ErrNoRows if the id does not exist.
 func (d *DB) updateDownload(ctx context.Context, id, set string, args ...any) error {

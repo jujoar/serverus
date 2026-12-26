@@ -147,7 +147,7 @@ func (w *Worker) download(ctx context.Context, logger *slog.Logger, job db.Downl
 	}
 
 	last := 0
-	_, err := provider.Download(ctx, job.ProviderSongID, destDir, func(percent int) {
+	saved, err := provider.Download(ctx, job.ProviderSongID, destDir, func(percent int) {
 		if percent <= last || (percent-last < 5 && percent < 100) {
 			return
 		}
@@ -163,6 +163,9 @@ func (w *Worker) download(ctx context.Context, logger *slog.Logger, job db.Downl
 	// The file is in place: record it even if shutdown starts now, so that
 	// the next startup does not download a second copy.
 	ctx = context.WithoutCancel(ctx)
+	if job.Title == "" {
+		w.fillMetadata(ctx, logger, job, saved)
+	}
 	if _, err := scanner.ScanAndSync(ctx, w.store, job.GameID, destDir); err != nil {
 		return fmt.Errorf("index downloaded song: %w", err)
 	}

@@ -1,16 +1,19 @@
 import { useEffect, useState } from 'react'
 import { api, errorText, type Download } from '../api'
+import ErrorBanner from '../components/ErrorBanner'
 
 const TONES: Record<Download['status'], string> = {
-  pending: 'text-amber-300',
-  downloading: 'text-sky-300',
-  completed: 'text-emerald-400',
-  failed: 'text-red-400',
+  pending: 'text-warning',
+  downloading: 'text-accent-hover',
+  completed: 'text-success',
+  failed: 'text-danger',
 }
 
 export default function DownloadsView() {
   const [downloads, setDownloads] = useState<Download[]>()
   const [error, setError] = useState('')
+
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let stopped = false
@@ -27,34 +30,38 @@ export default function DownloadsView() {
         if (stopped) return
         setError(errorText(e)) // keep retrying if jobs were running
       }
-      if (active) timer = window.setTimeout(poll, 2000)
+      if (active) timer = window.setTimeout(poll, 1000)
     }
     void poll()
     return () => {
       stopped = true
       window.clearTimeout(timer)
     }
-  }, [])
+  }, [attempt])
 
   return (
     <section className="flex flex-col gap-2">
-      {error && <p role="alert" className="text-red-400">{error}</p>}
+      <ErrorBanner message={error} onRetry={() => { setError(''); setAttempt(attempt + 1) }} />
       {!downloads && !error && <p>Loading…</p>}
-      {downloads?.length === 0 && <p className="text-zinc-400">No downloads yet.</p>}
+      {downloads?.length === 0 && <p className="text-muted">No downloads yet.</p>}
       <ul className="flex flex-col gap-2">
         {downloads?.map((d) => (
           <li key={d.id} className="card flex flex-col gap-2">
             <div className="flex items-start gap-3">
               <div className="mr-auto min-w-0">
                 <p className="truncate font-semibold">{d.title || d.provider_song_id}</p>
-                <p className="truncate text-zinc-400">{d.artist}</p>
+                {d.artist && <p className="truncate text-muted">{d.artist}</p>}
+                {d.charter && <p className="truncate text-sm text-muted">Charted by {d.charter}</p>}
               </div>
               <span className={`badge ${TONES[d.status]}`}>{d.status}</span>
             </div>
             {d.status !== 'failed' && (
-              <progress className="h-2 w-full accent-violet-500" max={100} value={d.progress} aria-label={`Progress of ${d.title}`} />
+              <div className="flex items-center gap-3">
+                <progress className="h-2 flex-1 accent-accent" max={100} value={d.progress} aria-label={`Progress of ${d.title || d.provider_song_id}`} />
+                <span className="w-12 text-right text-sm tabular-nums">{d.progress}%</span>
+              </div>
             )}
-            {d.status === 'failed' && <p className="text-sm break-words text-red-400">{d.error_message}</p>}
+            {d.status === 'failed' && <p className="text-sm break-words text-danger">{d.error_message}</p>}
           </li>
         ))}
       </ul>

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"serverus/internal/db"
+	"serverus/internal/scanner"
 )
 
 func TestRescanAndDelete(t *testing.T) {
@@ -25,6 +26,14 @@ func TestRescanAndDelete(t *testing.T) {
 	if got := decodeJSON[struct{ Synced int }](t, rec.Body.Bytes()); got.Synced != 2 {
 		t.Fatalf("synced %d, want 2", got.Synced)
 	}
+
+	rec = send(h, "GET", gameURL+"scan-status", user, "")
+	wantStatus(t, rec, http.StatusOK)
+	want := scanner.Status{GameID: "clone-hero", Phase: scanner.PhaseIdle, Processed: 2, Total: 2, Percent: 100}
+	if got := decodeJSON[scanner.Status](t, rec.Body.Bytes()); got != want {
+		t.Fatalf("scan status %+v, want %+v", got, want)
+	}
+	wantStatus(t, send(h, "GET", gameURL+"scan-status", "", ""), http.StatusUnauthorized)
 
 	ids := songIDs(t, store)
 	if err := store.RecordPlay(ctx, playOf("clone-hero", ids, "pack/two")); err != nil {

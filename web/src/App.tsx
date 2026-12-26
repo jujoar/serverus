@@ -1,10 +1,21 @@
 import { useCallback, useEffect, useState } from 'react'
+import ErrorBanner from './components/ErrorBanner'
+import GamepadFooter from './components/GamepadFooter'
 import { api, ApiError, errorText, setUnauthorizedHandler, type ConfigStatus, type User } from './api'
 import Shell from './Shell'
 import LoginView from './views/LoginView'
 import SetupView from './views/SetupView'
 
 export default function App() {
+  return (
+    <>
+      <Screen />
+      <GamepadFooter />
+    </>
+  )
+}
+
+function Screen() {
   const [status, setStatus] = useState<ConfigStatus>()
   const [user, setUser] = useState<User | null>(null)
   const [error, setError] = useState('')
@@ -37,8 +48,7 @@ export default function App() {
   if (error) {
     return (
       <Center>
-        <p role="alert" className="text-red-400">Cannot reach Serverus: {error}</p>
-        <button className="btn-primary" onClick={() => void load()}>Retry</button>
+        <ErrorBanner message={error} onRetry={() => void load()} />
       </Center>
     )
   }
@@ -49,15 +59,25 @@ export default function App() {
     return (
       <Center>
         <h1 className="text-xl font-semibold">Client mode saved</h1>
-        {status.restart_required && <p className="text-amber-300">Restart Serverus to apply the new settings.</p>}
-        <p className="text-zinc-400">The sync client is not available yet.</p>
-        {!status.has_admin && (
+        {status.restart_required && <p className="text-warning">Restart Serverus to apply the new settings.</p>}
+        <p className="text-muted">The sync client is not available yet.</p>
+        {!status.has_admin && status.is_local && (
           <button className="btn-secondary" onClick={() => setReconfigure(true)}>Change settings</button>
         )}
       </Center>
     )
   }
-  if (status.mode !== 'server' || !status.has_admin) return <SetupView onDone={load} />
+  if (status.mode !== 'server' || !status.has_admin) {
+    if (status.is_local) return <SetupView onDone={load} />
+    return (
+      <Center>
+        <div className="card flex flex-col gap-4">
+          <p>Serverus is still being set up on the host machine.</p>
+          <button className="btn-primary" onClick={() => void load()}>Retry</button>
+        </div>
+      </Center>
+    )
+  }
   if (!user) return <LoginView restartRequired={status.restart_required} onLogin={setUser} />
   return <Shell user={user} restartRequired={status.restart_required} onLogout={() => setUser(null)} />
 }

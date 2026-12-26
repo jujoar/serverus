@@ -74,6 +74,12 @@ func (s *server) deleteSong(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"game_id": gameID, "song_id": id, "file_path": song.FilePath})
 }
 
+func (s *server) scanStatus(w http.ResponseWriter, r *http.Request) {
+	if gameID, ok := s.queueGame(w, r); ok {
+		writeJSON(w, http.StatusOK, scanner.Progress(gameID))
+	}
+}
+
 func (s *server) rescan(w http.ResponseWriter, r *http.Request) {
 	gameID, ok := s.queueGame(w, r)
 	if !ok {

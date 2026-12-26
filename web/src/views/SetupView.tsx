@@ -1,5 +1,6 @@
-import { useState, type FormEvent } from 'react'
-import { api, errorText, type SetupBody } from '../api'
+import { useEffect, useState, type FormEvent } from 'react'
+import { api, errorText, type SetupBody, type SetupDefaults } from '../api'
+import ErrorBanner from '../components/ErrorBanner'
 import FolderField from './FolderField'
 
 export default function SetupView({ onDone }: { onDone: () => Promise<void> }) {
@@ -10,6 +11,14 @@ export default function SetupView({ onDone }: { onDone: () => Promise<void> }) {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [defaults, setDefaults] = useState<SetupDefaults>()
+
+  // Optional (403 from another computer): typing a path still works.
+  useEffect(() => void api.setupDefaults().then((next) => {
+    setDefaults(next)
+    const best = next.detected_dirs.find((d) => d.exists)
+    if (best) setSongsDir((typed) => typed || best.path)
+  }, () => {}), [])
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -33,7 +42,10 @@ export default function SetupView({ onDone }: { onDone: () => Promise<void> }) {
   return (
     <main className="mx-auto max-w-md p-4">
       <h1 className="mb-1 text-2xl font-bold">Set up Serverus</h1>
-      <p className="mb-4 text-zinc-400">Choose how this device will be used.</p>
+      <p className="mb-4 text-muted">Choose how this device will be used.</p>
+      <div className="mb-4 empty:hidden">
+        <ErrorBanner message={error} onDismiss={() => setError('')} />
+      </div>
       <form onSubmit={submit} className="card flex flex-col gap-4">
         <div className="grid grid-cols-2 gap-2" role="group" aria-label="Mode">
           {(['server', 'client'] as const).map((m) => (
@@ -59,6 +71,7 @@ export default function SetupView({ onDone }: { onDone: () => Promise<void> }) {
           label={mode === 'server' ? 'Clone Hero songs folder' : 'Local Clone Hero sync folder'}
           value={songsDir}
           onChange={setSongsDir}
+          defaults={defaults}
         />
 
         {mode === 'server' && (
@@ -74,7 +87,6 @@ export default function SetupView({ onDone }: { onDone: () => Promise<void> }) {
           </>
         )}
 
-        {error && <p role="alert" className="text-red-400">{error}</p>}
         <button className="btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
       </form>
     </main>

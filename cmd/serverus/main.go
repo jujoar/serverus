@@ -7,12 +7,10 @@ import (
 	"flag"
 	"fmt"
 	"log/slog"
-	"maps"
 	"net"
 	"net/http"
 	"os"
 	"os/signal"
-	"slices"
 	"strconv"
 	"syscall"
 	"time"
@@ -22,7 +20,6 @@ import (
 	"serverus/internal/downloader"
 	"serverus/internal/logging"
 	"serverus/internal/providers"
-	"serverus/internal/scanner"
 	"serverus/internal/server"
 )
 
@@ -64,7 +61,7 @@ func run(configPath, dbPath string) (err error) {
 	}
 	defer store.Close()
 
-	// Bind before scanning so that a busy port fails at once.
+	// Bind first so that a busy port fails at once.
 	ln, err := net.Listen("tcp", net.JoinHostPort(cfg.Server.Host, strconv.Itoa(cfg.Server.Port)))
 	if err != nil {
 		return fmt.Errorf("listen: %w", err)
@@ -72,15 +69,17 @@ func run(configPath, dbPath string) (err error) {
 	defer ln.Close()
 
 	slog.Info("starting", "mode", cfg.Mode)
-	syncLibraries(store, cfg.Server.SongsDirs)
 
-	// Registered after the scan, so Ctrl+C during a long scan still kills the process.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	context.AfterFunc(ctx, stop) // a second Ctrl+C forces the exit
 
 	registry := providers.NewRegistry()
 	registry.Register(providers.NewEnchorProvider())
+
+	// Scanned in the background so the UI opens at once with the cached catalog.
+	// Deferred after store.Close, so the scan exits before the database closes.
+	defer startScan(ctx, store, cfg.Server.SongsDirs)()
 
 	var worker *downloader.Worker
 	if cfg.Mode == config.ModeServer {
@@ -95,23 +94,6 @@ func run(configPath, dbPath string) (err error) {
 	return serve(ctx, ln, server.New(cfg, store,
 		server.WithDownloads(registry, worker), server.WithLogger(logger),
 		server.WithConfigPath(configPath)))
-}
-
-// startWorker runs w until ctx is canceled or the returned function is called.
-// That function returns once the worker has exited.
-func startWorker(ctx context.Context, w *downloader.Worker) (stop func()) {
-	workerCtx, cancel := context.WithCancel(ctx)
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		if err := w.Run(workerCtx); err != nil {
-			slog.Error("download worker stopped", "err", err)
-		}
-	}()
-	return func() {
-		cancel()
-		<-done
-	}
 }
 
 // loadConfig returns the config with cfg.Server always set. Songs directories are
@@ -143,20 +125,6 @@ func warnConfig(cfg *config.Config) {
 	}
 	if cfg.Mode == config.ModeServer && len(cfg.Server.SongsDirs) == 0 {
 		slog.Warn("server mode without any songs_dirs")
-	}
-}
-
-// syncLibraries scans every game directory. A failure is logged and leaves that
-// game's previously stored songs untouched.
-func syncLibraries(store *db.DB, dirs map[string]string) {
-	for _, gameID := range slices.Sorted(maps.Keys(dirs)) {
-		slog.Info("scanning library", "game_id", gameID, "dir", dirs[gameID])
-		n, err := scanner.ScanAndSync(context.Background(), store, gameID, dirs[gameID])
-		if err != nil {
-			slog.Error("scan failed", "game_id", gameID, "err", err)
-			continue
-		}
-		slog.Info("library synced", "game_id", gameID, "songs", n)
 	}
 }
 

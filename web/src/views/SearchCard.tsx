@@ -1,25 +1,30 @@
 import { useState } from 'react'
 import { api, ApiError, errorText, type SearchResult } from '../api'
 
+import ErrorBanner from '../components/ErrorBanner'
+
 type State = 'idle' | 'busy' | 'done'
 
 export default function SearchCard({ song, isAdmin }: { song: SearchResult; isAdmin: boolean }) {
   const [state, setState] = useState<State>('idle')
   const [message, setMessage] = useState({ text: '', tone: '' })
+  const [error, setError] = useState('')
 
   async function add() {
     setState('busy')
     setMessage({ text: '', tone: '' })
+    setError('')
     const { provider_id, provider_song_id, title, artist, charter } = song
     const ref = { provider_id, provider_song_id, title, artist, charter }
     try {
       await (isAdmin ? api.enqueueDownload(ref) : api.requestSong(ref))
       setState('done')
-      setMessage({ text: isAdmin ? 'Added to the download queue.' : 'Request sent to an admin.', tone: 'text-emerald-400' })
+      setMessage({ text: isAdmin ? 'Added to the download queue.' : 'Request sent to an admin.', tone: 'text-success' })
     } catch (e) {
       const duplicate = e instanceof ApiError && e.status === 409
       setState(duplicate ? 'done' : 'idle')
-      setMessage({ text: errorText(e), tone: duplicate ? 'text-amber-300' : 'text-red-400' })
+      if (duplicate) setMessage({ text: errorText(e), tone: 'text-warning' })
+      else setError(errorText(e))
     }
   }
 
@@ -33,11 +38,12 @@ export default function SearchCard({ song, isAdmin }: { song: SearchResult; isAd
 
   return (
     <li className="card flex flex-wrap items-center gap-3">
+      <ErrorBanner message={error} onDismiss={() => setError('')} />
       <div className="mr-auto min-w-0 flex-1">
         <p className="truncate font-semibold">{song.title}</p>
-        <p className="truncate text-zinc-400">{song.artist}</p>
-        {song.charter && <p className="truncate text-sm text-zinc-500">Charted by {song.charter}</p>}
-        <p className="truncate text-sm text-zinc-500">{details}</p>
+        <p className="truncate text-muted">{song.artist}</p>
+        {song.charter && <p className="truncate text-sm text-muted">Charted by {song.charter}</p>}
+        <p className="truncate text-sm text-muted">{details}</p>
       </div>
       <button className="btn-primary" disabled={state !== 'idle'} onClick={() => void add()}>
         {isAdmin ? 'Download' : 'Request'}

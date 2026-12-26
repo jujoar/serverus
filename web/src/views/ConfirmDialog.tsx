@@ -14,9 +14,9 @@ export default function ConfirmDialog({ title, message, busy, onCancel, onConfir
   useEffect(() => ref.current?.showModal(), [])
 
   return (
-    <dialog ref={ref} onClose={onCancel} className="card m-auto w-[min(24rem,90vw)] text-zinc-100 backdrop:bg-black/70">
+    <dialog ref={ref} onClose={onCancel} className="card m-auto w-[min(24rem,90vw)] text-fg backdrop:bg-page/80">
       <h2 className="text-lg font-semibold">{title}</h2>
-      <p className="my-3 break-words text-zinc-300">{message}</p>
+      <p className="my-3 break-words text-muted">{message}</p>
       <div className="flex justify-end gap-2">
         <button className="btn-secondary" autoFocus onClick={onCancel}>Cancel</button>
         <button className="btn-danger" disabled={busy} onClick={onConfirm}>Delete</button>
