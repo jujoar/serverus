@@ -13,6 +13,7 @@ import (
 	"serverus/internal/config"
 	"serverus/internal/db"
 	"serverus/internal/downloader"
+	"serverus/internal/mesh"
 	"serverus/internal/providers"
 )
 
@@ -29,6 +30,7 @@ type server struct {
 	setupMu     sync.Mutex
 	reviewMu    sync.Mutex                  // one song request review at a time
 	savedMode   atomic.Pointer[config.Mode] // set by /api/setup, pending a restart
+	peerNonces  mesh.ReplayCache
 }
 
 type manifestSong struct {

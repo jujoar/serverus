@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"time"
+
+	"serverus/internal/mesh"
 )
 
 // Account request statuses.
@@ -75,9 +77,9 @@ func (d *DB) CreateAccountRequest(ctx context.Context, username, passwordHash, r
 	}
 
 	a, err := scanAccountRequest(tx.QueryRowContext(ctx, `
-		INSERT INTO account_requests (id, username, password_hash, requested_role)
-		VALUES (?, ?, ?, ?) RETURNING `+accountColumns,
-		rand.Text(), username, passwordHash, role))
+		INSERT INTO account_requests (id, username, password_hash, requested_role, sync_id, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?) RETURNING `+accountColumns,
+		rand.Text(), username, passwordHash, role, mesh.NewUUID(), syncNow()))
 	if err != nil {
 		return AccountRequest{}, fmt.Errorf("create account request %q: %w", username, err)
 	}

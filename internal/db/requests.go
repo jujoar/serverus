@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"time"
+
+	"serverus/internal/mesh"
 )
 
 // Song request statuses.
@@ -52,9 +54,11 @@ func scanRequest(row interface{ Scan(...any) error }) (SongRequest, error) {
 func (d *DB) CreateSongRequest(ctx context.Context, r SongRequest) error {
 	_, err := d.db.ExecContext(ctx, `
 		INSERT INTO song_requests (
-			id, game_id, provider_id, provider_song_id, title, artist, charter, requested_by
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		r.ID, r.GameID, r.ProviderID, r.ProviderSongID, r.Title, r.Artist, r.Charter, r.RequestedBy)
+			id, game_id, provider_id, provider_song_id, title, artist, charter, requested_by,
+			sync_id, updated_at
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		r.ID, r.GameID, r.ProviderID, r.ProviderSongID, r.Title, r.Artist, r.Charter, r.RequestedBy,
+		mesh.NewUUID(), syncNow())
 	if err != nil {
 		return fmt.Errorf("create song request %q: %w", r.ID, err)
 	}
@@ -110,8 +114,8 @@ func (d *DB) ReviewSongRequest(ctx context.Context, id, status string, reviewerI
 		return fmt.Errorf("review song request %q: invalid status %q", id, status)
 	}
 	res, err := d.db.ExecContext(ctx, `UPDATE song_requests
-		SET status = ?, reviewed_by = ?, download_id = NULLIF(?, ''), updated_at = CURRENT_TIMESTAMP
-		WHERE id = ? AND status = ?`, status, reviewerID, downloadID, id, RequestPending)
+		SET status = ?, reviewed_by = ?, download_id = NULLIF(?, ''), updated_at = ?
+		WHERE id = ? AND status = ?`, status, reviewerID, downloadID, syncNow(), id, RequestPending)
 	if err != nil {
 		return fmt.Errorf("review song request %q: %w", id, err)
 	}

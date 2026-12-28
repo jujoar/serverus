@@ -59,6 +59,10 @@ func openSQLite(dsn string, enableWAL bool) (*DB, error) {
 		sqlDB.Close()
 		return nil, fmt.Errorf("apply migrations: %w", err)
 	}
+	if err := backfillSyncMetadata(sqlDB); err != nil {
+		sqlDB.Close()
+		return nil, fmt.Errorf("backfill sync metadata: %w", err)
+	}
 	return &DB{db: sqlDB}, nil
 }
 

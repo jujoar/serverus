@@ -20,7 +20,20 @@ const (
 	ModeUnconfigured Mode = "unconfigured"
 	ModeServer       Mode = "server"
 	ModeClient       Mode = "client"
+	ModeNode         Mode = "node" // an equal peer in a mesh network
 )
+
+// IsActiveNode reports whether the mode serves a library: node, or the older server.
+func (m Mode) IsActiveNode() bool { return m == ModeServer || m == ModeNode }
+
+// Sync modes. A read-only node receives changes and never publishes its own.
+const (
+	SyncReadWrite = "read_write"
+	SyncReadOnly  = "read_only"
+)
+
+// ValidSyncMode reports whether mode is a known sync mode.
+func ValidSyncMode(mode string) bool { return mode == SyncReadWrite || mode == SyncReadOnly }
 
 // Config holds Serverus configuration.
 type Config struct {
@@ -28,6 +41,15 @@ type Config struct {
 	Mode    Mode          `json:"mode"`
 	Server  *ServerConfig `json:"server,omitempty"`
 	Client  *ClientConfig `json:"client,omitempty"`
+
+	// Mesh identity and membership; empty until a network is created or joined.
+	NodeID      string   `json:"node_id,omitempty"`
+	NodeName    string   `json:"node_name,omitempty"`
+	NetworkID   string   `json:"network_id,omitempty"`
+	NetworkName string   `json:"network_name,omitempty"`
+	NetworkKey  string   `json:"network_key,omitempty"` // base64url secret; never log it
+	SyncMode    string   `json:"sync_mode,omitempty"`   // empty: read_write
+	Peers       []string `json:"peers,omitempty"`       // static or VPN peer base URLs
 
 	LogLevel string  `json:"log_level,omitempty"` // debug, info, warn or error
 	LogFile  *string `json:"log_file,omitempty"`  // nil: default; "": no file
@@ -40,6 +62,12 @@ func (cfg *Config) LogFilePath() string {
 	}
 	return *cfg.LogFile
 }
+
+// HasNetwork reports whether the node belongs to a mesh network.
+func (cfg *Config) HasNetwork() bool { return cfg.NetworkID != "" && cfg.NetworkKey != "" }
+
+// EffectiveSyncMode is SyncMode with its default applied.
+func (cfg *Config) EffectiveSyncMode() string { return cmp.Or(cfg.SyncMode, SyncReadWrite) }
 
 // ServerConfig is for server-side mode.
 type ServerConfig struct {
@@ -95,6 +123,11 @@ func Load(path string) (*Config, error) {
 		cfg.Mode = ModeUnconfigured
 	}
 
+	// A typo must not silently turn a read-only mirror into a publisher.
+	if !ValidSyncMode(cfg.EffectiveSyncMode()) {
+		return nil, fmt.Errorf("invalid sync_mode %q", cfg.SyncMode)
+	}
+
 	if cfg.Server != nil {
 		cfg.Server.Port = cmp.Or(cfg.Server.Port, defaultPort)
 		cfg.Server.Host = cmp.Or(cfg.Server.Host, "localhost")
@@ -111,6 +144,7 @@ func Default() *Config {
 		LogLevel: defaultLogLevel,
 		Server:   &ServerConfig{Port: defaultPort, Host: "localhost"},
 		Client:   &ClientConfig{}, // Client config exists but can be null-like if not set
+		SyncMode: SyncReadWrite,
 	}
 }
 

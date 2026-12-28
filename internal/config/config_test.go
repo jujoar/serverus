@@ -2,6 +2,9 @@ package config
 
 import (
 	"os"
+	"path/filepath"
+	"reflect"
+	"runtime"
 	"testing"
 )
 
@@ -73,5 +76,42 @@ func TestLoadFromFile(t *testing.T) {
 
 	if !cfg.IsConfigured() {
 		t.Error("IsConfigured should be true")
+	}
+}
+
+func TestMeshConfig(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	cfg := Config{Version: "dev", Mode: ModeNode, LogLevel: "info",
+		NodeID: "n", NetworkID: "net", NetworkKey: "secret", SyncMode: SyncReadOnly,
+		Peers: []string{"http://peer:8080"}}
+	if err := Save(path, cfg); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Load(path)
+	if err != nil || !reflect.DeepEqual(*got, cfg) {
+		t.Fatalf("reload = %+v, %v", got, err)
+	}
+	if !got.HasNetwork() || !got.Mode.IsActiveNode() || got.EffectiveSyncMode() != SyncReadOnly {
+		t.Errorf("unexpected state: %+v", got)
+	}
+	// Windows has no POSIX permission bits.
+	if info, err := os.Stat(path); err != nil || (runtime.GOOS != "windows" && info.Mode().Perm() != 0o600) {
+		t.Errorf("config permissions: %v, %v", info, err)
+	}
+
+	if (&Config{NetworkID: "net"}).HasNetwork() || (&Config{NetworkKey: "k"}).HasNetwork() {
+		t.Error("partial network accepted")
+	}
+	if (&Config{}).EffectiveSyncMode() != SyncReadWrite || ValidSyncMode("") || ValidSyncMode("readonly") {
+		t.Error("sync mode defaults or validation wrong")
+	}
+	if ModeClient.IsActiveNode() || ModeUnconfigured.IsActiveNode() || !ModeServer.IsActiveNode() {
+		t.Error("IsActiveNode wrong")
+	}
+	if err := os.WriteFile(path, []byte(`{"sync_mode":"readonly"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(path); err == nil {
+		t.Error("invalid sync_mode accepted")
 	}
 }

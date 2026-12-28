@@ -90,7 +90,7 @@ func run(configPath, dbPath string) (err error) {
 	defer startScan(ctx, store, cfg.Server.SongsDirs)()
 
 	var worker *downloader.Worker
-	if cfg.Mode == config.ModeServer {
+	if cfg.Mode.IsActiveNode() {
 		worker = downloader.New(store, registry, cfg.Server.SongsDirs)
 		worker.Logger = logger
 		// Deferred after store.Close, so the worker exits before the database closes.
@@ -105,14 +105,14 @@ func run(configPath, dbPath string) (err error) {
 }
 
 // loadConfig returns the config with cfg.Server always set. Songs directories are
-// kept only in server mode, so no library is exposed in any other mode.
+// kept only in server and node modes, so no library is exposed in any other mode.
 func loadConfig(path string) (*config.Config, error) {
 	cfg, err := config.Load(path)
 	if err != nil {
 		return nil, err
 	}
 	switch cfg.Mode {
-	case config.ModeUnconfigured, config.ModeServer, config.ModeClient:
+	case config.ModeUnconfigured, config.ModeServer, config.ModeNode, config.ModeClient:
 	default:
 		return nil, fmt.Errorf("unknown mode %q in %s", cfg.Mode, path)
 	}
@@ -120,7 +120,7 @@ func loadConfig(path string) (*config.Config, error) {
 		cfg.Server = config.Default().Server
 	}
 	cfg.EnvOverride()
-	if cfg.Mode != config.ModeServer {
+	if !cfg.Mode.IsActiveNode() {
 		cfg.Server.SongsDirs = nil
 	}
 	return cfg, nil
@@ -131,7 +131,7 @@ func warnConfig(cfg *config.Config) {
 	if cfg.Mode == config.ModeClient {
 		slog.Warn("client mode is not implemented yet; only the status endpoints are useful")
 	}
-	if cfg.Mode == config.ModeServer && len(cfg.Server.SongsDirs) == 0 {
+	if cfg.Mode.IsActiveNode() && len(cfg.Server.SongsDirs) == 0 {
 		slog.Warn("server mode without any songs_dirs")
 	}
 }

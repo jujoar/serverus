@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"time"
+
+	"serverus/internal/mesh"
 )
 
 // User roles.
@@ -49,9 +51,9 @@ func scanUser(row interface{ Scan(...any) error }) (User, error) {
 // CreateUser inserts an active user. It returns ErrUsernameTaken on a duplicate.
 func (d *DB) CreateUser(ctx context.Context, username, passwordHash, role string) (User, error) {
 	u, err := scanUser(d.db.QueryRowContext(ctx, `
-		INSERT INTO users (username, password_hash, role) VALUES (?, ?, ?)
+		INSERT INTO users (username, password_hash, role, sync_id, updated_at) VALUES (?, ?, ?, ?, ?)
 		ON CONFLICT(username) DO NOTHING RETURNING `+userColumns,
-		username, passwordHash, role))
+		username, passwordHash, role, mesh.NewUUID(), syncNow()))
 	if errors.Is(err, sql.ErrNoRows) {
 		return User{}, ErrUsernameTaken
 	}

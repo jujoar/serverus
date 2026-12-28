@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+
+	"serverus/internal/mesh"
 )
 
 // ApproveAccountRequest creates the user of a pending request with assignedRole.
@@ -41,9 +43,10 @@ func (d *DB) reviewAccountRequest(ctx context.Context, id, status, role string, 
 	var u User
 	if status == AccountApproved {
 		u, err = scanUser(tx.QueryRowContext(ctx, `
-			INSERT INTO users (username, password_hash, role, active) VALUES (?, ?, ?, 1)
+			INSERT INTO users (username, password_hash, role, active, sync_id, updated_at)
+			VALUES (?, ?, ?, 1, ?, ?)
 			ON CONFLICT(username) DO NOTHING RETURNING `+userColumns,
-			a.Username, a.PasswordHash, role))
+			a.Username, a.PasswordHash, role, mesh.NewUUID(), syncNow()))
 		if errors.Is(err, sql.ErrNoRows) {
 			return fail(ErrUsernameTaken)
 		}
@@ -54,9 +57,9 @@ func (d *DB) reviewAccountRequest(ctx context.Context, id, status, role string, 
 
 	a, err = scanAccountRequest(tx.QueryRowContext(ctx, `
 		UPDATE account_requests SET status = ?, assigned_role = NULLIF(?, ''),
-			reviewed_by = ?, password_hash = '', updated_at = CURRENT_TIMESTAMP
+			reviewed_by = ?, password_hash = '', updated_at = ?
 		WHERE id = ? RETURNING `+accountColumns,
-		status, role, reviewerID, id))
+		status, role, reviewerID, syncNow(), id))
 	if err != nil {
 		return fail(err)
 	}

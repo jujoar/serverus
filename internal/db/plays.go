@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"time"
+
+	"serverus/internal/mesh"
 )
 
 const defaultPlayLimit = 50
@@ -23,9 +25,9 @@ type Play struct {
 // RecordPlay stores a play. ID and PlayedAt of p are set by the database.
 func (d *DB) RecordPlay(ctx context.Context, p Play) error {
 	_, err := d.db.ExecContext(ctx, `
-		INSERT INTO play_history (game_id, song_id, title, artist, charter, device_name)
-		VALUES (?, NULLIF(?, 0), ?, ?, ?, ?)`,
-		p.GameID, p.SongID, p.Title, p.Artist, p.Charter, p.DeviceName)
+		INSERT INTO play_history (game_id, song_id, title, artist, charter, device_name, sync_id, updated_at)
+		VALUES (?, NULLIF(?, 0), ?, ?, ?, ?, ?, ?)`,
+		p.GameID, p.SongID, p.Title, p.Artist, p.Charter, p.DeviceName, mesh.NewUUID(), syncNow())
 	if err != nil {
 		return fmt.Errorf("record play of %q: %w", p.Title, err)
 	}

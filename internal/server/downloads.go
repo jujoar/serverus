@@ -7,7 +7,6 @@ import (
 	"strings"
 	"time"
 
-	"serverus/internal/config"
 	"serverus/internal/db"
 	"serverus/internal/diskspace"
 	"serverus/internal/downloader"
@@ -43,7 +42,7 @@ func (s *server) queueGame(w http.ResponseWriter, r *http.Request) (string, bool
 		writeError(w, http.StatusNotFound, "unknown game")
 		return "", false
 	}
-	if s.cfg.Mode != config.ModeServer {
+	if !s.cfg.Mode.IsActiveNode() {
 		writeError(w, http.StatusServiceUnavailable, "only available in server mode")
 		return "", false
 	}

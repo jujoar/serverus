@@ -37,6 +37,8 @@ func (s *server) routes() *http.ServeMux {
 	handle("PATCH", "/api/users/{userId}", s.RequireAdmin(s.updateUser))
 	handle("DELETE", "/api/users/{userId}", s.RequireAdmin(s.deleteUser))
 
+	handle("GET", "/api/mesh/ping", s.RequirePeerAuth(s.meshPing))
+
 	const game = "/api/games/{gameId}"
 	handle("GET", game+"/manifest", s.RequireAuth(s.manifest))
 	handle("DELETE", game+"/songs/{songId}", s.RequireAdmin(s.deleteSong))

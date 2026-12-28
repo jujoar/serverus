@@ -116,7 +116,7 @@ func (s *server) ready(w http.ResponseWriter, r *http.Request) bool {
 		internalError(w, err)
 		return false
 	}
-	if mode != config.ModeServer || admins == 0 {
+	if !mode.IsActiveNode() || admins == 0 {
 		writeError(w, http.StatusServiceUnavailable, "server setup is not complete")
 		return false
 	}
