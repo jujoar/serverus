@@ -1,7 +1,9 @@
 import { useCallback, useState } from 'react'
 import { api, type ReviewStatus } from '../../api'
+import DownchartPrompt from '../../components/DownchartPrompt'
 import ErrorBanner from '../../components/ErrorBanner'
 import StatusFilter from '../../components/StatusFilter'
+import { useDownchartChoice } from '../../hooks/useDownchart'
 import { useResource } from '../../hooks/useResource'
 
 // pending reloads the list when a request is decided elsewhere, e.g. from the bell.
@@ -10,6 +12,12 @@ export default function SongRequests({ pending, onReviewed }: { pending: number;
   const load = useCallback(async () => (await api.songRequests(status)).requests, [status, pending])
   const { data: requests, error, busy, run, retry, dismiss } = useResource(load)
   const review = (action: () => Promise<unknown>) => void run(action).then(onReviewed)
+  const downchart = useDownchartChoice()
+  const approve = (id: string) =>
+    review(async () => {
+      const generate = await downchart.choose()
+      if (generate !== null) await api.approveSongRequest(id, generate)
+    })
 
   return (
     <div className="flex flex-col gap-2">
@@ -31,7 +39,7 @@ export default function SongRequests({ pending, onReviewed }: { pending: number;
             </div>
             {r.status !== 'pending' && <span className="badge">{r.status}</span>}
             {r.status !== 'approved' && (
-              <button className="btn-primary" data-focusable disabled={busy} onClick={() => review(() => api.approveSongRequest(r.id))}>Approve</button>
+              <button className="btn-primary" data-focusable disabled={busy} onClick={() => approve(r.id)}>Approve</button>
             )}
             {r.status === 'pending' && (
               <button className="btn-secondary" data-focusable disabled={busy} onClick={() => review(() => api.denySongRequest(r.id))}>Deny</button>
@@ -42,6 +50,7 @@ export default function SongRequests({ pending, onReviewed }: { pending: number;
           </li>
         ))}
       </ul>
+      {downchart.pending && <DownchartPrompt onAnswer={downchart.answer} />}
     </div>
   )
 }

@@ -19,6 +19,9 @@ type SearchResult struct {
 	Charter        string `json:"charter"`
 	HasVideo       bool   `json:"has_video"`
 	DurationMS     int    `json:"duration_ms"`
+	// MissingDifficulties says whether 5-fret Guitar or Bass lacks a level that
+	// could be generated; nil if the provider does not tell.
+	MissingDifficulties *bool `json:"missing_difficulties,omitempty"`
 }
 
 // ProgressFunc receives download progress from 0 to 100.

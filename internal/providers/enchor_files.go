@@ -68,3 +68,38 @@ func freePath(dir, name string) string {
 		path = filepath.Join(dir, fmt.Sprintf("%s (%d).sng", strings.TrimSuffix(name, ".sng"), i))
 	}
 }
+
+// noteCount is one charted difficulty in enchor's metadata.
+type noteCount struct {
+	Instrument string `json:"instrument"`
+	Difficulty string `json:"difficulty"`
+	Count      int    `json:"count"`
+}
+
+// missingDifficulties applies the downcharter's rule to 5-fret Guitar and Bass:
+// generate below Expert, else below Hard. It returns nil without any counts.
+func missingDifficulties(counts []noteCount) *bool {
+	if len(counts) == 0 {
+		return nil
+	}
+	has := map[string]bool{}
+	for _, c := range counts {
+		if c.Count > 0 {
+			has[c.Instrument+"/"+c.Difficulty] = true
+		}
+	}
+	missing := false
+	for _, inst := range []string{"guitar", "bass"} {
+		var lower []string
+		switch {
+		case has[inst+"/expert"]:
+			lower = []string{"hard", "medium", "easy"}
+		case has[inst+"/hard"]:
+			lower = []string{"medium", "easy"}
+		}
+		for _, level := range lower {
+			missing = missing || !has[inst+"/"+level]
+		}
+	}
+	return &missing
+}

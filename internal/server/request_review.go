@@ -33,6 +33,12 @@ func (s *server) reviewableRequest(w http.ResponseWriter, r *http.Request, statu
 }
 
 func (s *server) approveRequest(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Downchart bool `json:"downchart"`
+	}
+	if !readOptionalJSON(w, r, &body) {
+		return
+	}
 	s.reviewMu.Lock()
 	defer s.reviewMu.Unlock()
 	req, ok := s.reviewableRequest(w, r, db.RequestPending, db.RequestDenied)
@@ -43,6 +49,10 @@ func (s *server) approveRequest(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusServiceUnavailable, "downloads unavailable")
 		return
 	}
+	if body.Downchart && s.readOnly() {
+		writeError(w, http.StatusForbidden, readOnlyDownchart)
+		return
+	}
 	if _, ok := s.provider(w, req.GameID, req.ProviderID); !ok {
 		return
 	}
@@ -50,7 +60,7 @@ func (s *server) approveRequest(w http.ResponseWriter, r *http.Request) {
 	ctx := context.WithoutCancel(r.Context())
 	download, err := s.worker.Enqueue(ctx, db.Download{
 		GameID: req.GameID, ProviderID: req.ProviderID, ProviderSongID: req.ProviderSongID,
-		Title: req.Title, Artist: req.Artist, Charter: req.Charter,
+		Title: req.Title, Artist: req.Artist, Charter: req.Charter, Downchart: body.Downchart,
 	})
 	switch {
 	case errors.Is(err, downloader.ErrAlreadyQueued):

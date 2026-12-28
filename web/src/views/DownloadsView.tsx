@@ -61,6 +61,10 @@ export default function DownloadsView() {
                 <span className="w-12 text-right text-sm tabular-nums">{d.progress}%</span>
               </div>
             )}
+            {d.note && <p className="text-sm break-words text-muted">{d.note}</p>}
+            {d.downchart && !d.note && d.status !== 'failed' && d.status !== 'completed' && (
+              <p className="text-sm text-muted">Missing difficulties will be generated.</p>
+            )}
             {d.status === 'failed' && <p className="text-sm break-words text-danger">{d.error_message}</p>}
           </li>
         ))}

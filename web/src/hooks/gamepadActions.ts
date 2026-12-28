@@ -1,7 +1,11 @@
 // DOM actions behind the gamepad buttons.
 const FOCUSABLE = '[data-focusable], button:not(:disabled), input:not(:disabled), select:not(:disabled), a[href]'
 
-const openDialog = () => document.querySelector<HTMLDialogElement>('dialog[open]')
+// The last one is on top when a dialog opens over another.
+const openDialog = () => {
+  const open = document.querySelectorAll<HTMLDialogElement>('dialog[open]')
+  return open[open.length - 1]
+}
 
 const focused = () => (document.activeElement instanceof HTMLElement ? document.activeElement : null)
 

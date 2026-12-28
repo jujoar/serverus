@@ -30,6 +30,8 @@ type downloadView struct {
 	Status         string    `json:"status"`
 	Progress       int       `json:"progress"`
 	ErrorMessage   string    `json:"error_message"`
+	Downchart      bool      `json:"downchart"`
+	Note           string    `json:"note"`
 	CreatedAt      time.Time `json:"created_at"`
 	UpdatedAt      time.Time `json:"updated_at"`
 }
@@ -115,12 +117,17 @@ func (s *server) enqueueDownload(w http.ResponseWriter, r *http.Request) {
 		Title          string `json:"title"`
 		Artist         string `json:"artist"`
 		Charter        string `json:"charter"`
+		Downchart      bool   `json:"downchart"`
 	}
 	if !readJSON(w, r, &req) {
 		return
 	}
 	if strings.TrimSpace(req.ProviderSongID) == "" {
 		writeError(w, http.StatusBadRequest, "provider_song_id is required")
+		return
+	}
+	if req.Downchart && s.readOnly() {
+		writeError(w, http.StatusForbidden, readOnlyDownchart)
 		return
 	}
 	p, ok := s.provider(w, gameID, req.ProviderID)
@@ -137,7 +144,7 @@ func (s *server) enqueueDownload(w http.ResponseWriter, r *http.Request) {
 	// The worker assigns the ID, status and timestamps.
 	d, err := s.worker.Enqueue(r.Context(), db.Download{
 		GameID: gameID, ProviderID: p.ProviderID(), ProviderSongID: req.ProviderSongID,
-		Title: req.Title, Artist: req.Artist, Charter: req.Charter,
+		Title: req.Title, Artist: req.Artist, Charter: req.Charter, Downchart: req.Downchart,
 	})
 	switch {
 	case errors.Is(err, downloader.ErrAlreadyQueued):

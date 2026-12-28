@@ -82,9 +82,12 @@ func (e *EnchorProvider) Search(ctx context.Context, query string, page int) ([]
 			Charter    string `json:"charter"`
 			SongLength int    `json:"song_length"`
 			HasVideo   bool   `json:"hasVideoBackground"`
+			NotesData  struct {
+				NoteCounts []noteCount `json:"noteCounts"`
+			} `json:"notesData"`
 		} `json:"data"`
 	}
-	if err := json.NewDecoder(io.LimitReader(res.Body, 8<<20)).Decode(&out); err != nil {
+	if err := json.NewDecoder(io.LimitReader(res.Body, 32<<20)).Decode(&out); err != nil {
 		return nil, fmt.Errorf("enchor search: %w", err)
 	}
 	results := make([]SearchResult, 0, len(out.Data))
@@ -94,6 +97,7 @@ func (e *EnchorProvider) Search(ctx context.Context, query string, page int) ([]
 			Title: sngmeta.StripTags(s.Name), Artist: sngmeta.StripTags(s.Artist), Album: sngmeta.StripTags(s.Album),
 			Genre: sngmeta.StripTags(s.Genre), Year: s.Year, Charter: sngmeta.StripTags(s.Charter),
 			HasVideo: s.HasVideo, DurationMS: s.SongLength,
+			MissingDifficulties: missingDifficulties(s.NotesData.NoteCounts),
 		})
 	}
 	return results, nil

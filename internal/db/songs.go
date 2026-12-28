@@ -62,6 +62,20 @@ func (d *DB) UpsertSong(ctx context.Context, s Song) error {
 	return nil
 }
 
+// GetSong returns the song with the given id; the bool is false if there is none.
+func (d *DB) GetSong(ctx context.Context, id int64) (Song, bool, error) {
+	var s Song
+	err := d.db.QueryRowContext(ctx, `SELECT id, game_id, title, file_type, file_path, file_hash
+		FROM songs WHERE id = ?`, id).Scan(&s.ID, &s.GameID, &s.Title, &s.FileType, &s.FilePath, &s.FileHash)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Song{}, false, nil
+	}
+	if err != nil {
+		return Song{}, false, fmt.Errorf("get song %d: %w", id, err)
+	}
+	return s, true, nil
+}
+
 // ListSongsByGame returns all songs registered for a given game_id.
 func (d *DB) ListSongsByGame(ctx context.Context, gameID string) ([]Song, error) {
 	rows, err := d.db.QueryContext(ctx, `

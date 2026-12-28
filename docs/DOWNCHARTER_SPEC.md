@@ -275,33 +275,35 @@ file (restarting at 0 per file) is XORed with `mask[i%16] ^ byte(i)`.
 2. Re-parse the output and check section 7 invariants.
 3. Take `scanner.Lock()`. Re-hash with `scanner.ScanOne`; if it differs from the analysed hash,
    abort (409).
-4. Save the original notes bytes under the Serverus data folder (outside the library), then
-   `os.Rename` the temp file over the original. With two notes files, restore the first if the
-   second fails.
+4. Keep the files being replaced in a `scanner.TempPrefix` folder of the songs root (hard link, else
+   copy; scans ignore it), then `os.Rename` the temp file over the original. With two notes files,
+   restore the first if the second fails. Restore if step 5 fails; remove the folder afterwards.
 5. `ScanOne` + `UpsertSong` for this song only (not `ScanAndSync`, which takes the same lock).
 
 A rename that fails because Clone Hero or a peer transfer holds the file returns a retryable error.
 
 ### 6.5 Serverus integration
 
-Admin only; routes are game-scoped:
-- `GET /api/games/{gameId}/songs/{songId}/difficulties` → per file and instrument: `authored`,
-  `missing`, `source`, warnings, and the current `file_hash`.
-- `POST /api/games/{gameId}/songs/{songId}/downchart` with `file_hash` and the chosen levels →
-  new hash and note counts; 409 stale or busy, 422 unsupported, 507 disk full.
+Admin only:
+- `GET /api/songs/{id}/downchart` → `format`, `supported` (with `reason`), `read_only`, the current
+  `file_hash`, and per file and instrument: `authored`, `missing`, `source`, warnings.
+- `POST /api/songs/{id}/downchart` with optional `levels` (default: every missing one) and
+  `file_hash` → new hash and note counts; 403 read-only, 409 stale or busy, 422 unsupported,
+  507 disk full.
 
-**Never automatic.** Library: a "Generate Hard/Medium/Easy?" action listing only missing levels.
-Download: migration `009` adds nullable `downloads.song_id`, set by the worker after its scan;
-when the job completes, the UI analyses that song and asks.
+**Only on the user's choice.** Library: "Generate Difficulties" shows what exists and what will be
+created. Download: `POST …/downloads` and request approval accept `downchart`; the UI preference is
+ask (default), always or off, and nothing is asked when the search metadata shows nothing is missing.
+The worker generates before indexing, so peers receive the finished chart at once. It never fails a
+download: the outcome is stored in `downloads.note` (migration `009`).
 
-The dialog warns: rescan songs in Clone Hero, and existing high scores may not carry over because
-the chart file changes.
+The Library dialog warns: existing high scores may not carry over because the chart file changes.
 
 **P2P:** no protocol change. `UpsertSong` bumps `modified_at` when the hash changes, peers fetch
 the newer copy of the same path, verify SHA-256 and swap it in. Song ID and history remain.
 Deterministic output means two nodes generating the same levels converge on one hash; different
-choices resolve by newest `modified_at`. A peer may transfer the song twice if it synced before
-the admin answered. On `read_only` nodes the action is disabled in v1 (the mirror would diverge).
+choices resolve by newest `modified_at`. On `read_only` nodes every chart edit is refused (the
+mirror would diverge).
 
 ### 6.6 Code layout
 
@@ -311,7 +313,7 @@ the admin answered. On `read_only` nodes the action is disabled in v1 (the mirro
 `rewrite.go` (output check of section 7), `song.go` (loading), `stage.go` (`Generate`, `Result.Stage`,
 `Staged.Commit`). `Generate` only reads; `Stage` writes temporary files outside the song folder and
 `Commit` renames them. Lock, re-hash, disk-space check, backup and database work (6.4) belong to
-`internal/server/downchart.go`.
+`internal/server/downchart.go`; the download step is `internal/downloader/downchart.go`.
 
 ## 7. Verification
 

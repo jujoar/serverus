@@ -30,18 +30,20 @@ type Download struct {
 	Status         string
 	Progress       int
 	ErrorMessage   string // empty is stored as NULL
+	Downchart      bool   // generate missing difficulties after downloading
+	Note           string // what that did; empty if not asked for
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
 }
 
 const downloadColumns = `id, game_id, provider_id, provider_song_id, title, artist, charter,
-	status, progress, COALESCE(error_message, ''), created_at, updated_at`
+	status, progress, COALESCE(error_message, ''), downchart, note, created_at, updated_at`
 
 func scanDownload(row interface{ Scan(...any) error }) (Download, error) {
 	var d Download
 	err := row.Scan(
 		&d.ID, &d.GameID, &d.ProviderID, &d.ProviderSongID, &d.Title, &d.Artist, &d.Charter,
-		&d.Status, &d.Progress, &d.ErrorMessage, &d.CreatedAt, &d.UpdatedAt,
+		&d.Status, &d.Progress, &d.ErrorMessage, &d.Downchart, &d.Note, &d.CreatedAt, &d.UpdatedAt,
 	)
 	return d, err
 }
@@ -55,10 +57,10 @@ func (d *DB) CreateDownload(ctx context.Context, dl Download) error {
 	_, err := d.db.ExecContext(ctx, `
 		INSERT INTO downloads (
 			id, game_id, provider_id, provider_song_id, title, artist, charter,
-			status, progress, error_message
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''))`,
+			status, progress, error_message, downchart
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?)`,
 		dl.ID, dl.GameID, dl.ProviderID, dl.ProviderSongID, dl.Title, dl.Artist, dl.Charter,
-		dl.Status, dl.Progress, dl.ErrorMessage,
+		dl.Status, dl.Progress, dl.ErrorMessage, dl.Downchart,
 	)
 	if err != nil {
 		return fmt.Errorf("create download %q: %w", dl.ID, err)
@@ -174,6 +176,11 @@ func (d *DB) CancelDownload(ctx context.Context, id string) (bool, error) {
 // SetDownloadMetadata replaces the title, artist and charter of a download.
 func (d *DB) SetDownloadMetadata(ctx context.Context, id, title, artist, charter string) error {
 	return d.updateDownload(ctx, id, `title = ?, artist = ?, charter = ?`, title, artist, charter)
+}
+
+// SetDownloadNote records what generating difficulties did.
+func (d *DB) SetDownloadNote(ctx context.Context, id, note string) error {
+	return d.updateDownload(ctx, id, `note = ?`, note)
 }
 
 // updateDownload applies a constant SET clause to one row and touches updated_at.

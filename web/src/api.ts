@@ -2,7 +2,7 @@
 import type {
   AccessUrls, AccountRequest,ConfigStatus, CreateNetworkBody, Download, JoinNetworkBody, LanNode, MeshInfo, MeshStatus,
   JoinRequest, JoinStatus, Notice, PendingJoin, PendingTabs, Play, RequestJoinBody, ReviewStatus, Role, ScanStatus, SearchResult, SetupDefaults, Song, SongRef, SongRequest,
-  SyncMode, User,
+  SyncMode, User, DownchartReport, DownchartResult,
 } from './types'
 
 export type * from './types'
@@ -88,7 +88,11 @@ export const api = {
   getScanStatus: (gameId: string) => call<ScanStatus>('GET', `/api/games/${gameId}/scan-status`),
   search: (q: string) => call<{ results: SearchResult[] }>('GET', `${GAME}/search?q=${encodeURIComponent(q)}`),
   downloads: () => call<{ downloads: Download[] }>('GET', `${GAME}/downloads`),
-  enqueueDownload: (song: SongRef) => call<Download>('POST', `${GAME}/downloads`, song),
+  enqueueDownload: (song: SongRef, downchart: boolean) =>
+    call<Download>('POST', `${GAME}/downloads`, { ...song, downchart }),
+  inspectDownchart: (id: number) => call<DownchartReport>('GET', `/api/songs/${id}/downchart`),
+  generateDownchart: (id: number, file_hash: string) =>
+    call<DownchartResult>('POST', `/api/songs/${id}/downchart`, { file_hash }),
   deleteSong: (id: number) => call<{ song_id: number }>('DELETE', `${GAME}/songs/${id}`),
   rescan: () => call<{ synced: number }>('POST', `${GAME}/rescan`),
   plays: () => call<{ plays: Play[] }>('GET', `${GAME}/plays`),
@@ -96,7 +100,8 @@ export const api = {
   requestSong: (song: SongRef) => call<SongRequest>('POST', `${GAME}/requests`, song),
   songRequests: (status: ReviewStatus) =>
     call<{ requests: SongRequest[] }>('GET', `${GAME}/requests${statusQuery(status)}`),
-  approveSongRequest: (id: string) => call<SongRequest>('POST', `${GAME}/requests/${id}/approve`),
+  approveSongRequest: (id: string, downchart: boolean) =>
+    call<SongRequest>('POST', `${GAME}/requests/${id}/approve`, { downchart }),
   denySongRequest: (id: string) => call<SongRequest>('POST', `${GAME}/requests/${id}/deny`),
   revokeSongRequest: (id: string) => call<SongRequest>('POST', `${GAME}/requests/${id}/revoke`),
 

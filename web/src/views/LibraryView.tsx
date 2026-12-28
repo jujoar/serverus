@@ -4,6 +4,7 @@ import ErrorBanner from '../components/ErrorBanner'
 import ScanProgress from '../components/ScanProgress'
 import { useScanStatus } from '../hooks/useScanStatus'
 import ConfirmDialog from './ConfirmDialog'
+import DownchartDialog from './DownchartDialog'
 
 // shortcut: renders every match, virtualize the list if large libraries get slow.
 export default function LibraryView({ isAdmin }: { isAdmin: boolean }) {
@@ -14,6 +15,8 @@ export default function LibraryView({ isAdmin }: { isAdmin: boolean }) {
   const [busy, setBusy] = useState(false)
   const [doomed, setDoomed] = useState<Song>()
   const [rescanning, setRescanning] = useState(false)
+  const [charting, setCharting] = useState<Song>()
+  const [writable, setWritable] = useState(false)
 
   const load = useCallback(async () => {
     try {
@@ -23,6 +26,9 @@ export default function LibraryView({ isAdmin }: { isAdmin: boolean }) {
     }
   }, [])
   useEffect(() => void load(), [load])
+  useEffect(() => {
+    if (isAdmin) api.configStatus().then((s) => setWritable(!s.read_only), (e) => setError(errorText(e)))
+  }, [isAdmin])
   const scan = useScanStatus(rescanning, load)
 
   async function run(action: () => Promise<string>) {
@@ -70,19 +76,23 @@ export default function LibraryView({ isAdmin }: { isAdmin: boolean }) {
       )}
       <ul className="flex flex-col gap-2">
         {shown?.map((song) => (
-          <li key={song.id} className="card flex items-center gap-3">
+          <li key={song.id} className="card flex flex-wrap items-center gap-3">
             <div className="mr-auto min-w-0">
               <p className="truncate font-semibold">{song.title}</p>
               <p className="truncate text-muted">{song.artist}</p>
               {song.charter && <p className="truncate text-sm text-muted">Charted by {song.charter}</p>}
             </div>
             <span className="badge">{song.file_type}</span>
+            {isAdmin && writable && (
+              <button className="btn-secondary text-sm" data-focusable disabled={busy} onClick={() => setCharting(song)}>Generate Difficulties</button>
+            )}
             {isAdmin && (
               <button className="btn-secondary text-danger" data-quick-delete disabled={busy} onClick={() => setDoomed(song)}>Delete</button>
             )}
           </li>
         ))}
       </ul>
+      {charting && <DownchartDialog song={charting} onClose={() => setCharting(undefined)} onChanged={() => void load()} />}
       {doomed && (
         <ConfirmDialog
           title="Delete song?"

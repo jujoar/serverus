@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { api, ApiError, errorText, type SearchResult } from '../api'
 
+import DownchartPrompt from '../components/DownchartPrompt'
 import ErrorBanner from '../components/ErrorBanner'
+import { useDownchartChoice } from '../hooks/useDownchart'
 
 type State = 'idle' | 'busy' | 'done'
 
@@ -9,6 +11,7 @@ export default function SearchCard({ song, isAdmin }: { song: SearchResult; isAd
   const [state, setState] = useState<State>('idle')
   const [message, setMessage] = useState({ text: '', tone: '' })
   const [error, setError] = useState('')
+  const downchart = useDownchartChoice()
 
   async function add() {
     setState('busy')
@@ -17,7 +20,13 @@ export default function SearchCard({ song, isAdmin }: { song: SearchResult; isAd
     const { provider_id, provider_song_id, title, artist, charter } = song
     const ref = { provider_id, provider_song_id, title, artist, charter }
     try {
-      await (isAdmin ? api.enqueueDownload(ref) : api.requestSong(ref))
+      if (isAdmin) {
+        const generate = await downchart.choose(song.missing_difficulties)
+        if (generate === null) return setState('idle')
+        await api.enqueueDownload(ref, generate)
+      } else {
+        await api.requestSong(ref)
+      }
       setState('done')
       setMessage({ text: isAdmin ? 'Added to the download queue.' : 'Request sent to an admin.', tone: 'text-success' })
     } catch (e) {
@@ -49,6 +58,7 @@ export default function SearchCard({ song, isAdmin }: { song: SearchResult; isAd
         {isAdmin ? 'Download' : 'Request'}
       </button>
       {message.text && <p role="status" className={`w-full text-sm ${message.tone}`}>{message.text}</p>}
+      {downchart.pending && <DownchartPrompt onAnswer={downchart.answer} />}
     </li>
   )
 }

@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -178,4 +179,29 @@ func TestDownloadCancel(t *testing.T) {
 		t.Errorf("err = %v", err)
 	}
 	assertEmpty(t, dir)
+}
+
+func TestMissingDifficulties(t *testing.T) {
+	count := func(inst, diff string) noteCount { return noteCount{Instrument: inst, Difficulty: diff, Count: 1} }
+	full := []noteCount{count("guitar", "expert"), count("guitar", "hard"), count("guitar", "medium"), count("guitar", "easy")}
+	for name, tc := range map[string]struct {
+		counts []noteCount
+		want   string
+	}{
+		"unknown":     {nil, "nil"},
+		"full":        {full, "false"},
+		"expert only": {[]noteCount{count("guitar", "expert")}, "true"},
+		"bass short":  {append([]noteCount{count("bass", "expert")}, full...), "true"},
+		"hard source": {[]noteCount{count("bass", "hard")}, "true"},
+		"drums only":  {[]noteCount{count("drums", "expert")}, "false"},
+		"easy only":   {[]noteCount{count("guitar", "easy")}, "false"},
+	} {
+		got := "nil"
+		if v := missingDifficulties(tc.counts); v != nil {
+			got = fmt.Sprint(*v)
+		}
+		if got != tc.want {
+			t.Errorf("%s: %s, want %s", name, got, tc.want)
+		}
+	}
 }

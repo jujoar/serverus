@@ -66,6 +66,7 @@ func (a *app) runNode(ctx context.Context, cfg *config.Config) (reload bool, err
 	if cfg.Mode.IsActiveNode() {
 		worker = downloader.New(a.store, a.registry, cfg.Server.SongsDirs)
 		worker.Logger = a.logger
+		worker.Writable = func() bool { return cfg.Live().SyncMode != config.SyncReadOnly }
 		defer startWorker(nodeCtx, worker)()
 		defer startLocalPlay(nodeCtx, a.store, cfg.Server.LocalPlay)()
 		defer startSync(nodeCtx, sy, scanned)()

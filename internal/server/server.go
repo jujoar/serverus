@@ -111,6 +111,9 @@ func (s *server) configStatus(w http.ResponseWriter, r *http.Request) {
 		"has_admin":  users > 0, // the first user is an admin, who cannot deactivate themselves
 		"is_local":   isLoopback(r),
 	}
+	if s.readOnly() {
+		status["read_only"] = true
+	}
 	if s.savedMode.Load() != nil && !s.reloading.Load() {
 		status["restart_required"] = true
 	}

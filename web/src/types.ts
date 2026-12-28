@@ -10,6 +10,7 @@ export interface ConfigStatus {
   games: string[]
   has_admin: boolean
   is_local: boolean
+  read_only?: boolean
   restart_required?: boolean
 }
 
@@ -55,6 +56,7 @@ export interface SearchResult {
   charter: string
   has_video: boolean
   duration_ms: number
+  missing_difficulties?: boolean // absent if the provider does not tell
 }
 
 export interface Download {
@@ -68,6 +70,8 @@ export interface Download {
   status: 'pending' | 'downloading' | 'completed' | 'failed'
   progress: number
   error_message: string
+  downchart: boolean
+  note: string
   created_at: string
   updated_at: string
 }
@@ -98,6 +102,27 @@ export interface Play {
   artist: string
   charter: string
   played_at: string
+}
+
+export interface InstrumentReport {
+  instrument: 'guitar' | 'bass'
+  authored: string[]
+  missing: string[]
+}
+
+export interface DownchartReport {
+  song_id: number
+  format: 'folder' | 'sng'
+  file_hash: string
+  supported: boolean
+  reason?: string
+  read_only: boolean
+  files: { name: string; instruments: InstrumentReport[]; warnings?: string[] }[]
+}
+
+export interface DownchartResult {
+  file_hash: string
+  generated: { file: string; instrument: string; level: string; notes: number }[]
 }
 
 export type SongRef = Pick<SearchResult, 'provider_id' | 'provider_song_id' | 'title' | 'artist' | 'charter'>

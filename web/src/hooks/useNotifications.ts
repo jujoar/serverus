@@ -20,13 +20,13 @@ export function useNotifications() {
     markRead: (n: Notice) => (n.read ? undefined : void action.run(() => api.readNotification(n.id))),
     markAllRead: () => void action.run(api.readAllNotifications),
     // Decides the request behind a notification; useAction then refreshes.
-    review: (n: Notice, verdict: 'approve' | 'deny') =>
+    review: (n: Notice, verdict: 'approve' | 'deny', downchart = false) =>
       void action.run(async () => {
         const id = n.ref_id!
         if (n.kind === 'access_request') {
           await (verdict === 'approve' ? api.approveAccountRequest(id) : api.denyAccountRequest(id))
         } else {
-          await (verdict === 'approve' ? api.approveSongRequest(id) : api.denySongRequest(id))
+          await (verdict === 'approve' ? api.approveSongRequest(id, downchart) : api.denySongRequest(id))
         }
         if (!n.read) await api.readNotification(n.id)
       }),

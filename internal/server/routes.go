@@ -70,6 +70,9 @@ func (s *server) routes() *http.ServeMux {
 	handle("POST", "/api/notifications/{id}/read", s.RequireAuth(s.readNotification))
 	handle("POST", "/api/notifications/read-all", s.RequireAuth(s.readAllNotifications))
 
+	handle("GET", "/api/songs/{id}/downchart", s.RequireAdmin(s.inspectDownchart))
+	handle("POST", "/api/songs/{id}/downchart", s.RequireAdmin(s.generateDownchart))
+
 	const game = "/api/games/{gameId}"
 	handle("GET", game+"/manifest", s.RequireAuth(s.manifest))
 	handle("DELETE", game+"/songs/{songId}", s.RequireAdmin(s.deleteSong))

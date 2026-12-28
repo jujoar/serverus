@@ -23,6 +23,7 @@ var ErrAlreadyQueued = errors.New("download already queued")
 // Worker downloads queued songs one at a time.
 type Worker struct {
 	Logger       *slog.Logger // set before Run; New uses slog.Default()
+	Writable     func() bool  // set before Run; false stops chart edits; nil: always writable
 	store        *db.DB
 	registry     *providers.Registry
 	songsDirs    map[string]string // by game ID; read-only once Run starts
@@ -73,7 +74,7 @@ func (w *Worker) Enqueue(ctx context.Context, d db.Download) (db.Download, error
 		}
 	}
 
-	d.ID, d.Status, d.Progress, d.ErrorMessage = rand.Text(), db.StatusPending, 0, ""
+	d.ID, d.Status, d.Progress, d.ErrorMessage, d.Note = rand.Text(), db.StatusPending, 0, "", ""
 	if err := w.store.CreateDownload(ctx, d); err != nil {
 		return db.Download{}, err
 	}
@@ -176,6 +177,12 @@ func (w *Worker) download(ctx context.Context, logger *slog.Logger, job db.Downl
 	ctx = context.WithoutCancel(ctx)
 	if job.Title == "" {
 		w.fillMetadata(ctx, logger, job, saved)
+	}
+	// Before indexing, so that peers only ever see the finished chart.
+	if job.Downchart {
+		if err := w.store.SetDownloadNote(ctx, job.ID, w.addDifficulties(logger, destDir, saved)); err != nil {
+			logger.Error("record downchart note", "err", err)
+		}
 	}
 	if _, err := scanner.ScanAndSync(ctx, w.store, job.GameID, destDir); err != nil {
 		return fmt.Errorf("index downloaded song: %w", err)

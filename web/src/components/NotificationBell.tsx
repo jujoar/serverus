@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Notice } from '../api'
 import type { Inbox } from '../hooks/useNotifications'
+import { useDownchartChoice } from '../hooks/useDownchart'
+import DownchartPrompt from './DownchartPrompt'
 import ErrorBanner from './ErrorBanner'
 
 const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [['day', 86400], ['hour', 3600], ['minute', 60]]
@@ -44,6 +46,15 @@ export default function NotificationBell({ inbox, onNavigate }: { inbox: Inbox; 
   const { notices, unread, error, busy, refresh, markRead, markAllRead, review } = inbox
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDialogElement>(null)
+  const downchart = useDownchartChoice()
+
+  async function decide(n: Notice, verdict: 'approve' | 'deny') {
+    if (verdict === 'deny' || n.kind !== 'song_request') return review(n, verdict)
+    // On failure, approve without generating: the user still asked to approve.
+    const generate = await downchart.choose().catch(() => false)
+    if (generate !== null) review(n, verdict, generate)
+  }
+
   // A modal dialog keeps gamepad focus inside, and B or Escape closes it.
   useEffect(() => {
     if (open) ref.current?.showModal()
@@ -90,12 +101,14 @@ export default function NotificationBell({ inbox, onNavigate }: { inbox: Inbox; 
                   <span className="block text-xs font-normal text-muted">{ago(n.created_at)}</span>
                 </button>
                 {/* join_request has no ref_id: its code must be checked under Network. */}
-                {n.ref_id && n.kind in KIND_LINKS && <Decision notice={n} busy={busy} onReview={review} />}
+                {n.ref_id && n.kind in KIND_LINKS && <Decision notice={n} busy={busy} onReview={(notice, verdict) => void decide(notice, verdict)} />}
               </div>
             ))}
           </div>
         </dialog>
       )}
+      {/* A sibling, so that closing it does not reach the popover's onClose. */}
+      {downchart.pending && <DownchartPrompt onAnswer={downchart.answer} />}
     </>
   )
 }
