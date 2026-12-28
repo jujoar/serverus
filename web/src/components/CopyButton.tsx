@@ -5,22 +5,24 @@ async function copy(text: string) {
   if (navigator.clipboard) return navigator.clipboard.writeText(text)
   const area = document.createElement('textarea')
   area.value = text
-  document.body.append(area)
+  // Outside an open modal dialog the page is inert, so nothing could be selected.
+  ;(document.querySelector('dialog[open]') ?? document.body).append(area)
   area.select()
   const ok = document.execCommand('copy')
   area.remove()
   if (!ok) throw new Error('copy failed')
 }
 
-export default function CopyButton({ text }: { text: string }) {
-  const [label, setLabel] = useState('Copy')
+export default function CopyButton({ text, label = 'Copy' }: { text: string; label?: string }) {
+  const [result, setResult] = useState('')
   return (
     <button
       type="button"
       className="btn-secondary"
-      onClick={() => void copy(text).then(() => setLabel('Copied'), () => setLabel('Copy failed'))}
+      data-focusable
+      onClick={() => void copy(text).then(() => setResult('Copied'), () => setResult('Copy failed'))}
     >
-      {label}
+      {result || label}
     </button>
   )
 }

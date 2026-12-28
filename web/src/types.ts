@@ -215,6 +215,14 @@ export interface MeshInfo {
   discovered_lan: LanNode[]
 }
 
+export interface AccessUrls {
+  mdns_url: string // empty: no LAN
+  node_mdns_url?: string
+  lan_urls: string[]
+  vpn_urls: string[]
+  port80_active: boolean
+}
+
 export interface Notice {
   id: number
   kind: string

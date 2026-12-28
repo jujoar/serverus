@@ -31,12 +31,14 @@ type server struct {
 	reviewMu    sync.Mutex                  // one song request review at a time
 	savedMode   atomic.Pointer[config.Mode] // set by /api/setup, pending a restart
 	peerNonces  mesh.ReplayCache
-	syncer      meshSyncer   // nil if unavailable
-	discovery   lanDiscovery // nil if unavailable
-	reload      func()       // nil: new settings need a restart
-	reloading   atomic.Bool  // reload has been asked for
+	syncer      meshSyncer    // nil if unavailable
+	discovery   lanDiscovery  // nil if unavailable
+	reload      func()        // nil: new settings need a restart
+	reloading   atomic.Bool   // reload has been asked for
 	joins       *joinStore    // devices asking to join this node's network
 	outbound    *outboundJoin // this node's own request to join; guarded by setupMu
+	port        int           // listening port; 0: as configured
+	port80      bool          // port 80 leads to this server
 }
 
 type manifestSong struct {

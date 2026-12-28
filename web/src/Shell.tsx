@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { api, errorText, type User } from './api'
 import BulkDeleteBanner from './components/BulkDeleteBanner'
+import ConnectModal from './components/ConnectModal'
 import ErrorBanner from './components/ErrorBanner'
 import NotificationBell from './components/NotificationBell'
 import { useMeshStatus } from './hooks/useMeshStatus'
@@ -25,6 +26,7 @@ interface Props {
 export default function Shell({ user, restartRequired, onLogout }: Props) {
   const [tab, setTab] = useState<Tab>('Library')
   const [error, setError] = useState('')
+  const [connecting, setConnecting] = useState(false)
   const isAdmin = user.role === 'admin'
   const inbox = useNotifications()
   const pending: Partial<Record<Tab, number>> = { Network: inbox.pendingTabs.network, Admin: inbox.pendingTabs.admin }
@@ -51,11 +53,15 @@ export default function Shell({ user, restartRequired, onLogout }: Props) {
     <div className="mx-auto flex min-h-dvh max-w-3xl flex-col">
       <header className="flex items-center gap-3 p-4">
         <h1 className="mr-auto text-xl font-bold">Serverus</h1>
+        <button className="btn-secondary shrink-0 px-3 text-sm" data-focusable aria-haspopup="dialog" onClick={() => setConnecting(true)}>
+          Phone / QR
+        </button>
         <NotificationBell inbox={inbox} onNavigate={openLink} />
-        <span className="truncate">{user.username}</span>
+        <span className="min-w-0 truncate">{user.username}</span>
         <span className="badge">{user.role}</span>
         <button className="btn-secondary" onClick={() => void logout()}>Log out</button>
       </header>
+      {connecting && <ConnectModal onClose={() => setConnecting(false)} />}
 
       <nav className="fixed inset-x-0 bottom-0 z-10 flex gap-1 border-t border-line bg-page p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:static sm:border-t-0 sm:border-b sm:px-4">
         {tabs.map((name) => (

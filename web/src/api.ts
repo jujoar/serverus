@@ -1,6 +1,6 @@
 // Typed client for the Go API (internal/server).
 import type {
-  AccountRequest, ConfigStatus, CreateNetworkBody, Download, JoinNetworkBody, LanNode, MeshInfo, MeshStatus,
+  AccessUrls, AccountRequest,ConfigStatus, CreateNetworkBody, Download, JoinNetworkBody, LanNode, MeshInfo, MeshStatus,
   JoinRequest, JoinStatus, Notice, PendingJoin, PendingTabs, Play, RequestJoinBody, ReviewStatus, Role, ScanStatus, SearchResult, SetupDefaults, Song, SongRef, SongRequest,
   SyncMode, User,
 } from './types'
@@ -122,6 +122,8 @@ export const api = {
   removePeer: (address: string) => call<{ peers: string[] }>('DELETE', '/api/mesh/peers', { address }),
   resolveBulkDelete: (id: number, action: 'confirm' | 'cancel') =>
     call<{ status: string }>('POST', `/api/mesh/bulk-deletes/${id}/${action}`),
+
+  accessUrls: () => call<AccessUrls>('GET', '/api/access-urls'),
 
   notifications: () =>
     call<{ notifications: Notice[]; unread_count: number; pending_tabs: PendingTabs }>('GET', '/api/notifications'),

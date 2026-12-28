@@ -63,6 +63,8 @@ func (s *server) routes() *http.ServeMux {
 	handle("POST", "/api/mesh/peers", s.RequireAdmin(s.addPeer))
 	handle("DELETE", "/api/mesh/peers", s.RequireAdmin(s.removePeer))
 
+	handle("GET", "/api/access-urls", s.RequireAuth(s.accessURLs))
+
 	handle("GET", "/api/notifications", s.RequireAuth(s.listNotifications))
 	handle("POST", "/api/notifications/{id}/read", s.RequireAuth(s.readNotification))
 	handle("POST", "/api/notifications/read-all", s.RequireAuth(s.readAllNotifications))

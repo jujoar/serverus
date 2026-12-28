@@ -50,8 +50,12 @@ func (a *app) runNode(ctx context.Context, cfg *config.Config) (reload bool, err
 		sy = syncer.New(cfg, a.store, a.logger)
 	}
 
-	lan, stopDiscovery := startDiscovery(nodeCtx, cfg, ln.Addr().(*net.TCPAddr).Port, sy)
+	port := ln.Addr().(*net.TCPAddr).Port
+	lan, stopDiscovery := startDiscovery(nodeCtx, cfg, port, sy)
 	defer stopDiscovery()
+	defer startMDNS(nodeCtx, cfg)()
+	port80, stopRedirect := server.StartRedirect(cfg.Server.Host, port)
+	defer stopRedirect()
 
 	// Scanned in the background so the UI opens at once with the cached catalog.
 	scanned, stopScan := startScan(nodeCtx, a.store, cfg.Server.SongsDirs)
@@ -70,8 +74,24 @@ func (a *app) runNode(ctx context.Context, cfg *config.Config) (reload bool, err
 	err = serve(nodeCtx, ln, server.New(cfg, a.store,
 		server.WithDownloads(a.registry, worker), server.WithLogger(a.logger),
 		server.WithConfigPath(a.configPath), server.WithSyncer(sy),
-		server.WithDiscovery(lan), server.WithReload(requestReload)))
+		server.WithDiscovery(lan), server.WithReload(requestReload),
+		server.WithAccess(port, port80)))
 	return reloading.Load() && ctx.Err() == nil, err
+}
+
+// startMDNS answers for serverus.local and this node's own .local name. It
+// stops like startWorker.
+func startMDNS(ctx context.Context, cfg *config.Config) (stop func()) {
+	mdnsCtx, cancel := context.WithCancel(ctx)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		discovery.RunMDNS(mdnsCtx, cfg.Server.Host, func() string { return cfg.Live().NodeName })
+	}()
+	return func() {
+		cancel()
+		<-done
+	}
 }
 
 // startDiscovery announces a network member and listens for others. Discovery is
