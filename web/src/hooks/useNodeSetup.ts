@@ -26,7 +26,10 @@ export type NodeSetupState = ReturnType<typeof useNodeSetup>
 
 const discoverDelay = () => 3000
 
-export const useLanNodes = () => usePolled(api.meshDiscover, discoverDelay).data?.nodes
+export function useLanNodes() {
+  const { data, refresh } = usePolled(api.meshDiscover, discoverDelay)
+  return { nodes: data?.nodes, refresh }
+}
 
 /** Waits for Serverus to come back after setup reloads it; gives up quietly. */
 export async function waitForNode() {

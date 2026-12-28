@@ -39,6 +39,17 @@ func (s *server) routes() *http.ServeMux {
 	handle("PATCH", "/api/users/{userId}", s.RequireAdmin(s.updateUser))
 	handle("DELETE", "/api/users/{userId}", s.RequireAdmin(s.deleteUser))
 
+	handle("POST", "/api/setup/request-join", s.requestJoin)
+	handle("GET", "/api/setup/request-join/status", s.requestJoinStatus)
+	handle("POST", "/api/setup/request-join/cancel", s.cancelRequestJoin)
+	handle("POST", "/api/mesh/join-requests", s.rateLimit(newRateLimiter(5, 10*time.Minute), s.createJoinRequest))
+	handle("GET", "/api/mesh/join-requests", s.RequireAdmin(s.listJoinRequests))
+	handle("POST", "/api/mesh/join-requests/{id}/reveal", s.rateLimit(newRateLimiter(5, 10*time.Minute), s.revealJoinRequest))
+	handle("DELETE", "/api/mesh/join-requests/{id}", s.rateLimit(newRateLimiter(10, 10*time.Minute), s.cancelJoinRequest))
+	// Polled every 2s while a device waits.
+	handle("GET", "/api/mesh/join-requests/{id}", s.rateLimit(newRateLimiter(120, time.Minute), s.joinRequestStatus))
+	handle("POST", "/api/mesh/join-requests/{id}/approve", s.RequireAdmin(s.reviewJoinRequest(true)))
+	handle("POST", "/api/mesh/join-requests/{id}/deny", s.RequireAdmin(s.reviewJoinRequest(false)))
 	handle("GET", "/api/mesh/ping", s.RequirePeerAuth(s.meshPing))
 	handle("GET", "/api/mesh/state", s.RequirePeerAuth(s.meshState))
 	handle("GET", "/api/mesh/songs/download", s.RequirePeerAuth(s.meshDownload))

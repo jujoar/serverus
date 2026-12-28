@@ -44,12 +44,39 @@ func (s *server) listNotifications(w http.ResponseWriter, r *http.Request) {
 		internalError(w, err)
 		return
 	}
+	tabs, err := s.pendingTabs(r.Context(), user.Role)
+	if err != nil {
+		internalError(w, err)
+		return
+	}
 	out := make([]notificationView, 0, len(list))
 	for _, n := range list {
 		out = append(out, notificationView{ID: n.ID, Kind: n.Kind, Title: n.Title, Body: n.Body,
 			LinkTab: n.LinkTab, Read: !n.ReadAt.IsZero(), CreatedAt: n.CreatedAt})
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"notifications": out, "unread_count": unread})
+	writeJSON(w, http.StatusOK, map[string]any{"notifications": out, "unread_count": unread, "pending_tabs": tabs})
+}
+
+// pendingTabs counts what waits for an admin's decision, per UI tab.
+type pendingTabs struct {
+	Network int `json:"network"`
+	Admin   int `json:"admin"`
+}
+
+func (s *server) pendingTabs(ctx context.Context, role string) (pendingTabs, error) {
+	if role != db.RoleAdmin {
+		return pendingTabs{}, nil
+	}
+	batches, err := s.store.PendingBulkDeletes(ctx)
+	if err != nil {
+		return pendingTabs{}, err
+	}
+	accounts, err := s.store.CountPendingAccountRequests(ctx)
+	if err != nil {
+		return pendingTabs{}, err
+	}
+	songs, err := s.store.CountPendingSongRequests(ctx)
+	return pendingTabs{Network: len(batches) + len(s.joins.pending()), Admin: accounts + songs}, err
 }
 
 func (s *server) readNotification(w http.ResponseWriter, r *http.Request) {

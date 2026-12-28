@@ -145,6 +145,34 @@ export interface LanNode {
   url: string
 }
 
+export interface PendingTabs {
+  network: number
+  admin: number
+}
+
+/** A device asking to join this node's network. */
+export interface JoinRequest {
+  id: string
+  node_name: string
+  sync_mode: SyncMode
+  remote_addr: string
+  verification_code: string
+  created_at: string
+  expires_at: string
+}
+
+export type RequestJoinBody = NodeSetup & { peer_url: string }
+
+/** This node's own request to join a network. */
+export interface PendingJoin {
+  request_id: string
+  verification_code: string
+  network_name: string
+  status: 'pending'
+}
+
+export type JoinStatus = 'pending' | 'joined' | 'denied' | 'expired'
+
 export interface BulkDelete {
   id: number
   source: 'local' | 'peer'

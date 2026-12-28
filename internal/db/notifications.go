@@ -17,7 +17,8 @@ const (
 	KindAccessRequest     = "access_request"
 	KindSongRequest       = "song_request"
 	KindSongRequestUpdate = "song_request_update"
-	KindPeerJoined        = "peer_joined" // each node notices its own peers
+	KindPeerJoined        = "peer_joined"  // each node notices its own peers
+	KindJoinRequest       = "join_request" // only the asked node can answer it
 )
 
 // Notification is an in-app alert for one user, one role or, with neither, all.

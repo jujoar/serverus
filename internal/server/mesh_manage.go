@@ -75,18 +75,22 @@ func (s *server) meshInfo(w http.ResponseWriter, r *http.Request) {
 		peers = append(peers, peerView{NodeID: p.NodeID, NodeName: p.Name, Address: p.Address,
 			SyncMode: p.SyncMode, Status: p.Status, LastSeenAt: p.LastSeenAt, LastSyncAt: p.LastSyncAt})
 	}
-	joinCode := ""
-	if s.cfg.HasNetwork() {
-		joinCode = mesh.JoinCode{NetworkID: s.cfg.NetworkID, NetworkName: s.cfg.NetworkName,
-			NetworkKey: s.cfg.NetworkKey}.Encode()
-	}
 	live := s.cfg.Live()
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusOK, map[string]any{
 		"node_id": s.cfg.NodeID, "node_name": live.NodeName, "network_id": s.cfg.NetworkID,
-		"network_name": s.cfg.NetworkName, "sync_mode": live.SyncMode, "join_code": joinCode,
+		"network_name": s.cfg.NetworkName, "sync_mode": live.SyncMode, "join_code": s.joinCode(),
 		"static_peers": append([]string{}, live.Peers...), "peers": peers, "discovered_lan": s.discovered(),
 	})
+}
+
+// joinCode is empty for a node without a network.
+func (s *server) joinCode() string {
+	if !s.cfg.HasNetwork() {
+		return ""
+	}
+	return mesh.JoinCode{NetworkID: s.cfg.NetworkID, NetworkName: s.cfg.NetworkName,
+		NetworkKey: s.cfg.NetworkKey}.Encode()
 }
 
 // changeSettings applies change to the running node and saves it to the config

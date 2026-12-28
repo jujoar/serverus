@@ -106,6 +106,17 @@ func (d *DB) ListSongRequestsByGame(ctx context.Context, gameID, statusFilter st
 	return requests, nil
 }
 
+// CountPendingSongRequests counts the requests of all games awaiting review.
+func (d *DB) CountPendingSongRequests(ctx context.Context) (int, error) {
+	var n int
+	err := d.db.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM song_requests WHERE status = 'pending'`).Scan(&n)
+	if err != nil {
+		return 0, fmt.Errorf("count pending song requests: %w", err)
+	}
+	return n, nil
+}
+
 // ReviewSongRequest approves or denies a pending request. It returns
 // ErrAlreadyReviewed if the request is not pending, and an error wrapping
 // sql.ErrNoRows if it does not exist.

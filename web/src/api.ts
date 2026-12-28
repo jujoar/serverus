@@ -1,7 +1,7 @@
 // Typed client for the Go API (internal/server).
 import type {
   AccountRequest, ConfigStatus, CreateNetworkBody, Download, JoinNetworkBody, LanNode, MeshInfo, MeshStatus,
-  Notice, Play, ReviewStatus, Role, ScanStatus, SearchResult, SetupDefaults, Song, SongRef, SongRequest,
+  JoinRequest, JoinStatus, Notice, PendingJoin, PendingTabs, Play, RequestJoinBody, ReviewStatus, Role, ScanStatus, SearchResult, SetupDefaults, Song, SongRef, SongRequest,
   SyncMode, User,
 } from './types'
 
@@ -68,6 +68,12 @@ export const api = {
   configStatus: () => call<ConfigStatus>('GET', '/api/config/status'),
   createNetwork: (body: CreateNetworkBody) => call<{ join_code: string }>('POST', '/api/setup/create-network', body),
   joinNetwork: (body: JoinNetworkBody) => call<{ peer_reached: boolean }>('POST', '/api/setup/join-network', body),
+  requestJoin: (body: RequestJoinBody) => call<PendingJoin>('POST', '/api/setup/request-join', body),
+  requestJoinStatus: () => call<{ status: JoinStatus }>('GET', '/api/setup/request-join/status'),
+  cancelRequestJoin: () => call<{ status: string }>('POST', '/api/setup/request-join/cancel', {}),
+  joinRequests: () => call<{ requests: JoinRequest[] }>('GET', '/api/mesh/join-requests'),
+  reviewJoinRequest: (id: string, action: 'approve' | 'deny') =>
+    call<{ status: string }>('POST', `/api/mesh/join-requests/${id}/${action}`),
   setupDefaults: () => call<SetupDefaults>('GET', '/api/setup/defaults'),
   browseFolder: () => call<{ path: string; cancelled: boolean }>('POST', '/api/setup/browse-folder', {}),
 
@@ -117,7 +123,8 @@ export const api = {
   resolveBulkDelete: (id: number, action: 'confirm' | 'cancel') =>
     call<{ status: string }>('POST', `/api/mesh/bulk-deletes/${id}/${action}`),
 
-  notifications: () => call<{ notifications: Notice[]; unread_count: number }>('GET', '/api/notifications'),
+  notifications: () =>
+    call<{ notifications: Notice[]; unread_count: number; pending_tabs: PendingTabs }>('GET', '/api/notifications'),
   readNotification: (id: number) => call<{ status: string }>('POST', `/api/notifications/${id}/read`),
   readAllNotifications: () => call<{ status: string }>('POST', '/api/notifications/read-all'),
 }

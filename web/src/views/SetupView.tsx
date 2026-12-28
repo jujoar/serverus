@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { api } from '../api'
 import ErrorBanner from '../components/ErrorBanner'
-import { SETUP_STEPS } from '../components/setup/steps'
+import { setupSteps } from '../components/setup/steps'
 import { waitForNode } from '../hooks/useNodeSetup'
 import { useAction } from '../hooks/usePolled'
 import { useSetupForm } from '../hooks/useSetupForm'
@@ -11,7 +12,7 @@ export default function SetupView({ onDone }: { onDone: () => Promise<void> }) {
   const { busy, error, run, dismiss } = useAction()
   const heading = useRef<HTMLHeadingElement>(null)
   const shown = useRef(0)
-  const steps = SETUP_STEPS[form.choice]
+  const steps = setupSteps(form)
   const step = steps[index]
   const saved = form.result !== undefined
 
@@ -28,11 +29,13 @@ export default function SetupView({ onDone }: { onDone: () => Promise<void> }) {
 
   async function advance() {
     if (saved) return finish()
+    if (step.waits) return
     const problem = step.validate?.(form)
     if (problem) throw new Error(problem)
     if (!step.submit) return setIndex(index + 1)
     try {
       const result = await step.submit(form)
+      if (!result) return setIndex(index + 1)
       form.setResult(result)
       if (result.peerReached) await finish()
       else if (index + 1 < steps.length) setIndex(index + 1)
@@ -41,6 +44,12 @@ export default function SetupView({ onDone }: { onDone: () => Promise<void> }) {
       if (at >= 0) setIndex(at)
       throw e
     }
+  }
+
+  function back() {
+    dismiss()
+    if (step.waits) void api.cancelRequestJoin().catch(() => {}) // it also expires by itself
+    setIndex(index - 1)
   }
 
   function onSubmit(e: FormEvent) {
@@ -59,15 +68,17 @@ export default function SetupView({ onDone }: { onDone: () => Promise<void> }) {
       </h2>
       <progress className="meter mb-4" max={steps.length} value={index + 1} aria-hidden />
       <form onSubmit={onSubmit} className="card flex flex-col gap-4">
-        <step.Body form={form} />
+        <step.Body form={form} finish={finish} restart={() => setIndex(0)} />
         <ErrorBanner message={error} onDismiss={dismiss} />
         <div className="flex gap-2">
           {index > 0 && !saved && (
-            <button key="back" type="button" className="btn-secondary" disabled={busy} onClick={() => { dismiss(); setIndex(index - 1) }}>
-              Back
+            <button key="back" type="button" className="btn-secondary" data-focusable disabled={busy} onClick={back}>
+              {step.waits ? 'Cancel' : 'Back'}
             </button>
           )}
-          <button key="next" className="btn-primary flex-1" disabled={busy}>{busy ? 'Working…' : label}</button>
+          {!step.waits && (
+            <button key="next" className="btn-primary flex-1" data-focusable disabled={busy}>{busy ? 'Working…' : label}</button>
+          )}
         </div>
       </form>
     </main>

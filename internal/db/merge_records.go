@@ -44,7 +44,7 @@ func mergeRecords(ctx context.Context, tx *sql.Tx, c Cluster, users map[string]i
 		}
 	}
 	for _, n := range c.Notifications {
-		if n.SyncID == "" || n.Kind == KindBulkDeletePaused || n.Kind == KindDiskFull {
+		if n.SyncID == "" || n.Kind == KindBulkDeletePaused || n.Kind == KindDiskFull || n.Kind == KindJoinRequest {
 			continue
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO notifications (sync_id, target_role,

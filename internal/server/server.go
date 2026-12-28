@@ -35,6 +35,8 @@ type server struct {
 	discovery   lanDiscovery // nil if unavailable
 	reload      func()       // nil: new settings need a restart
 	reloading   atomic.Bool  // reload has been asked for
+	joins       *joinStore    // devices asking to join this node's network
+	outbound    *outboundJoin // this node's own request to join; guarded by setupMu
 }
 
 type manifestSong struct {
@@ -76,7 +78,7 @@ func WithConfigPath(path string) Option {
 // New returns the API handler. A game exists when it has a songs directory in cfg.Server.
 func New(cfg *config.Config, store *db.DB, opts ...Option) http.Handler {
 	s := &server{cfg: cfg, store: store, logger: slog.Default(), pickFolder: nativeFolderPicker,
-		installDirs: cloneHeroInstallDirs}
+		installDirs: cloneHeroInstallDirs, joins: newJoinStore()}
 	for _, opt := range opts {
 		opt(s)
 	}

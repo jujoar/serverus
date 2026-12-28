@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"serverus/internal/auth"
+	"serverus/internal/config"
 	"serverus/internal/db"
 	"serverus/internal/mesh"
 	"serverus/internal/syncer"
@@ -66,6 +67,17 @@ func (s *server) joinNetwork(w http.ResponseWriter, r *http.Request) {
 			addresses = append(addresses, node.URL)
 		}
 	}
+	s.activateJoin(w, r, cfg, req.nodeSetup, addresses,
+		"no admin account received from a peer: admin_username and admin_password are required",
+		map[string]any{})
+}
+
+// activateJoin syncs with the network at addresses and saves this node into it.
+// Without an admin from a peer it needs req's credentials, and otherwise fails
+// with noAdmin. The caller holds setupMu.
+func (s *server) activateJoin(w http.ResponseWriter, r *http.Request, cfg *config.Config,
+	req nodeSetup, addresses []string, noAdmin string, body map[string]any) {
+	fallback := req.AdminUsername != "" || req.AdminPassword != ""
 	ctx, cancel := context.WithTimeout(r.Context(), joinTimeout)
 	defer cancel()
 	reached := syncer.Bootstrap(ctx, cfg, s.store, s.logger, addresses)
@@ -79,8 +91,7 @@ func (s *server) joinNetwork(w http.ResponseWriter, r *http.Request) {
 	hash := ""
 	if !reached || admins == 0 {
 		if !fallback {
-			writeError(w, http.StatusUnprocessableEntity,
-				"no admin account received from a peer: admin_username and admin_password are required")
+			writeError(w, http.StatusUnprocessableEntity, noAdmin)
 			return
 		}
 		_, taken, err := s.store.GetUserByUsername(r.Context(), req.AdminUsername)
@@ -95,6 +106,6 @@ func (s *server) joinNetwork(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	s.finishSetup(w, r, cfg, req.nodeSetup, hash, s.store.CreateFallbackAdmin,
-		map[string]any{"peer_reached": reached})
+	body["peer_reached"] = reached
+	s.finishSetup(w, r, cfg, req, hash, s.store.CreateFallbackAdmin, body)
 }

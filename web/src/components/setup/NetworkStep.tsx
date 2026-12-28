@@ -7,6 +7,11 @@ const CHOICES = [
   { value: 'join', label: 'Join Network' },
 ] as const
 
+const METHODS = [
+  { value: 'request', label: 'Request to Join (Recommended)', hint: 'An admin approves this device from theirs.' },
+  { value: 'code', label: 'Use Join Code (Offline / Direct)', hint: 'Paste the code; works while peers are off.' },
+] as const
+
 export default function NetworkStep({ form }: { form: SetupForm }) {
   const { node, choice } = form
   return (
@@ -25,13 +30,21 @@ export default function NetworkStep({ form }: { form: SetupForm }) {
         </label>
       ) : (
         <>
+          <div className="grid gap-2" role="group" aria-label="How to join">
+            {METHODS.map((m) => (
+              <button key={m.value} type="button" data-focusable className="btn-toggle" aria-pressed={form.joinMethod === m.value} onClick={() => form.setJoinMethod(m.value)}>
+                <strong className="block">{m.label}</strong>
+                <span className="block text-sm font-normal text-muted">{m.hint}</span>
+              </button>
+            ))}
+          </div>
           <LanPicker address={form.address} onPick={form.setAddress} />
-          <label>
+          {form.joinMethod === 'code' && <label>
             Join Code
             <input className="input font-mono" required autoComplete="off" spellCheck={false} placeholder="svrs1_…" value={form.joinCode} onChange={(e) => form.setJoinCode(e.target.value)} />
-          </label>
+          </label>}
           <label>
-            Peer address (optional)
+            {form.joinMethod === 'code' ? 'Peer address (optional)' : 'Network address'}
             <input className="input" type="url" placeholder="http://my-pc.nord:8080" value={form.address} onChange={(e) => form.setAddress(e.target.value)} />
             <span className="text-sm text-muted">For NordVPN Meshnet or other remote peers.</span>
           </label>

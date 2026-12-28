@@ -61,4 +61,5 @@ body { @apply bg-page text-fg antialiased; }
 @utility notice { @apply rounded-lg border border-warning bg-surface p-3; }
 @utility meter { @apply h-2 w-full accent-accent; }
 @utility count-badge { @apply absolute -top-1 -right-1 min-w-5 rounded-full bg-badge-alert px-1 text-center text-xs leading-5 font-bold text-white; }
+@utility alert-dot { @apply absolute top-1 right-1 size-2.5 rounded-full bg-badge-alert; }
 @utility popover { @apply card mt-16 mr-2 ml-auto max-h-[75dvh] w-[min(24rem,94vw)] overflow-y-auto text-fg backdrop:bg-page/60; }

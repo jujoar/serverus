@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Notice } from '../api'
-import { useNotifications } from '../hooks/useNotifications'
+import type { Inbox } from '../hooks/useNotifications'
 import ErrorBanner from './ErrorBanner'
 
 const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [['day', 86400], ['hour', 3600], ['minute', 60]]
@@ -12,8 +12,8 @@ function ago(time: string) {
   return unit ? relative.format(-Math.floor(seconds / unit[1]), unit[0]) : 'just now'
 }
 
-export default function NotificationBell({ onNavigate }: { onNavigate: (linkTab: string) => void }) {
-  const { notices, unread, error, busy, refresh, markRead, markAllRead } = useNotifications()
+export default function NotificationBell({ inbox, onNavigate }: { inbox: Inbox; onNavigate: (linkTab: string) => void }) {
+  const { notices, unread, error, busy, refresh, markRead, markAllRead } = inbox
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDialogElement>(null)
   // A modal dialog keeps gamepad focus inside, and B or Escape closes it.

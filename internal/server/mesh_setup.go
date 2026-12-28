@@ -28,11 +28,16 @@ type nodeSetup struct {
 // meshSetupOpen guards the setup endpoints: this machine only, while unconfigured.
 // It writes the error response, and on success the caller must unlock setupMu.
 func (s *server) meshSetupOpen(w http.ResponseWriter, r *http.Request) bool {
-	if !isLoopback(r) {
-		writeError(w, http.StatusForbidden, "setup is only allowed from the host machine")
+	if isLoopback(r) && !requireJSON(w, r) {
 		return false
 	}
-	if !requireJSON(w, r) {
+	return s.lockSetup(w, r)
+}
+
+// lockSetup is meshSetupOpen for requests without a body.
+func (s *server) lockSetup(w http.ResponseWriter, r *http.Request) bool {
+	if !isLoopback(r) {
+		writeError(w, http.StatusForbidden, "setup is only allowed from the host machine")
 		return false
 	}
 	s.setupMu.Lock()

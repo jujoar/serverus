@@ -1,18 +1,26 @@
 import type { ComponentType } from 'react'
 import { api, ApiError } from '../../api'
-import type { SetupChoice, SetupForm, SetupResult } from '../../hooks/useSetupForm'
+import type { SetupForm, SetupResult } from '../../hooks/useSetupForm'
 import AdminStep from './AdminStep'
 import ConnectStep from './ConnectStep'
 import FolderStep from './FolderStep'
 import JoinCodeStep from './JoinCodeStep'
 import NetworkStep from './NetworkStep'
+import WaitingStep from './WaitingStep'
+
+export interface StepProps {
+  form: SetupForm
+  finish: () => Promise<void> // enters the app
+  restart: () => void // back to the first step
+}
 
 export interface SetupStep {
   id: string
   title: string
-  Body: ComponentType<{ form: SetupForm }>
+  Body: ComponentType<StepProps>
   validate?: (form: SetupForm) => string // empty: the user may advance
-  submit?: (form: SetupForm) => Promise<SetupResult> // saves the setup
+  submit?: (form: SetupForm) => Promise<SetupResult | void> // a result: the setup is saved
+  waits?: boolean // the step advances by itself, so it has no Next button
   action?: string // label of the button instead of Next
   rejects?: RegExp // server errors that are fixed in this step
 }
@@ -26,9 +34,12 @@ const network: SetupStep = {
   id: 'network',
   title: 'Network & Node',
   Body: NetworkStep,
-  rejects: /node_name|network_name|sync_mode|join code|address must|too many peers/,
+  rejects: /node_name|network_name|sync_mode|join code|address must|too many peers|could not reach|that device/,
   validate: (form) => {
     if (form.choice === 'create') return form.networkName.trim() ? '' : 'Enter a network name.'
+    if (form.joinMethod === 'request') {
+      return /^https?:\/\/./i.test(form.address.trim()) ? '' : 'Pick a network, or enter its address starting with http://'
+    }
     return form.joinCode.trim().startsWith('svrs1_') ? '' : 'Paste the Join Code; it starts with svrs1_.'
   },
 }
@@ -80,8 +91,23 @@ const connect: SetupStep = {
   },
 }
 
-/** The wizard is these lists, in order: add a step here. */
-export const SETUP_STEPS: Record<SetupChoice, SetupStep[]> = {
-  create: [network, folder, admin, joinCode],
-  join: [network, folder, connect],
+const requestFolder: SetupStep = {
+  ...folder,
+  action: 'Send Request',
+  submit: async (form) => {
+    const body = { ...form.node.body(), peer_url: form.address.trim() }
+    form.setPending(await api.requestJoin(body))
+  },
 }
+
+const waiting: SetupStep = { id: 'waiting', title: 'Waiting for Approval', Body: WaitingStep, waits: true }
+
+/** The wizard is these lists, in order: add a step here. */
+const STEPS = {
+  create: [network, folder, admin, joinCode],
+  request: [network, requestFolder, waiting],
+  code: [network, folder, connect],
+}
+
+export const setupSteps = (form: SetupForm): SetupStep[] =>
+  STEPS[form.choice === 'create' ? 'create' : form.joinMethod]
