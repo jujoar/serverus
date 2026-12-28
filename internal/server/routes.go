@@ -38,6 +38,12 @@ func (s *server) routes() *http.ServeMux {
 	handle("DELETE", "/api/users/{userId}", s.RequireAdmin(s.deleteUser))
 
 	handle("GET", "/api/mesh/ping", s.RequirePeerAuth(s.meshPing))
+	handle("GET", "/api/mesh/state", s.RequirePeerAuth(s.meshState))
+	handle("GET", "/api/mesh/songs/download", s.RequirePeerAuth(s.meshDownload))
+	handle("GET", "/api/mesh/status", s.RequireAuth(s.meshStatus))
+	handle("POST", "/api/mesh/sync", s.RequireAdmin(s.meshSync))
+	handle("POST", "/api/mesh/bulk-deletes/{id}/confirm", s.RequireAdmin(s.resolveBulkDelete(true)))
+	handle("POST", "/api/mesh/bulk-deletes/{id}/cancel", s.RequireAdmin(s.resolveBulkDelete(false)))
 
 	const game = "/api/games/{gameId}"
 	handle("GET", game+"/manifest", s.RequireAuth(s.manifest))

@@ -21,6 +21,7 @@ import (
 	"serverus/internal/logging"
 	"serverus/internal/providers"
 	"serverus/internal/server"
+	"serverus/internal/syncer"
 )
 
 const shutdownTimeout = 10 * time.Second
@@ -85,9 +86,16 @@ func run(configPath, dbPath string) (err error) {
 	registry := providers.NewRegistry()
 	registry.Register(providers.NewEnchorProvider())
 
+	// Created before the scan, which needs to know whether deletions are published.
+	var sy *syncer.Syncer
+	if cfg.Mode.IsActiveNode() {
+		sy = syncer.New(cfg, store, logger)
+	}
+
 	// Scanned in the background so the UI opens at once with the cached catalog.
 	// Deferred after store.Close, so the scan exits before the database closes.
-	defer startScan(ctx, store, cfg.Server.SongsDirs)()
+	scanned, stopScan := startScan(ctx, store, cfg.Server.SongsDirs)
+	defer stopScan()
 
 	var worker *downloader.Worker
 	if cfg.Mode.IsActiveNode() {
@@ -96,12 +104,13 @@ func run(configPath, dbPath string) (err error) {
 		// Deferred after store.Close, so the worker exits before the database closes.
 		defer startWorker(ctx, worker)()
 		defer startLocalPlay(ctx, store, cfg.Server.LocalPlay)()
+		defer startSync(ctx, sy, scanned)()
 	}
 
 	slog.Info("listening", "url", displayURL(cfg.Server.Host, ln.Addr()))
 	return serve(ctx, ln, server.New(cfg, store,
 		server.WithDownloads(registry, worker), server.WithLogger(logger),
-		server.WithConfigPath(configPath)))
+		server.WithConfigPath(configPath), server.WithSyncer(sy)))
 }
 
 // loadConfig returns the config with cfg.Server always set. Songs directories are

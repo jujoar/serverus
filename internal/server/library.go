@@ -9,6 +9,7 @@ import (
 	"os"
 	"slices"
 	"strconv"
+	"time"
 
 	"serverus/internal/auth"
 	"serverus/internal/db"
@@ -66,6 +67,10 @@ func (s *server) deleteSong(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if _, _, err := s.store.DeleteSong(context.WithoutCancel(r.Context()), gameID, id); err != nil {
+		internalError(w, err)
+		return
+	}
+	if err := s.store.RecordSongDeletion(context.WithoutCancel(r.Context()), song, time.Now()); err != nil {
 		internalError(w, err)
 		return
 	}

@@ -9,10 +9,10 @@ import (
 
 // Tombstone records a deletion, so that peers delete too instead of restoring.
 type Tombstone struct {
-	EntityType    string
-	EntityKey     string
-	DeletedAt     time.Time // zero: now
-	DeletedByNode string
+	EntityType    string    `json:"entity_type"`
+	EntityKey     string    `json:"entity_key"`
+	DeletedAt     time.Time `json:"deleted_at"` // zero: now
+	DeletedByNode string    `json:"deleted_by_node"`
 }
 
 // UpsertTombstone stores a deletion, keeping the newest one for an entity.

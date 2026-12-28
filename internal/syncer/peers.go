@@ -1,0 +1,158 @@
+package syncer
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+
+	"serverus/internal/config"
+	"serverus/internal/db"
+	"serverus/internal/mesh"
+)
+
+const (
+	maxStateBytes = 64 << 20
+	stateTimeout  = 30 * time.Second
+	selfMessage   = "a node cannot peer with itself"
+)
+
+var (
+	errSelf      = errors.New("address of this node")
+	errUntrusted = errors.New("untrusted peer response")
+)
+
+// peers are the stored ones and the configured addresses not yet among them.
+func (s *Syncer) peers(ctx context.Context) ([]db.Peer, error) {
+	stored, err := s.store.ListPeers(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var list []db.Peer
+	seen := map[string]bool{}
+	for _, p := range stored {
+		if p.NodeID != s.cfg.NodeID {
+			list = append(list, p)
+			seen[baseURL(p.Address)] = true
+		}
+	}
+	for _, address := range s.cfg.Peers {
+		if u := baseURL(address); u != "" && !seen[u] {
+			list = append(list, db.Peer{Address: u})
+			seen[u] = true
+		}
+	}
+	return list, nil
+}
+
+func baseURL(address string) string {
+	address = strings.TrimRight(strings.TrimSpace(address), "/")
+	if address != "" && !strings.Contains(address, "://") {
+		address = "http://" + address
+	}
+	return address
+}
+
+// get sends a signed GET to a peer and returns the response and request nonce.
+func (s *Syncer) get(ctx context.Context, p db.Peer, path string, query url.Values) (*http.Response, string, error) {
+	key, err := mesh.DecodeKey(s.cfg.NetworkKey)
+	if err != nil {
+		return nil, "", err
+	}
+	target := baseURL(p.Address) + path
+	if query != nil {
+		target += "?" + query.Encode()
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
+	if err != nil {
+		return nil, "", err
+	}
+	mesh.SignRequest(req, s.cfg.NetworkID, s.cfg.NodeID, key, nil, time.Now())
+	resp, err := s.client.Do(req)
+	return resp, req.Header.Get(mesh.HeaderNonce), err
+}
+
+// fetchState returns a peer's state only if this network's key signed it.
+func (s *Syncer) fetchState(ctx context.Context, p db.Peer) (State, error) {
+	var state State
+	ctx, cancel := context.WithTimeout(ctx, stateTimeout)
+	defer cancel()
+	resp, nonce, err := s.get(ctx, p, "/api/mesh/state", nil)
+	if err != nil {
+		return state, err
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxStateBytes+1))
+	switch {
+	case err != nil:
+		return state, err
+	case resp.StatusCode == http.StatusBadRequest && strings.Contains(string(body), selfMessage):
+		return state, errSelf
+	case resp.StatusCode != http.StatusOK:
+		return state, fmt.Errorf("%w: HTTP %d", errUntrusted, resp.StatusCode)
+	case len(body) > maxStateBytes:
+		return state, fmt.Errorf("%w: state too large", errUntrusted)
+	}
+	key, err := mesh.DecodeKey(s.cfg.NetworkKey)
+	if err != nil {
+		return state, err
+	}
+	nodeID, err := mesh.VerifyResponse(resp.Header, resp.StatusCode, nonce, key, body)
+	if err != nil {
+		return state, fmt.Errorf("%w: %w", errUntrusted, err)
+	}
+	if err := json.Unmarshal(body, &state); err != nil {
+		return state, fmt.Errorf("%w: %w", errUntrusted, err)
+	}
+	if nodeID == s.cfg.NodeID || state.NodeID != nodeID {
+		return state, fmt.Errorf("%w: unexpected node ID", errUntrusted)
+	}
+	return state, nil
+}
+
+func (s *Syncer) syncPeer(ctx context.Context, p db.Peer, full *bool) error {
+	state, err := s.fetchState(ctx, p)
+	if errors.Is(err, errSelf) {
+		return nil
+	}
+	if err != nil {
+		if p.NodeID != "" { // an address that never answered has no row to update
+			p.Status, p.LastSeenAt, p.LastSyncAt = "offline", time.Time{}, time.Time{}
+			if errors.Is(err, errUntrusted) {
+				p.Status = "error"
+			}
+			err = errors.Join(err, s.store.UpsertPeer(ctx, p))
+		}
+		return err
+	}
+	if p.NodeID != "" && p.NodeID != state.NodeID { // the address has a new owner
+		if err := s.store.DeletePeer(ctx, p.NodeID); err != nil {
+			return err
+		}
+		p.LastSyncAt = time.Time{}
+	}
+	p.NodeID, p.Name, p.SyncMode = state.NodeID, state.NodeName, state.SyncMode
+	p.LastSeenAt, p.Status = time.Now(), "online"
+
+	// A read-only peer only mirrors: nothing of its own is taken.
+	if state.SyncMode != config.SyncReadOnly {
+		err = s.applyDeletions(ctx, state)
+		if err == nil {
+			err = s.downloadSongs(ctx, p, state.Songs, full)
+		}
+		// Merged even if a download failed, and after them so plays find songs.
+		s.setPhase(PhaseMerging)
+		err = errors.Join(err, s.store.MergeCluster(ctx, state.Cluster, state.Tombstones))
+	}
+	if err != nil {
+		p.Status = "error"
+	} else {
+		p.LastSyncAt = time.Now()
+	}
+	return errors.Join(err, s.store.UpsertPeer(ctx, p))
+}

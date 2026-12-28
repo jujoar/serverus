@@ -15,6 +15,9 @@ import (
 	"serverus/internal/db"
 )
 
+// TempPrefix names the files a peer sync is still writing; scans ignore them.
+const TempPrefix = ".serverus-"
+
 const (
 	unknownArtist = "Unknown"
 	maxWorkers    = 8
@@ -44,12 +47,37 @@ func ScanDir(gameID, rootDir string) ([]db.Song, error) {
 	return scanAll(context.Background(), gameID, fsys, found, func() {})
 }
 
+// ScanOne reads and hashes the single song at rel, a slash path below fsys.
+func ScanOne(gameID string, fsys fs.FS, rel string, isFolder bool) (db.Song, error) {
+	var song db.Song
+	var err error
+	if !isFolder {
+		song, err = scanSng(fsys, rel)
+	} else {
+		var ini string
+		if ini, err = findSongIni(fsys, rel); err == nil && ini == "" {
+			err = fmt.Errorf("no song.ini in %q", rel)
+		}
+		if err == nil {
+			song, err = scanFolder(fsys, rel, ini)
+		}
+	}
+	song.GameID = gameID
+	return song, err
+}
+
 // discover lists the songs without reading their contents.
 func discover(fsys fs.FS) ([]candidate, error) {
 	var found []candidate
 	err := fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
+		}
+		if p != "." && strings.HasPrefix(d.Name(), TempPrefix) { // an unfinished sync
+			if d.IsDir() {
+				return fs.SkipDir
+			}
+			return nil
 		}
 		if !d.IsDir() {
 			if strings.EqualFold(path.Ext(p), ".sng") {

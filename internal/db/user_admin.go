@@ -23,17 +23,24 @@ func (d *DB) CountActiveAdmins(ctx context.Context) (int, error) {
 // UpdateUserRole changes a user's role. Like SetUserActive and DeleteUser, it
 // returns an error wrapping sql.ErrNoRows or ErrLastAdmin.
 func (d *DB) UpdateUserRole(ctx context.Context, id int64, role string) error {
-	return d.changeUser(ctx, id, `UPDATE users SET role = ?, updated_at = ? WHERE id = ?`, role, syncNow(), id)
+	return d.changeUser(ctx, id, []statement{
+		{`UPDATE users SET role = ?, updated_at = ? WHERE id = ?`, []any{role, syncNow(), id}}})
 }
 
-// DeleteUser removes a user; their sessions and song requests go with them.
+// DeleteUser removes a user; their sessions and song requests go with them. A
+// tombstone makes peers remove them too.
 func (d *DB) DeleteUser(ctx context.Context, id int64) error {
-	return d.changeUser(ctx, id, `DELETE FROM users WHERE id = ?`, id)
+	return d.changeUser(ctx, id, []statement{
+		{`INSERT OR REPLACE INTO tombstones (entity_type, entity_key, deleted_at, deleted_by_node)
+			SELECT 'user', sync_id, ?, ? FROM users WHERE id = ?`, []any{syncNow(), d.publisherID(), id}},
+		{`DELETE FROM users WHERE id = ?`, []any{id}},
+	})
 }
 
 // SetUserActive enables or disables a user; disabling also ends their sessions.
 func (d *DB) SetUserActive(ctx context.Context, id int64, active bool) error {
-	return d.changeUser(ctx, id, `UPDATE users SET active = ?, updated_at = ? WHERE id = ?`, active, syncNow(), id)
+	return d.changeUser(ctx, id, []statement{
+		{`UPDATE users SET active = ?, updated_at = ? WHERE id = ?`, []any{active, syncNow(), id}}})
 }
 
 // ResetUserPassword sets a new password hash, re-enables the user and ends all of
@@ -62,9 +69,14 @@ func (d *DB) ResetUserPassword(ctx context.Context, username, passwordHash strin
 	return nil
 }
 
-// changeUser applies one statement to an existing user, rolling it back if it
+type statement struct {
+	query string
+	args  []any
+}
+
+// changeUser applies statements to an existing user, rolling them back if they
 // removed the last active admin.
-func (d *DB) changeUser(ctx context.Context, id int64, query string, args ...any) error {
+func (d *DB) changeUser(ctx context.Context, id int64, statements []statement) error {
 	fail := func(err error) error { return fmt.Errorf("change user %d: %w", id, err) }
 	tx, err := d.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -78,8 +90,10 @@ func (d *DB) changeUser(ctx context.Context, id int64, query string, args ...any
 	if err != nil {
 		return fail(err)
 	}
-	if _, err := tx.ExecContext(ctx, query, args...); err != nil {
-		return fail(err)
+	for _, s := range statements {
+		if _, err := tx.ExecContext(ctx, s.query, s.args...); err != nil {
+			return fail(err)
+		}
 	}
 	// Disabled users keep no sessions.
 	if _, err := tx.ExecContext(ctx,

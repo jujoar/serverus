@@ -8,6 +8,7 @@ import (
 	"path"
 	"sort"
 	"strings"
+	"sync/atomic"
 
 	_ "modernc.org/sqlite"
 )
@@ -20,6 +21,9 @@ const migrationsDir = "migrations"
 // DB wraps a SQLite database connection.
 type DB struct {
 	db *sql.DB
+	// publisher is the node ID that signs local song deletions; empty: they are
+	// not published to peers.
+	publisher atomic.Pointer[string]
 }
 
 // Open opens a file-backed SQLite database, enables WAL mode, and applies migrations.

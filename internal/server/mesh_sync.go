@@ -1,0 +1,162 @@
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io/fs"
+	"maps"
+	"net/http"
+	"path"
+	"slices"
+	"strconv"
+	"time"
+
+	"serverus/internal/db"
+	"serverus/internal/mesh"
+	"serverus/internal/syncer"
+)
+
+type meshSyncer interface {
+	Progress() syncer.Progress
+	Trigger()
+	Resolve(ctx context.Context, batchID int64, confirm bool) error
+}
+
+// WithSyncer enables the mesh status, sync and bulk delete endpoints.
+func WithSyncer(sy *syncer.Syncer) Option {
+	return func(s *server) {
+		if sy != nil {
+			s.syncer = sy
+		}
+	}
+}
+
+func (s *server) songsDirs() map[string]string {
+	if s.cfg.Server == nil {
+		return nil
+	}
+	return s.cfg.Server.SongsDirs
+}
+
+// meshState sends a signed snapshot of this node. A read-only node serves it too;
+// its sync_mode tells peers to take no changes from it.
+func (s *server) meshState(w http.ResponseWriter, r *http.Request) {
+	state := syncer.State{NodeID: s.cfg.NodeID, NodeName: s.cfg.NodeName,
+		SyncMode: s.cfg.EffectiveSyncMode(), Songs: []syncer.Song{}}
+	for _, gameID := range slices.Sorted(maps.Keys(s.songsDirs())) {
+		songs, err := s.store.ListSongsByGame(r.Context(), gameID)
+		if err != nil {
+			internalError(w, err)
+			return
+		}
+		for _, song := range songs {
+			state.Songs = append(state.Songs, syncer.WireSong(song))
+		}
+	}
+	var err error
+	if state.Tombstones, err = s.store.ListTombstones(r.Context(), time.Time{}); err == nil {
+		state.Cluster, err = s.store.ExportCluster(r.Context())
+	}
+	var body []byte
+	if err == nil {
+		body, err = json.Marshal(state)
+	}
+	var key []byte
+	if err == nil {
+		key, err = mesh.DecodeKey(s.cfg.NetworkKey)
+	}
+	if err != nil {
+		internalError(w, err)
+		return
+	}
+	mesh.SignResponse(w.Header(), http.StatusOK, r.Header.Get(mesh.HeaderNonce), s.cfg.NodeID, key, body)
+	w.Header().Set("Content-Type", "application/json")
+	_, _ = w.Write(body) // a failed write is the peer's to notice: the signature covers it all
+}
+
+// meshDownload streams one indexed song. It is not signed: the peer checks the
+// SHA-256 of the signed state.
+func (s *server) meshDownload(w http.ResponseWriter, r *http.Request) {
+	gameID, rel := r.URL.Query().Get("game_id"), r.URL.Query().Get("rel_path")
+	root := s.songsDirs()[gameID]
+	if root == "" {
+		writeError(w, http.StatusNotFound, "unknown game")
+		return
+	}
+	songs, err := s.store.ListSongsByGame(r.Context(), gameID)
+	if err != nil {
+		internalError(w, err)
+		return
+	}
+	i := slices.IndexFunc(songs, func(song db.Song) bool { return song.FilePath == rel })
+	if i < 0 {
+		writeError(w, http.StatusNotFound, "song not found")
+		return
+	}
+	full, info, err := resolve(root, rel)
+	switch {
+	case errors.Is(err, errUnsafePath):
+		writeError(w, http.StatusBadRequest, "unsafe song path")
+	case errors.Is(err, fs.ErrNotExist) || (err == nil && info.IsDir() != (songs[i].FileType == "folder")):
+		writeError(w, http.StatusNotFound, "song file not found")
+	case err != nil:
+		internalError(w, err)
+	case info.IsDir():
+		serveZip(w, r, full, path.Base(rel)+".zip")
+	default:
+		serveFile(w, r, full, info)
+	}
+}
+
+func (s *server) meshStatus(w http.ResponseWriter, r *http.Request) {
+	if s.syncer == nil {
+		writeError(w, http.StatusServiceUnavailable, "sync is unavailable")
+		return
+	}
+	batches, err := s.store.PendingBulkDeletes(r.Context())
+	if err != nil {
+		internalError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, struct {
+		syncer.Progress
+		PendingBulkDeletes []db.BulkDelete `json:"pending_bulk_deletes"`
+	}{s.syncer.Progress(), batches})
+}
+
+func (s *server) meshSync(w http.ResponseWriter, r *http.Request) {
+	if s.syncer == nil || !s.cfg.HasNetwork() {
+		writeError(w, http.StatusServiceUnavailable, "sync is unavailable")
+		return
+	}
+	s.syncer.Trigger()
+	writeJSON(w, http.StatusAccepted, map[string]string{"status": "sync scheduled"})
+}
+
+func (s *server) resolveBulkDelete(confirm bool) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "invalid batch id")
+			return
+		}
+		if s.syncer == nil {
+			writeError(w, http.StatusServiceUnavailable, "sync is unavailable")
+			return
+		}
+		err = s.syncer.Resolve(context.WithoutCancel(r.Context()), id, confirm)
+		switch {
+		case errors.Is(err, syncer.ErrNoBatch):
+			writeError(w, http.StatusNotFound, "no pending batch with that id")
+		case err != nil:
+			internalError(w, err)
+		default:
+			status := db.BatchCancelled
+			if confirm {
+				status = db.BatchConfirmed
+			}
+			writeJSON(w, http.StatusOK, map[string]any{"id": id, "status": status})
+		}
+	}
+}

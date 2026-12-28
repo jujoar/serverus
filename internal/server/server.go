@@ -31,6 +31,7 @@ type server struct {
 	reviewMu    sync.Mutex                  // one song request review at a time
 	savedMode   atomic.Pointer[config.Mode] // set by /api/setup, pending a restart
 	peerNonces  mesh.ReplayCache
+	syncer      meshSyncer // nil if unavailable
 }
 
 type manifestSong struct {

@@ -9,6 +9,7 @@ import (
 	"serverus/internal/db"
 	"serverus/internal/downloader"
 	"serverus/internal/scanner"
+	"serverus/internal/syncer"
 )
 
 // startWorker runs w until ctx is canceled or the returned function is called.
@@ -28,14 +29,33 @@ func startWorker(ctx context.Context, w *downloader.Worker) (stop func()) {
 	}
 }
 
-// startScan runs the initial library scan until it ends or the returned function
-// is called, which returns once the scan has exited.
-func startScan(ctx context.Context, store *db.DB, dirs map[string]string) (stop func()) {
+// startScan runs the initial library scan until it ends or stop is called, which
+// returns once the scan has exited. done is closed when it has.
+func startScan(ctx context.Context, store *db.DB, dirs map[string]string) (done <-chan struct{}, stop func()) {
 	scanCtx, cancel := context.WithCancel(ctx)
+	finished := make(chan struct{})
+	go func() {
+		defer close(finished)
+		syncLibraries(scanCtx, store, dirs)
+	}()
+	return finished, func() {
+		cancel()
+		<-finished
+	}
+}
+
+// startSync syncs with peers once the initial scan is over, so that songs not yet
+// indexed are not downloaded again. It stops like startWorker.
+func startSync(ctx context.Context, sy *syncer.Syncer, scanned <-chan struct{}) (stop func()) {
+	syncCtx, cancel := context.WithCancel(ctx)
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		syncLibraries(scanCtx, store, dirs)
+		select {
+		case <-scanned:
+			sy.Run(syncCtx, syncer.DefaultInterval)
+		case <-syncCtx.Done():
+		}
 	}()
 	return func() {
 		cancel()

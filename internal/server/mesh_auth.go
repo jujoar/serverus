@@ -59,6 +59,10 @@ func (s *server) RequirePeerAuth(next http.HandlerFunc) http.HandlerFunc {
 			writeError(w, http.StatusUnauthorized, "peer authentication failed")
 			return
 		}
+		if nodeID == s.cfg.NodeID {
+			writeError(w, http.StatusBadRequest, "a node cannot peer with itself")
+			return
+		}
 		r.Body = io.NopCloser(bytes.NewReader(body))
 		next(w, r.WithContext(context.WithValue(r.Context(), peerKey{}, nodeID)))
 	}

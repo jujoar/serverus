@@ -73,6 +73,32 @@ func VerifyRequest(req *http.Request, expectedNetworkID string, key, body []byte
 	return nodeID, nil
 }
 
+// SignResponse signs a peer response, bound to the nonce of the request it
+// answers, so that it cannot be forged or replayed on plain HTTP.
+func SignResponse(h http.Header, status int, requestNonce, nodeID string, key, body []byte) {
+	h.Set(HeaderNode, nodeID)
+	h.Set(HeaderSignature, hex.EncodeToString(responseSignature(status, requestNonce, nodeID, key, body)))
+}
+
+// VerifyResponse checks a signed response and returns the responder's node ID.
+func VerifyResponse(h http.Header, status int, requestNonce string, key, body []byte) (string, error) {
+	nodeID, sig := h.Get(HeaderNode), h.Get(HeaderSignature)
+	if nodeID == "" || sig == "" || requestNonce == "" {
+		return "", ErrMissingHeader
+	}
+	got, err := hex.DecodeString(sig)
+	if err != nil || len(key) != KeySize || !hmac.Equal(got, responseSignature(status, requestNonce, nodeID, key, body)) {
+		return "", ErrBadSignature
+	}
+	return nodeID, nil
+}
+
+func responseSignature(status int, requestNonce, nodeID string, key, body []byte) []byte {
+	mac := hmac.New(sha256.New, key)
+	fmt.Fprintf(mac, "%d\n%s\n%s\n%x", status, requestNonce, nodeID, sha256.Sum256(body))
+	return mac.Sum(nil)
+}
+
 // signature signs the request line and the signed headers. None of the fields
 // can contain the newline that separates them.
 func signature(req *http.Request, key, body []byte) []byte {
