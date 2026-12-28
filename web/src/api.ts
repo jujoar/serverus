@@ -98,12 +98,15 @@ export const api = {
     call<{ requests: SongRequest[] }>('GET', `${GAME}/requests${statusQuery(status)}`),
   approveSongRequest: (id: string) => call<SongRequest>('POST', `${GAME}/requests/${id}/approve`),
   denySongRequest: (id: string) => call<SongRequest>('POST', `${GAME}/requests/${id}/deny`),
+  revokeSongRequest: (id: string) => call<SongRequest>('POST', `${GAME}/requests/${id}/revoke`),
 
   accountRequests: (status: ReviewStatus) =>
     call<{ requests: AccountRequest[] }>('GET', `/api/account-requests${statusQuery(status)}`),
   approveAccountRequest: (id: string, role?: Role) =>
     call<{ user: User }>('POST', `/api/account-requests/${id}/approve`, role ? { role } : undefined),
   denyAccountRequest: (id: string) => call<{ request: AccountRequest }>('POST', `/api/account-requests/${id}/deny`),
+  revokeAccountRequest: (id: string) =>
+    call<{ request: AccountRequest }>('POST', `/api/account-requests/${id}/revoke`),
 
   users: () => call<{ users: User[] }>('GET', '/api/users'),
   createUser: (username: string, password: string, role: Role) =>

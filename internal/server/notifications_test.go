@@ -33,7 +33,7 @@ func TestNotifications(t *testing.T) {
 
 	got := readInbox(t, h, admin)
 	if got.Unread != 1 || len(got.Notifications) != 1 || got.Notifications[0].Kind != db.KindAccessRequest ||
-		got.Notifications[0].LinkTab != "admin" {
+		got.Notifications[0].LinkTab != "admin:access" {
 		t.Fatalf("admin inbox = %+v", got)
 	}
 	if got := readInbox(t, h, token); got.Unread != 0 || len(got.Notifications) != 0 {

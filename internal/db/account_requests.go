@@ -26,13 +26,15 @@ var (
 	ErrTooManyRequests = errors.New("too many pending account requests")
 	// ErrAccountReviewed means the request is no longer pending.
 	ErrAccountReviewed = errors.New("account request already reviewed")
+	// ErrNoPassword means the request was denied before hashes were kept.
+	ErrNoPassword = errors.New("this request's password was not kept; ask them to register again")
 )
 
 // AccountRequest is a row of the account_requests table.
 type AccountRequest struct {
 	ID            string
 	Username      string
-	PasswordHash  string // empty once reviewed
+	PasswordHash  string // empty once approved
 	RequestedRole string
 	AssignedRole  string // empty unless approved
 	Status        string

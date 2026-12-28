@@ -105,7 +105,7 @@ func TestRegisterDenyAndRejections(t *testing.T) {
 	deny := send(h, "POST", "/api/account-requests/"+id+"/deny", admin, "")
 	wantStatus(t, deny, http.StatusOK)
 	noHash(t, deny)
-	if a, _, err := store.GetAccountRequest(context.Background(), id); err != nil || a.PasswordHash != "" || a.Status != db.AccountDenied {
+	if a, _, err := store.GetAccountRequest(context.Background(), id); err != nil || a.PasswordHash == "" || a.Status != db.AccountDenied {
 		t.Errorf("request %+v, %v", a, err)
 	}
 	wantStatus(t, send(h, "POST", "/api/account-requests/"+id+"/deny", admin, ""), http.StatusConflict)

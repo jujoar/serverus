@@ -34,6 +34,7 @@ func (s *server) routes() *http.ServeMux {
 	handle("GET", "/api/account-requests", s.RequireAdmin(s.listAccountRequests))
 	handle("POST", "/api/account-requests/{requestId}/approve", s.RequireAdmin(s.approveAccountRequest))
 	handle("POST", "/api/account-requests/{requestId}/deny", s.RequireAdmin(s.denyAccountRequest))
+	handle("POST", "/api/account-requests/{requestId}/revoke", s.RequireAdmin(s.revokeAccountRequest))
 	handle("GET", "/api/users", s.RequireAdmin(s.listUsers))
 	handle("POST", "/api/users", s.RequireAdmin(s.createUser))
 	handle("PATCH", "/api/users/{userId}", s.RequireAdmin(s.updateUser))
@@ -83,6 +84,7 @@ func (s *server) routes() *http.ServeMux {
 	handle("POST", game+"/requests", s.RequireAuth(s.createRequest))
 	handle("POST", game+"/requests/{requestId}/approve", s.RequireAdmin(s.approveRequest))
 	handle("POST", game+"/requests/{requestId}/deny", s.RequireAdmin(s.denyRequest))
+	handle("POST", game+"/requests/{requestId}/revoke", s.RequireAdmin(s.revokeRequest))
 	handle("GET", game+"/plays", s.RequireAuth(s.listPlays))
 	handle("POST", game+"/plays", s.RequireAuth(s.recordPlay))
 

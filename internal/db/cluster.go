@@ -35,7 +35,7 @@ type (
 		SyncID, GameID, SongPath, Title, Artist, Charter, DeviceName, PlayedAt, UpdatedAt string
 	}
 	ClusterNotification struct {
-		SyncID, TargetRole, TargetUser, Kind, Title, Body, LinkTab, ReadAt, CreatedAt string
+		SyncID, TargetRole, TargetUser, Kind, Title, Body, LinkTab, ReadAt, CreatedAt, RefID string
 	}
 )
 
@@ -88,10 +88,10 @@ func (d *DB) ExportCluster(ctx context.Context) (c Cluster, err error) {
 		return c, err
 	}
 	c.Notifications, err = collect(ctx, d, `SELECT sync_id, target_role, target_user_sync_id, kind,
-		title, body, link_tab, COALESCE(read_at, ''), created_at FROM notifications
+		title, body, link_tab, COALESCE(read_at, ''), created_at, ref_id FROM notifications
 		WHERE kind NOT IN ('`+KindBulkDeletePaused+`', '`+KindDiskFull+`', '`+KindPeerJoined+`', '`+KindJoinRequest+`')`, func(n *ClusterNotification) []any {
 		return []any{&n.SyncID, &n.TargetRole, &n.TargetUser, &n.Kind, &n.Title, &n.Body, &n.LinkTab,
-			&n.ReadAt, &n.CreatedAt}
+			&n.ReadAt, &n.CreatedAt, &n.RefID}
 	})
 	return c, err
 }

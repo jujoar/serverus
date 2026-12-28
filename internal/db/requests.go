@@ -117,16 +117,31 @@ func (d *DB) CountPendingSongRequests(ctx context.Context) (int, error) {
 	return n, nil
 }
 
-// ReviewSongRequest approves or denies a pending request. It returns
-// ErrAlreadyReviewed if the request is not pending, and an error wrapping
-// sql.ErrNoRows if it does not exist.
+// ReviewSongRequest approves a pending or denied request, or denies a pending
+// one. It returns ErrAlreadyReviewed for any other status, and an error
+// wrapping sql.ErrNoRows if the request does not exist.
 func (d *DB) ReviewSongRequest(ctx context.Context, id, status string, reviewerID int64, downloadID string) error {
 	if status != RequestApproved && status != RequestDenied {
 		return fmt.Errorf("review song request %q: invalid status %q", id, status)
 	}
+	from := RequestPending
+	if status == RequestApproved {
+		from = RequestDenied // a denial can be reversed
+	}
+	return d.setRequestStatus(ctx, id, status, reviewerID, downloadID, RequestPending, from)
+}
+
+// RevokeSongRequest turns an approved request into a denied one, with the errors
+// of ReviewSongRequest.
+func (d *DB) RevokeSongRequest(ctx context.Context, id string, reviewerID int64) error {
+	return d.setRequestStatus(ctx, id, RequestDenied, reviewerID, "", RequestApproved, RequestApproved)
+}
+
+// setRequestStatus updates a request whose status is from1 or from2.
+func (d *DB) setRequestStatus(ctx context.Context, id, status string, reviewerID int64, downloadID, from1, from2 string) error {
 	res, err := d.db.ExecContext(ctx, `UPDATE song_requests
 		SET status = ?, reviewed_by = ?, download_id = NULLIF(?, ''), updated_at = ?
-		WHERE id = ? AND status = ?`, status, reviewerID, downloadID, syncNow(), id, RequestPending)
+		WHERE id = ? AND status IN (?, ?)`, status, reviewerID, downloadID, syncNow(), id, from1, from2)
 	if err != nil {
 		return fmt.Errorf("review song request %q: %w", id, err)
 	}

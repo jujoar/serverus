@@ -3,14 +3,12 @@ package server
 import (
 	"context"
 	"crypto/rand"
-	"errors"
 	"net/http"
 	"strings"
 	"time"
 
 	"serverus/internal/auth"
 	"serverus/internal/db"
-	"serverus/internal/downloader"
 )
 
 type requestView struct {
@@ -89,7 +87,7 @@ func (s *server) createRequest(w http.ResponseWriter, r *http.Request) {
 	}
 	s.notify(r.Context(), db.Notification{TargetRole: db.RoleAdmin, Kind: db.KindSongRequest,
 		Title: "New song request", Body: user.Username + " requested " + songLabel(body.Title, body.Artist) + ".",
-		LinkTab: "admin"})
+		LinkTab: "admin:songs", RefID: id})
 	s.writeRequest(w, r.Context(), http.StatusCreated, id)
 }
 
@@ -128,74 +126,4 @@ func (s *server) listRequests(w http.ResponseWriter, r *http.Request) {
 		out = append(out, viewRequest(req, names[req.RequestedBy]))
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"game_id": gameID, "requests": out})
-}
-
-// pendingRequest loads {requestId}, writing the error response unless it is a
-// pending request of the game. The caller holds reviewMu.
-func (s *server) pendingRequest(w http.ResponseWriter, r *http.Request) (db.SongRequest, bool) {
-	gameID, ok := s.queueGame(w, r)
-	if !ok {
-		return db.SongRequest{}, false
-	}
-	req, found, err := s.store.GetSongRequest(r.Context(), r.PathValue("requestId"))
-	switch {
-	case err != nil:
-		internalError(w, err)
-	case !found || req.GameID != gameID:
-		writeError(w, http.StatusNotFound, "request not found")
-	case req.Status != db.RequestPending:
-		writeError(w, http.StatusConflict, db.ErrAlreadyReviewed.Error())
-	default:
-		return req, true
-	}
-	return db.SongRequest{}, false
-}
-
-func (s *server) approveRequest(w http.ResponseWriter, r *http.Request) {
-	s.reviewMu.Lock()
-	defer s.reviewMu.Unlock()
-	req, ok := s.pendingRequest(w, r)
-	if !ok {
-		return
-	}
-	if s.worker == nil {
-		writeError(w, http.StatusServiceUnavailable, "downloads unavailable")
-		return
-	}
-	if _, ok := s.provider(w, req.GameID, req.ProviderID); !ok {
-		return
-	}
-	// A disconnecting client must not leave a queued download on a pending request.
-	ctx := context.WithoutCancel(r.Context())
-	download, err := s.worker.Enqueue(ctx, db.Download{
-		GameID: req.GameID, ProviderID: req.ProviderID, ProviderSongID: req.ProviderSongID,
-		Title: req.Title, Artist: req.Artist, Charter: req.Charter,
-	})
-	switch {
-	case errors.Is(err, downloader.ErrAlreadyQueued):
-		writeError(w, http.StatusConflict, err.Error()) // stays pending
-		return
-	case err != nil:
-		internalError(w, err)
-		return
-	}
-	s.finishReview(w, ctx, req.ID, db.RequestApproved, download.ID)
-}
-
-func (s *server) denyRequest(w http.ResponseWriter, r *http.Request) {
-	s.reviewMu.Lock()
-	defer s.reviewMu.Unlock()
-	if req, ok := s.pendingRequest(w, r); ok {
-		s.finishReview(w, r.Context(), req.ID, db.RequestDenied, "")
-	}
-}
-
-func (s *server) finishReview(w http.ResponseWriter, ctx context.Context, id, status, downloadID string) {
-	reviewer, _ := auth.UserFromContext(ctx)
-	if err := s.store.ReviewSongRequest(ctx, id, status, reviewer.ID, downloadID); err != nil {
-		internalError(w, err)
-		return
-	}
-	s.notifyReview(context.WithoutCancel(ctx), id, status)
-	s.writeRequest(w, ctx, http.StatusOK, id)
 }

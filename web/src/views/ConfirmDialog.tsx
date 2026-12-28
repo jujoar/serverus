@@ -4,11 +4,12 @@ interface Props {
   title: string
   message: string
   busy: boolean
+  confirmLabel?: string
   onCancel: () => void
   onConfirm: () => void
 }
 
-export default function ConfirmDialog({ title, message, busy, onCancel, onConfirm }: Props) {
+export default function ConfirmDialog({ title, message, busy, confirmLabel = 'Delete', onCancel, onConfirm }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
   // showModal gives the focus trap, Escape and backdrop natively.
   useEffect(() => ref.current?.showModal(), [])
@@ -19,7 +20,7 @@ export default function ConfirmDialog({ title, message, busy, onCancel, onConfir
       <p className="my-3 break-words text-muted">{message}</p>
       <div className="flex justify-end gap-2">
         <button className="btn-secondary" autoFocus onClick={onCancel}>Cancel</button>
-        <button className="btn-danger" disabled={busy} onClick={onConfirm}>Delete</button>
+        <button className="btn-danger" disabled={busy} onClick={onConfirm}>{confirmLabel}</button>
       </div>
     </dialog>
   )

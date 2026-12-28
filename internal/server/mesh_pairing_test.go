@@ -151,7 +151,7 @@ func TestJoinRequestLimits(t *testing.T) {
 	if got := decode[tabCounts](t, send(a, "GET", "/api/notifications", user, ""), 200); got.Tabs != (pendingTabs{}) {
 		t.Errorf("user tabs = %+v", got.Tabs)
 	}
-	if got := decode[tabCounts](t, send(a, "GET", "/api/notifications", admin, ""), 200); got.Tabs != (pendingTabs{1, 1}) {
+	if got := decode[tabCounts](t, send(a, "GET", "/api/notifications", admin, ""), 200); got.Tabs != (pendingTabs{Network: 1, Admin: 1, AdminAccess: 1}) {
 		t.Errorf("admin tabs = %+v", got.Tabs)
 	}
 }

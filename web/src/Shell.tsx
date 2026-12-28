@@ -7,7 +7,7 @@ import NotificationBell from './components/NotificationBell'
 import { useMeshStatus } from './hooks/useMeshStatus'
 import { useNotifications } from './hooks/useNotifications'
 import RestartBanner from './RestartBanner'
-import AdminView from './views/AdminView'
+import AdminView, { type AdminSection } from './views/AdminView'
 import DownloadsView from './views/DownloadsView'
 import LibraryView from './views/LibraryView'
 import NetworkView from './views/NetworkView'
@@ -25,6 +25,7 @@ interface Props {
 
 export default function Shell({ user, restartRequired, onLogout }: Props) {
   const [tab, setTab] = useState<Tab>('Library')
+  const [adminSection, setAdminSection] = useState<AdminSection>('songs')
   const [error, setError] = useState('')
   const [connecting, setConnecting] = useState(false)
   const isAdmin = user.role === 'admin'
@@ -35,9 +36,13 @@ export default function Shell({ user, restartRequired, onLogout }: Props) {
   // Admins need it on every tab, for the bulk delete brake.
   const mesh = useMeshStatus(isAdmin || tab === 'Network')
 
+  // linkTab is a tab name, optionally with an Admin sub-tab: "admin:access".
   function openLink(linkTab: string) {
-    const target = tabs.find((name) => name.toLowerCase() === linkTab)
-    if (target) setTab(target)
+    const [name, section] = linkTab.split(':')
+    const target = tabs.find((t) => t.toLowerCase() === name)
+    if (!target) return
+    setTab(target)
+    if (section === 'songs' || section === 'access') setAdminSection(section)
   }
 
   async function logout() {
@@ -95,7 +100,9 @@ export default function Shell({ user, restartRequired, onLogout }: Props) {
         {tab === 'Downloads' && <DownloadsView />}
         {tab === 'Recent' && <RecentView isAdmin={isAdmin} />}
         {tab === 'Network' && <NetworkView isAdmin={isAdmin} status={mesh.data} statusError={mesh.error} refreshStatus={mesh.refresh} pendingJoins={inbox.pendingTabs.network} refreshInbox={inbox.refresh} />}
-        {tab === 'Admin' && isAdmin && <AdminView user={user} />}
+        {tab === 'Admin' && isAdmin && (
+          <AdminView user={user} section={adminSection} onSection={setAdminSection} adminSongsPending={inbox.pendingTabs.admin_songs} adminAccessPending={inbox.pendingTabs.admin_access} refreshInbox={inbox.refresh} />
+        )}
       </main>
     </div>
   )

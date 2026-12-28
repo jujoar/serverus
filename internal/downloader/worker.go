@@ -29,6 +29,10 @@ type Worker struct {
 	pollInterval time.Duration
 	notify       chan struct{}
 	enqueueMu    sync.Mutex // makes the duplicate check and insert one step
+
+	currentMu sync.Mutex // guards the running job below
+	currentID string
+	stop      context.CancelFunc
 }
 
 // New returns a worker; start it with Run.
@@ -113,6 +117,11 @@ func (w *Worker) Run(ctx context.Context) error {
 
 func (w *Worker) processOne(ctx context.Context, job db.Download) {
 	logger := w.Logger.With("download_id", job.ID, "game_id", job.GameID, "provider_id", job.ProviderID)
+	ctx, done, ok := w.begin(ctx, job.ID)
+	defer done()
+	if !ok {
+		return // cancelled since it was claimed
+	}
 	logger.Info("download started")
 	// A provider panic must not kill the process. The job fails even during
 	// shutdown, so that it is not requeued to panic again at the next startup.
@@ -124,7 +133,9 @@ func (w *Worker) processOne(ctx context.Context, job db.Download) {
 	}()
 	err := w.download(ctx, logger, job)
 	if err == nil || ctx.Err() != nil {
-		return // on shutdown the row stays downloading and is requeued at startup
+		// On shutdown the row stays downloading and is requeued at startup;
+		// a cancelled one is already marked.
+		return
 	}
 	logger.Error("download failed", "err", err)
 	w.fail(ctx, logger, job.ID, err.Error())

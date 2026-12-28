@@ -43,6 +43,9 @@ func accountError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusConflict, db.ErrUsernameTaken.Error())
 	case errors.Is(err, db.ErrAccountReviewed):
 		writeError(w, http.StatusConflict, db.ErrAccountReviewed.Error())
+	case errors.Is(err, db.ErrNoPassword), errors.Is(err, db.ErrNotApproved), errors.Is(err, db.ErrRevokeSelf),
+		errors.Is(err, db.ErrRevokeAdmin), errors.Is(err, db.ErrLastAdmin):
+		writeError(w, http.StatusConflict, errors.Unwrap(err).Error())
 	case errors.Is(err, db.ErrTooManyRequests):
 		writeError(w, http.StatusTooManyRequests, db.ErrTooManyRequests.Error())
 	default:
@@ -91,7 +94,8 @@ func (s *server) register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.notify(r.Context(), db.Notification{TargetRole: db.RoleAdmin, Kind: db.KindAccessRequest,
-		Title: "New access request", Body: a.Username + " asks for access.", LinkTab: "admin"})
+		Title: "New access request", Body: a.Username + " asks for access (role: " + a.RequestedRole + ").",
+		LinkTab: "admin:access", RefID: a.ID})
 	writeJSON(w, http.StatusCreated, viewAccount(a))
 }
 
@@ -163,5 +167,17 @@ func (s *server) denyAccountRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	slog.Info("account request denied", "request_id", a.ID, "reviewer_id", reviewer.ID)
+	writeJSON(w, http.StatusOK, map[string]any{"request": viewAccount(a)})
+}
+
+// revokeAccountRequest undoes an approval: the account it created is deleted.
+func (s *server) revokeAccountRequest(w http.ResponseWriter, r *http.Request) {
+	reviewer, _ := auth.UserFromContext(r.Context())
+	a, err := s.store.RevokeAccountRequest(r.Context(), r.PathValue("requestId"), reviewer.ID)
+	if err != nil {
+		accountError(w, err)
+		return
+	}
+	slog.Info("account request revoked", "request_id", a.ID, "reviewer_id", reviewer.ID)
 	writeJSON(w, http.StatusOK, map[string]any{"request": viewAccount(a)})
 }

@@ -20,6 +20,9 @@ type notificationView struct {
 	LinkTab   string    `json:"link_tab"`
 	Read      bool      `json:"read"`
 	CreatedAt time.Time `json:"created_at"`
+	RefID     string    `json:"ref_id,omitempty"`
+	// ActionStatus is the referred request's status now, for admins.
+	ActionStatus string `json:"action_status"`
 }
 
 // notify raises an alert, best-effort: the action that caused it has happened.
@@ -52,15 +55,18 @@ func (s *server) listNotifications(w http.ResponseWriter, r *http.Request) {
 	out := make([]notificationView, 0, len(list))
 	for _, n := range list {
 		out = append(out, notificationView{ID: n.ID, Kind: n.Kind, Title: n.Title, Body: n.Body,
-			LinkTab: n.LinkTab, Read: !n.ReadAt.IsZero(), CreatedAt: n.CreatedAt})
+			LinkTab: n.LinkTab, Read: !n.ReadAt.IsZero(), CreatedAt: n.CreatedAt,
+			RefID: n.RefID, ActionStatus: n.ActionStatus})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"notifications": out, "unread_count": unread, "pending_tabs": tabs})
 }
 
 // pendingTabs counts what waits for an admin's decision, per UI tab.
 type pendingTabs struct {
-	Network int `json:"network"`
-	Admin   int `json:"admin"`
+	Network     int `json:"network"`
+	Admin       int `json:"admin"`
+	AdminSongs  int `json:"admin_songs"`
+	AdminAccess int `json:"admin_access"`
 }
 
 func (s *server) pendingTabs(ctx context.Context, role string) (pendingTabs, error) {
@@ -76,7 +82,8 @@ func (s *server) pendingTabs(ctx context.Context, role string) (pendingTabs, err
 		return pendingTabs{}, err
 	}
 	songs, err := s.store.CountPendingSongRequests(ctx)
-	return pendingTabs{Network: len(batches) + len(s.joins.pending()), Admin: accounts + songs}, err
+	return pendingTabs{Network: len(batches) + len(s.joins.pending()), Admin: accounts + songs,
+		AdminSongs: songs, AdminAccess: accounts}, err
 }
 
 func (s *server) readNotification(w http.ResponseWriter, r *http.Request) {

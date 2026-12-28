@@ -59,7 +59,7 @@ func TestAccountRequestLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, found, err := store.GetAccountRequest(ctx, bob.ID)
-	if err != nil || !found || got.Status != AccountDenied || got.PasswordHash != "" || got.AssignedRole != "" {
+	if err != nil || !found || got.Status != AccountDenied || got.PasswordHash != "hash-bob" || got.AssignedRole != "" {
 		t.Errorf("denied request %+v, %v, %v", got, found, err)
 	}
 	denied, err := store.ListAccountRequests(ctx, AccountDenied, 0)

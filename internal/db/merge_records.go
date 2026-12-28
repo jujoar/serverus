@@ -48,11 +48,11 @@ func mergeRecords(ctx context.Context, tx *sql.Tx, c Cluster, users map[string]i
 			continue
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO notifications (sync_id, target_role,
-			target_user_sync_id, kind, title, body, link_tab, read_at, created_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?)
+			target_user_sync_id, kind, title, body, link_tab, read_at, created_at, ref_id)
+			VALUES (?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?)
 			ON CONFLICT(sync_id) DO UPDATE SET read_at = COALESCE(read_at, excluded.read_at)`,
 			n.SyncID, n.TargetRole, n.TargetUser, n.Kind, n.Title, n.Body, n.LinkTab,
-			n.ReadAt, n.CreatedAt); err != nil {
+			n.ReadAt, n.CreatedAt, n.RefID); err != nil {
 			return err
 		}
 	}
@@ -87,7 +87,8 @@ func mergeAccount(ctx context.Context, tx *sql.Tx, a ClusterAccount, reviewer in
 		requested_role, assigned_role, status, reviewed_by, created_at, updated_at)
 		VALUES (?, ?, ?, ?, ?, NULLIF(?, ''), ?, NULLIF(?, 0), ?, ?)
 		ON CONFLICT(id) DO UPDATE SET status = excluded.status, assigned_role = excluded.assigned_role,
-			reviewed_by = excluded.reviewed_by, password_hash = '', updated_at = excluded.updated_at
+			reviewed_by = excluded.reviewed_by, updated_at = excluded.updated_at,
+			password_hash = CASE excluded.status WHEN 'approved' THEN '' ELSE excluded.password_hash END
 		WHERE excluded.updated_at > updated_at AND excluded.status <> 'pending'`,
 		a.SyncID, a.ID, a.Username, a.PasswordHash, a.RequestedRole, a.AssignedRole, a.Status,
 		reviewer, a.CreatedAt, a.UpdatedAt)

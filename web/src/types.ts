@@ -148,6 +148,8 @@ export interface LanNode {
 export interface PendingTabs {
   network: number
   admin: number
+  admin_songs: number
+  admin_access: number
 }
 
 /** A device asking to join this node's network. */
@@ -229,6 +231,8 @@ export interface Notice {
   title: string
   body: string
   link_tab: string
+  ref_id?: string
+  action_status: ReviewStatus | ''
   read: boolean
   created_at: string
 }

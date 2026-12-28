@@ -32,9 +32,17 @@ type Notification struct {
 	Title            string
 	Body             string
 	LinkTab          string
+	RefID            string    // the account or song request it is about, if any
+	ActionStatus     string    // that request's status; filled in when listing
 	ReadAt           time.Time // zero: unread
 	CreatedAt        time.Time // zero: now
 }
+
+// actionStatus is the current status of the request that a row refers to.
+const actionStatus = `COALESCE(CASE kind
+	WHEN 'access_request' THEN (SELECT status FROM account_requests a WHERE a.id = ref_id)
+	WHEN 'song_request' THEN (SELECT status FROM song_requests s WHERE s.id = ref_id)
+END, '')`
 
 // visibleTo limits rows to those of viewer ?1 (role) and ?2 (user sync_id).
 const visibleTo = `((target_user_sync_id <> '' AND target_user_sync_id = ?2) OR
@@ -45,11 +53,11 @@ const visibleTo = `((target_user_sync_id <> '' AND target_user_sync_id = ?2) OR
 func (d *DB) CreateNotification(ctx context.Context, n Notification) error {
 	_, err := d.db.ExecContext(ctx, `
 		INSERT INTO notifications (sync_id, target_role, target_user_sync_id, kind, title, body,
-			link_tab, read_at, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?)
+			link_tab, read_at, created_at, ref_id)
+		VALUES (?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?)
 		ON CONFLICT(sync_id) DO NOTHING`,
 		cmp.Or(n.SyncID, mesh.NewUUID()), n.TargetRole, n.TargetUserSyncID, n.Kind, n.Title, n.Body,
-		n.LinkTab, formatSyncTime(n.ReadAt), cmp.Or(formatSyncTime(n.CreatedAt), syncNow()))
+		n.LinkTab, formatSyncTime(n.ReadAt), cmp.Or(formatSyncTime(n.CreatedAt), syncNow()), n.RefID)
 	if err != nil {
 		return fmt.Errorf("create notification %q: %w", n.Kind, err)
 	}
@@ -62,8 +70,8 @@ func (d *DB) ListNotifications(ctx context.Context, role, userSyncID string, lim
 		limit = defaultNotificationLimit
 	}
 	rows, err := d.db.QueryContext(ctx, `SELECT id, sync_id, target_role, target_user_sync_id,
-		kind, title, body, link_tab, COALESCE(read_at, ''), created_at FROM notifications
-		WHERE `+visibleTo+` ORDER BY created_at DESC, id DESC LIMIT ?3`, role, userSyncID, limit)
+		kind, title, body, link_tab, COALESCE(read_at, ''), created_at, ref_id, `+actionStatus+`
+		FROM notifications WHERE `+visibleTo+` ORDER BY created_at DESC, id DESC LIMIT ?3`, role, userSyncID, limit)
 	if err != nil {
 		return nil, fmt.Errorf("list notifications: %w", err)
 	}
@@ -74,7 +82,7 @@ func (d *DB) ListNotifications(ctx context.Context, role, userSyncID string, lim
 		var n Notification
 		var read, created string
 		if err := rows.Scan(&n.ID, &n.SyncID, &n.TargetRole, &n.TargetUserSyncID, &n.Kind,
-			&n.Title, &n.Body, &n.LinkTab, &read, &created); err != nil {
+			&n.Title, &n.Body, &n.LinkTab, &read, &created, &n.RefID, &n.ActionStatus); err != nil {
 			return nil, fmt.Errorf("scan notification: %w", err)
 		}
 		n.ReadAt, n.CreatedAt = parseSyncTime(read), parseSyncTime(created)

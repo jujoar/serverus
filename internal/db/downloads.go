@@ -158,6 +158,19 @@ func (d *DB) FailDownload(ctx context.Context, id, errMsg string) error {
 		`status = ?, error_message = ?`, StatusFailed, errMsg)
 }
 
+// CancelDownload fails a queued or running download; false means it had already
+// finished or does not exist.
+func (d *DB) CancelDownload(ctx context.Context, id string) (bool, error) {
+	res, err := d.db.ExecContext(ctx, `UPDATE downloads
+		SET status = ?, error_message = 'cancelled', updated_at = CURRENT_TIMESTAMP
+		WHERE id = ? AND status IN (?, ?)`, StatusFailed, id, StatusPending, StatusDownloading)
+	if err != nil {
+		return false, fmt.Errorf("cancel download %q: %w", id, err)
+	}
+	n, err := res.RowsAffected()
+	return n > 0, err
+}
+
 // SetDownloadMetadata replaces the title, artist and charter of a download.
 func (d *DB) SetDownloadMetadata(ctx context.Context, id, title, artist, charter string) error {
 	return d.updateDownload(ctx, id, `title = ?, artist = ?, charter = ?`, title, artist, charter)
