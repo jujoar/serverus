@@ -43,25 +43,36 @@ func CurrentSong(ctx context.Context, path string, interval time.Duration, onSon
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 
-	var last Song
-	lastErr := ""
+	t := tracker{path: path, onSong: onSong}
 	for ctx.Err() == nil {
-		raw, err := os.ReadFile(path)
-		switch {
-		case err == nil || errors.Is(err, fs.ErrNotExist):
-			lastErr = ""
-			song := parse(string(raw))
-			if song != last && song != (Song{}) {
-				onSong(ctx, song)
-			}
-			last = song
-		case err.Error() != lastErr: // log once; the current song is kept
-			lastErr = err.Error()
-			slog.Warn("read current song file", "err", err)
-		}
+		t.poll(ctx)
 		select {
 		case <-ctx.Done():
 		case <-ticker.C:
 		}
+	}
+}
+
+// tracker is what one poll of the file remembers for the next.
+type tracker struct {
+	path    string
+	onSong  func(context.Context, Song)
+	last    Song
+	lastErr string
+}
+
+func (t *tracker) poll(ctx context.Context) {
+	raw, err := os.ReadFile(t.path)
+	switch {
+	case err == nil || errors.Is(err, fs.ErrNotExist):
+		t.lastErr = ""
+		song := parse(string(raw))
+		if song != t.last && song != (Song{}) {
+			t.onSong(ctx, song)
+		}
+		t.last = song
+	case err.Error() != t.lastErr: // log once; the current song is kept
+		t.lastErr = err.Error()
+		slog.Warn("read current song file", "err", err)
 	}
 }

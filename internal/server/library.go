@@ -57,6 +57,15 @@ func (s *server) deleteSong(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, "song changed on disk, rescan first")
 		return
 	default:
+		// Peers need the hash to delete copies stored under another name.
+		if song.KnownHash() == "" {
+			scanned, err := scanner.ScanOne(gameID, os.DirFS(root), song.FilePath, info.IsDir())
+			if err != nil {
+				internalError(w, err)
+				return
+			}
+			song.FileHash = scanned.FileHash
+		}
 		remove := os.Remove
 		if info.IsDir() {
 			remove = os.RemoveAll // removes links inside without following them

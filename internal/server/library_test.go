@@ -29,7 +29,7 @@ func TestRescanAndDelete(t *testing.T) {
 
 	rec = send(h, "GET", gameURL+"scan-status", user, "")
 	wantStatus(t, rec, http.StatusOK)
-	want := scanner.Status{GameID: "clone-hero", Phase: scanner.PhaseIdle, Processed: 2, Total: 2, Percent: 100}
+	want := scanner.Status{GameID: "clone-hero", Indexing: scanner.Indexing{Hashed: 2, Total: 2}}
 	if got := decodeJSON[scanner.Status](t, rec.Body.Bytes()); got != want {
 		t.Fatalf("scan status %+v, want %+v", got, want)
 	}

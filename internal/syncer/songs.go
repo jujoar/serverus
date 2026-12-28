@@ -28,6 +28,7 @@ func (s *Syncer) wanted(ctx context.Context, remote []Song) ([]Song, error) {
 
 	byPath := map[string]db.Song{} // by song key
 	hashes := map[string]bool{}    // by hash key
+	unhashed := map[Song]bool{}    // game and size of songs still being indexed
 	for _, gameID := range slices.Sorted(maps.Keys(s.dirs())) {
 		songs, err := s.store.ListSongsByGame(ctx, gameID)
 		if err != nil {
@@ -36,6 +37,9 @@ func (s *Syncer) wanted(ctx context.Context, remote []Song) ([]Song, error) {
 		for _, song := range songs {
 			byPath[db.SongKey(gameID, song.FilePath)] = song
 			hashes[db.SongKey(gameID, song.FileHash)] = true
+			if song.FileHash == "" {
+				unhashed[Song{GameID: gameID, Size: song.FileSize}] = true
+			}
 		}
 	}
 
@@ -51,6 +55,8 @@ func (s *Syncer) wanted(ctx context.Context, remote []Song) ([]Song, error) {
 		local, ok := byPath[db.SongKey(r.GameID, r.Path)]
 		switch {
 		case ok && r.seed:
+		case ok && local.FileHash == "": // wait until it is hashed
+		case !ok && unhashed[Song{GameID: r.GameID, Size: r.Size}]: // may be this song
 		case ok && local.FileHash == r.Hash:
 			// Adopted, so that a copy an admin chose to keep is kept here too.
 			if r.ModifiedAt.After(local.ModifiedAt) {

@@ -6,8 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-
-	"serverus/internal/db"
 )
 
 func manySongs(t *testing.T, n int) string {
@@ -51,27 +49,23 @@ func TestParallelScanIsDeterministic(t *testing.T) {
 
 func TestProgress(t *testing.T) {
 	const game = "progress-game"
-	if got := Progress(game); got != (Status{GameID: game, Phase: PhaseIdle}) {
+	t.Cleanup(func() { update("progress-game", func(s *Indexing) { *s = Indexing{} }) })
+	if got := Progress(game); got != (Status{GameID: game}) {
 		t.Fatalf("before any scan: %+v", got)
 	}
 	startProgress(game)
-	setTotal(game, 4)
+	setPhase(game, PhaseHashing, 1, 4)
 	songDone(game)
-	want := Status{GameID: game, Running: true, Phase: PhaseScanning, Processed: 1, Total: 4, Percent: 25}
-	if got := Progress(game); got != want {
+	want := Indexing{Active: true, Phase: PhaseHashing, Hashed: 2, Total: 4}
+	if got := Progress(game).Indexing; got != want {
 		t.Fatalf("mid scan: %+v", got)
 	}
 
-	store, err := db.Memory()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer store.Close()
+	store := memory(t)
 	if _, err := ScanAndSync(context.Background(), store, game, manySongs(t, 10)); err != nil {
 		t.Fatal(err)
 	}
-	want = Status{GameID: game, Phase: PhaseIdle, Processed: 10, Total: 10, Percent: 100}
-	if got := Progress(game); got != want {
+	if got := Progress(game).Indexing; got != (Indexing{Hashed: 10, Total: 10}) {
 		t.Fatalf("after scan: %+v", got)
 	}
 
@@ -80,8 +74,8 @@ func TestProgress(t *testing.T) {
 	if _, err := ScanAndSync(ctx, store, game, manySongs(t, 3)); err == nil {
 		t.Fatal("canceled scan succeeded")
 	}
-	if got := Progress(game); got.Running || got.Percent != 0 {
-		t.Fatalf("after canceled scan: %+v", got)
+	if Progress(game).Indexing.Active {
+		t.Fatal("canceled scan still active")
 	}
 	if songs, _ := store.ListSongsByGame(context.Background(), game); len(songs) != 10 {
 		t.Fatalf("canceled scan changed the library: %d songs", len(songs))

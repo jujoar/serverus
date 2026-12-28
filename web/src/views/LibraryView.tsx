@@ -48,8 +48,17 @@ export default function LibraryView({ isAdmin }: { isAdmin: boolean }) {
 
   async function rescan() {
     setRescanning(true)
-    await run(async () => `Rescan complete: ${(await api.rescan()).synced} songs synced.`)
-    setRescanning(false)
+    // Not through run: the library stays usable while the scan goes on.
+    setError('')
+    setNotice('')
+    try {
+      setNotice(`Rescan complete: ${(await api.rescan()).synced} songs synced.`)
+      await load()
+    } catch (e) {
+      setError(errorText(e))
+    } finally {
+      setRescanning(false)
+    }
   }
 
   const needle = filter.trim().toLowerCase()
@@ -61,12 +70,12 @@ export default function LibraryView({ isAdmin }: { isAdmin: boolean }) {
       <div className="flex gap-2">
         <input className="input" type="search" aria-label="Filter library" placeholder="Filter by title, artist, charter" value={filter} onChange={(e) => setFilter(e.target.value)} />
         {isAdmin && (
-          <button className="btn-secondary" disabled={busy || !!scan} onClick={() => void rescan()}>
+          <button className="btn-secondary" disabled={busy || rescanning || !!scan} onClick={() => void rescan()}>
             Rescan
           </button>
         )}
       </div>
-      {scan && <ScanProgress status={scan} />}
+      {scan && <ScanProgress indexing={scan} />}
       {notice && <p role="status" className="text-success">{notice}</p>}
       {!songs && !error && <p>Loading…</p>}
       {songs && shown && (

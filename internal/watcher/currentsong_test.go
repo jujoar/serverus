@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 )
@@ -21,64 +22,50 @@ func TestParse(t *testing.T) {
 	}
 }
 
+// TestPoll drives the polls by hand, so no timing is involved.
+func TestPoll(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "currentsong.txt")
+	var seen []string
+	watch := tracker{path: path, onSong: func(_ context.Context, s Song) { seen = append(seen, s.Title) }}
+	poll := func(content string) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		watch.poll(context.Background())
+	}
+
+	watch.poll(context.Background()) // missing file
+	poll("One\nBand")
+	poll("One\nBand") // same playthrough
+	poll("")
+	poll("One\nBand")
+	poll("Two")
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	watch.poll(context.Background())
+	poll("Two")
+
+	if want := []string{"One", "One", "Two", "Two"}; !slices.Equal(seen, want) {
+		t.Errorf("plays %q, want %q", seen, want)
+	}
+}
+
+// TestCurrentSong covers the loop: it reports a song and stops when canceled.
 func TestCurrentSong(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "currentsong.txt")
+	if err := os.WriteFile(path, []byte("One"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	ctx, cancel := context.WithCancel(context.Background())
-	seen := make(chan Song, 10)
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		CurrentSong(ctx, path, time.Millisecond, func(_ context.Context, s Song) { seen <- s })
-	}()
-	defer func() {
+	var seen []Song
+	// Returning at all proves that canceling stops the loop.
+	CurrentSong(ctx, path, time.Millisecond, func(_ context.Context, s Song) {
+		seen = append(seen, s)
 		cancel()
-		select {
-		case <-done:
-		case <-time.After(5 * time.Second):
-			t.Error("watcher did not stop")
-		}
-	}()
-
-	// set replaces the file atomically, then lets several polls pass.
-	set := func(content string) {
-		t.Helper()
-		if err := os.WriteFile(path+".tmp", []byte(content), 0o644); err != nil {
-			t.Fatal(err)
-		}
-		var err error
-		for range 100 { // Windows refuses the rename while the file is being read
-			if err = os.Rename(path+".tmp", path); err == nil {
-				break
-			}
-			time.Sleep(time.Millisecond)
-		}
-		if err != nil {
-			t.Fatal(err)
-		}
-		time.Sleep(50 * time.Millisecond)
-	}
-	want := func(title string) {
-		t.Helper()
-		select {
-		case got := <-seen:
-			if got.Title != title {
-				t.Errorf("got %q, want %q", got.Title, title)
-			}
-		case <-time.After(5 * time.Second):
-			t.Fatalf("no play of %q", title)
-		}
-	}
-
-	time.Sleep(20 * time.Millisecond) // missing file
-	set("One\nBand")
-	want("One")
-	set("One\nBand") // same playthrough
-	set("")
-	set("One\nBand")
-	want("One")
-	set("Two")
-	want("Two")
-	if len(seen) != 0 {
-		t.Errorf("%d extra plays, first %+v", len(seen), <-seen)
+	})
+	if len(seen) != 1 || seen[0].Title != "One" {
+		t.Errorf("plays %+v", seen)
 	}
 }

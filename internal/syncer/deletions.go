@@ -80,7 +80,7 @@ func (s *Syncer) applyDeletions(ctx context.Context, state State) error {
 		}
 		for _, song := range local {
 			found := incoming.covering(gameID, song.FilePath, song.FileHash, song.ModifiedAt)
-			if len(found) == 0 || blocked[tombKey(db.EntitySong, gameID, song.FilePath)] ||
+			if song.FileHash == "" || len(found) == 0 || blocked[tombKey(db.EntitySong, gameID, song.FilePath)] ||
 				blocked[tombKey(db.EntitySongHash, gameID, song.FileHash)] ||
 				restored(state.Songs, song, found) {
 				continue

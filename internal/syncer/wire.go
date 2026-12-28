@@ -41,6 +41,16 @@ func WireSong(s db.Song) Song {
 		Genre: s.Genre, Year: s.Year, Charter: s.Charter, ModifiedAt: s.ModifiedAt}
 }
 
+// AppendWire appends to list the songs a peer may be offered: those already hashed.
+func AppendWire(list []Song, songs []db.Song) []Song {
+	for _, s := range songs {
+		if s.FileHash != "" {
+			list = append(list, WireSong(s))
+		}
+	}
+	return list
+}
+
 // record is the catalog entry to store for a downloaded song.
 func (s Song) record() db.Song {
 	fileType := "sng"

@@ -17,6 +17,7 @@ import (
 	"strings"
 
 	"serverus/internal/db"
+	"serverus/internal/scanner"
 )
 
 var errUnsafePath = errors.New("unsafe song path")
@@ -103,6 +104,13 @@ func serveZip(w http.ResponseWriter, r *http.Request, dir, name string) {
 	// List first so that listing errors can still produce a JSON response.
 	var files []string
 	err := fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
+		// Temporary and backup files are not part of the song, nor of its hash.
+		if err == nil && p != "." && strings.HasPrefix(d.Name(), scanner.TempPrefix) {
+			if d.IsDir() {
+				return fs.SkipDir
+			}
+			return nil
+		}
 		if err != nil || d.IsDir() {
 			return err
 		}

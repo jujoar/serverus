@@ -1,14 +1,12 @@
-import type { ScanStatus } from '../api'
+import type { Indexing } from '../types'
 
-export default function ScanProgress({ status }: { status: ScanStatus }) {
-  const label =
-    status.phase === 'discovering'
-      ? 'Scanning library… looking for songs'
-      : `Scanning library… ${status.percent}% (${status.processed} / ${status.total})`
+export default function ScanProgress({ indexing }: { indexing: Indexing }) {
+  const { phase, hashed, total } = indexing
+  const hashing = phase === 'hashing' && total > 0
   return (
-    <div className="card flex flex-col gap-2">
-      <p role="status">{status.phase === 'syncing' ? `${label}, saving` : label}</p>
-      <progress className="h-2 w-full accent-accent" max={100} value={status.percent} aria-label="Scan progress" />
+    <div className="card flex items-center gap-3 text-sm text-muted">
+      <p role="status">{hashing ? `Indexing for sync: ${hashed} / ${total}` : 'Reading library…'}</p>
+      <progress className="h-1 min-w-0 flex-1 accent-accent" max={hashing ? total : undefined} value={hashing ? hashed : undefined} aria-label="Indexing progress" />
     </div>
   )
 }

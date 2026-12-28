@@ -36,13 +36,16 @@ export interface Song {
   file_size: number
 }
 
+export interface Indexing {
+  active: boolean
+  phase: '' | 'metadata' | 'hashing'
+  hashed: number
+  total: number
+}
+
 export interface ScanStatus {
   game_id: string
-  running: boolean
-  phase: 'idle' | 'discovering' | 'scanning' | 'syncing'
-  processed: number
-  total: number
-  percent: number
+  indexing: Indexing
 }
 
 export interface SearchResult {

@@ -26,50 +26,105 @@ func findSongIni(fsys fs.FS, dir string) (string, error) {
 	return "", nil
 }
 
-// scanFolder reads the metadata of a song folder and hashes all of its files.
-func scanFolder(fsys fs.FS, dir, iniPath string) (db.Song, error) {
-	raw, err := fs.ReadFile(fsys, iniPath)
+// folderFiles lists the files of a song folder in hashing order and returns
+// their total size and the newest mtime of the files and directories.
+func folderFiles(fsys fs.FS, dir string) (files []string, size, modTime int64, err error) {
+	err = fs.WalkDir(fsys, dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if p != dir && strings.HasPrefix(d.Name(), TempPrefix) {
+			if d.IsDir() {
+				return fs.SkipDir
+			}
+			return nil
+		}
+		info, err := fs.Stat(fsys, p) // follows links, as hashing does
+		if err != nil {
+			return err
+		}
+		modTime = max(modTime, info.ModTime().UnixNano())
+		if !d.IsDir() {
+			files = append(files, p)
+			size += info.Size()
+		}
+		return nil
+	})
+	// WalkDir order is per directory level, so sort by full relative path.
+	slices.Sort(files)
+	return files, size, modTime, err
+}
+
+// describe reads the metadata and fingerprint of a song, not its audio.
+func describe(fsys fs.FS, c candidate) (db.Song, error) {
+	if c.ini == "" {
+		info, err := fs.Stat(fsys, c.path)
+		if err != nil {
+			return db.Song{}, err
+		}
+		meta := readSng(fsys, c.path)
+		return db.Song{
+			Title:    firstNonEmpty(meta["name"], strings.TrimSuffix(path.Base(c.path), path.Ext(c.path))),
+			Artist:   firstNonEmpty(meta["artist"], unknownArtist),
+			Charter:  meta["charter"],
+			FileType: "sng",
+			FilePath: c.path,
+			FileSize: info.Size(),
+			ModTime:  info.ModTime().UnixNano(),
+		}, nil
+	}
+	raw, err := fs.ReadFile(fsys, c.ini)
 	if err != nil {
 		return db.Song{}, err
 	}
 	meta := parseIni(string(raw))
-
-	var files []string
-	err = fs.WalkDir(fsys, dir, func(p string, d fs.DirEntry, err error) error {
-		if err == nil && !d.IsDir() {
-			files = append(files, p)
-		}
-		return err
-	})
+	_, size, modTime, err := folderFiles(fsys, c.path)
 	if err != nil {
 		return db.Song{}, err
 	}
-	// WalkDir order is per directory level, so sort by full relative path.
-	slices.Sort(files)
-
-	h := sha256.New()
-	var total int64
-	for _, p := range files {
-		io.WriteString(h, strings.TrimPrefix(p, dir+"/")+"\x00")
-		size, err := hashInto(h, fsys, p)
-		if err != nil {
-			return db.Song{}, err
-		}
-		total += size
-	}
-
 	return db.Song{
-		Title:    firstNonEmpty(meta["name"], path.Base(dir)),
+		Title:    firstNonEmpty(meta["name"], path.Base(c.path)),
 		Artist:   firstNonEmpty(meta["artist"], unknownArtist),
 		Album:    meta["album"],
 		Genre:    meta["genre"],
 		Year:     meta["year"],
 		Charter:  firstNonEmpty(meta["charter"], meta["frets"]),
 		FileType: "folder",
-		FilePath: dir,
-		FileHash: hex.EncodeToString(h.Sum(nil)),
-		FileSize: total,
+		FilePath: c.path,
+		FileSize: size,
+		ModTime:  modTime,
 	}, nil
+}
+
+// hashSong returns the SHA-256 of a .sng file, or of every file of a folder.
+func hashSong(fsys fs.FS, c candidate) (string, error) {
+	h := sha256.New()
+	if c.ini == "" {
+		if err := hashInto(h, fsys, c.path); err != nil {
+			return "", err
+		}
+	} else {
+		files, _, _, err := folderFiles(fsys, c.path)
+		if err != nil {
+			return "", err
+		}
+		for _, p := range files {
+			io.WriteString(h, strings.TrimPrefix(p, c.path+"/")+"\x00")
+			if err := hashInto(h, fsys, p); err != nil {
+				return "", err
+			}
+		}
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+// scanSong describes and hashes a song.
+func scanSong(fsys fs.FS, c candidate) (db.Song, error) {
+	song, err := describe(fsys, c)
+	if err == nil {
+		song.FileHash, err = hashSong(fsys, c)
+	}
+	return song, err
 }
 
 // parseIni returns the key/value pairs of a song.ini, with lowercased keys.
@@ -87,13 +142,14 @@ func parseIni(content string) map[string]string {
 	return props
 }
 
-func hashInto(w io.Writer, fsys fs.FS, name string) (int64, error) {
+func hashInto(w io.Writer, fsys fs.FS, name string) error {
 	f, err := fsys.Open(name)
 	if err != nil {
-		return 0, err
+		return err
 	}
 	defer f.Close()
-	return io.Copy(w, f)
+	_, err = io.Copy(w, f)
+	return err
 }
 
 func firstNonEmpty(a, b string) string {
@@ -101,23 +157,4 @@ func firstNonEmpty(a, b string) string {
 		return a
 	}
 	return b
-}
-
-// scanSng reads the metadata of a .sng package and hashes it.
-func scanSng(fsys fs.FS, p string) (db.Song, error) {
-	h := sha256.New()
-	size, err := hashInto(h, fsys, p)
-	if err != nil {
-		return db.Song{}, err
-	}
-	meta := readSng(fsys, p)
-	return db.Song{
-		Title:    firstNonEmpty(meta["name"], strings.TrimSuffix(path.Base(p), path.Ext(p))),
-		Artist:   firstNonEmpty(meta["artist"], unknownArtist),
-		Charter:  meta["charter"],
-		FileType: "sng",
-		FilePath: p,
-		FileHash: hex.EncodeToString(h.Sum(nil)),
-		FileSize: size,
-	}, nil
 }

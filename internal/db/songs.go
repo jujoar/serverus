@@ -24,6 +24,8 @@ type Song struct {
 	FilePath  string
 	FileHash  string
 	FileSize  int64
+	ModTime   int64  // newest mtime on disk, Unix nanoseconds; with FileSize, the fingerprint
+	PrevHash  string // the last known hash while FileHash is empty; read only
 	CreatedAt time.Time
 	UpdatedAt time.Time
 	// ModifiedAt is when the content last changed; zero on upsert means now.
@@ -35,8 +37,8 @@ func (d *DB) UpsertSong(ctx context.Context, s Song) error {
 	const query = `
 		INSERT INTO songs (
 			game_id, title, artist, album, genre, year, charter,
-			file_type, file_path, file_hash, file_size, modified_at
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			file_type, file_path, file_hash, file_size, mod_time, modified_at
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(game_id, file_path) DO UPDATE SET
 			title = excluded.title,
 			artist = excluded.artist,
@@ -45,15 +47,17 @@ func (d *DB) UpsertSong(ctx context.Context, s Song) error {
 			year = excluded.year,
 			charter = excluded.charter,
 			file_type = excluded.file_type,
-			modified_at = CASE WHEN file_hash = excluded.file_hash THEN modified_at
+			modified_at = CASE WHEN excluded.file_hash IN (file_hash, old_hash) THEN modified_at
 				ELSE excluded.modified_at END,
 			file_hash = excluded.file_hash,
 			file_size = excluded.file_size,
+			mod_time = excluded.mod_time,
+			old_hash = '',
 			updated_at = CURRENT_TIMESTAMP`
 
 	_, err := d.db.ExecContext(ctx, query,
 		s.GameID, s.Title, s.Artist, s.Album, s.Genre, s.Year, s.Charter,
-		s.FileType, s.FilePath, s.FileHash, s.FileSize,
+		s.FileType, s.FilePath, s.FileHash, s.FileSize, s.ModTime,
 		cmp.Or(formatSyncTime(s.ModifiedAt), syncNow()),
 	)
 	if err != nil {
@@ -80,7 +84,8 @@ func (d *DB) GetSong(ctx context.Context, id int64) (Song, bool, error) {
 func (d *DB) ListSongsByGame(ctx context.Context, gameID string) ([]Song, error) {
 	rows, err := d.db.QueryContext(ctx, `
 		SELECT id, game_id, title, artist, album, genre, year, charter,
-		       file_type, file_path, file_hash, file_size, created_at, updated_at, modified_at
+		       file_type, file_path, file_hash, file_size, created_at, updated_at, modified_at,
+		       mod_time, old_hash
 		FROM songs
 		WHERE game_id = ?
 		ORDER BY title, artist, file_path`, gameID)
@@ -96,6 +101,7 @@ func (d *DB) ListSongsByGame(ctx context.Context, gameID string) ([]Song, error)
 		err := rows.Scan(
 			&s.ID, &s.GameID, &s.Title, &s.Artist, &s.Album, &s.Genre, &s.Year, &s.Charter,
 			&s.FileType, &s.FilePath, &s.FileHash, &s.FileSize, &s.CreatedAt, &s.UpdatedAt, &modified,
+			&s.ModTime, &s.PrevHash,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("scan song: %w", err)

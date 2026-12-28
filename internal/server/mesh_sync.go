@@ -65,9 +65,7 @@ func (s *server) meshState(w http.ResponseWriter, r *http.Request) {
 			internalError(w, err)
 			return
 		}
-		for _, song := range songs {
-			state.Songs = append(state.Songs, syncer.WireSong(song))
-		}
+		state.Songs = syncer.AppendWire(state.Songs, songs)
 	}
 	var err error
 	if state.Tombstones, err = s.store.ListTombstones(r.Context(), time.Time{}); err == nil {

@@ -66,7 +66,9 @@ func (s *Syncer) fetchSong(ctx context.Context, p db.Peer, song Song) error {
 	if got.FileHash != song.Hash {
 		return errors.New("SHA-256 mismatch")
 	}
-	return s.install(ctx, song, filepath.Join(tmp, name), dest, filepath.Join(tmp, "old"))
+	record := song.record()
+	record.ModTime = got.ModTime // moving it keeps its fingerprint
+	return s.install(ctx, song, record, filepath.Join(tmp, name), dest, filepath.Join(tmp, "old"))
 }
 
 // save streams the peer's file or archive to target, at most limit bytes.
@@ -119,7 +121,7 @@ func (s *Syncer) save(ctx context.Context, p db.Peer, song Song, target string, 
 
 // install moves a verified download into place, unless things changed while it
 // ran. A song already there is set aside first and restored on failure.
-func (s *Syncer) install(ctx context.Context, song Song, from, dest, aside string) error {
+func (s *Syncer) install(ctx context.Context, song Song, record db.Song, from, dest, aside string) error {
 	defer scanner.Lock()()
 	// Deletions or a newer copy may have arrived meanwhile.
 	still, err := s.wanted(ctx, []Song{song})
@@ -150,7 +152,8 @@ func (s *Syncer) install(ctx context.Context, song Song, from, dest, aside strin
 			if err != nil || got.FileHash != song.Hash {
 				return errors.New("destination holds something else")
 			}
-			return s.store.UpsertSong(ctx, song.record())
+			record.ModTime = got.ModTime
+			return s.store.UpsertSong(ctx, record)
 		}
 		if err := os.Rename(dest, aside); err != nil {
 			return err
@@ -166,7 +169,7 @@ func (s *Syncer) install(ctx context.Context, song Song, from, dest, aside strin
 		}
 		return err
 	}
-	return s.store.UpsertSong(ctx, song.record())
+	return s.store.UpsertSong(ctx, record)
 }
 
 func indexed(songs []db.Song, path string) bool {

@@ -70,7 +70,7 @@ type execer interface {
 // RecordSongDeletion publishes the deletion of a song already removed from the
 // catalog. It does nothing without a publisher.
 func (d *DB) RecordSongDeletion(ctx context.Context, s Song, at time.Time) error {
-	return d.recordSongDeletion(ctx, d.db, s.GameID, s.FilePath, s.FileHash, at)
+	return d.recordSongDeletion(ctx, d.db, s.GameID, s.FilePath, s.KnownHash(), at)
 }
 
 func (d *DB) recordSongDeletion(ctx context.Context, x execer, gameID, path, hash string, at time.Time) error {
@@ -83,8 +83,12 @@ func (d *DB) recordSongDeletion(ctx context.Context, x execer, gameID, path, has
 	if _, err := x.ExecContext(ctx, upsert, EntitySong, SongKey(gameID, path), formatSyncTime(at), node); err != nil {
 		return fmt.Errorf("record deletion of %q: %w", path, err)
 	}
+	if hash == "" { // never hashed: only the path is known
+		return nil
+	}
 	var copies int
-	err := x.QueryRowContext(ctx, `SELECT COUNT(*) FROM songs WHERE game_id = ? AND file_hash = ?`,
+	// An unhashed song may be a copy too, so it also holds the hash back.
+	err := x.QueryRowContext(ctx, `SELECT COUNT(*) FROM songs WHERE game_id = ? AND file_hash IN (?, '')`,
 		gameID, hash).Scan(&copies)
 	if err == nil && copies == 0 { // a renamed or duplicated song is still wanted
 		_, err = x.ExecContext(ctx, upsert, EntitySongHash, SongKey(gameID, hash), formatSyncTime(at), node)
@@ -128,12 +132,12 @@ func (d *DB) PruneSongs(ctx context.Context, gameID string, keepPaths []string) 
 		if len(stale) >= BulkDeleteThreshold {
 			items := make([]BulkItem, len(stale))
 			for i, s := range stale {
-				items[i] = BulkItem{GameID: gameID, Path: s.FilePath, Hash: s.FileHash}
+				items[i] = BulkItem{GameID: gameID, Path: s.FilePath, Hash: s.KnownHash()}
 			}
 			err = pauseBulkDelete(ctx, tx, SourceLocal, "", items)
 		} else {
 			for _, s := range stale {
-				if err = d.recordSongDeletion(ctx, tx, gameID, s.FilePath, s.FileHash, time.Now()); err != nil {
+				if err = d.recordSongDeletion(ctx, tx, gameID, s.FilePath, s.KnownHash(), time.Now()); err != nil {
 					break
 				}
 			}

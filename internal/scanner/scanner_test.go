@@ -59,6 +59,7 @@ func TestScanDirFolders(t *testing.T) {
 	full := got["pack/full"]
 	want := db.Song{Title: "Full", Artist: "Band", Album: "LP", Genre: "Rock", Year: "1999", Charter: "Ana", FileType: "folder"}
 	want.GameID, want.FilePath, want.FileHash, want.FileSize = full.GameID, "pack/full", full.FileHash, full.FileSize
+	want.ModTime = full.ModTime
 	if full != want {
 		t.Errorf("got %+v, want %+v", full, want)
 	}

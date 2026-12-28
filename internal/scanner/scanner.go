@@ -44,24 +44,34 @@ func ScanDir(gameID, rootDir string) ([]db.Song, error) {
 	if err != nil {
 		return nil, err
 	}
-	return scanAll(context.Background(), gameID, fsys, found, func() {})
+	songs := make([]db.Song, len(found))
+	err = parallel(context.Background(), len(found), maxWorkers, func(i int) (err error) {
+		if songs[i], err = scanSong(fsys, found[i]); err != nil {
+			return fmt.Errorf("scan song %q: %w", found[i].path, err)
+		}
+		songs[i].GameID = gameID
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return songs, nil
 }
 
 // ScanOne reads and hashes the single song at rel, a slash path below fsys.
 func ScanOne(gameID string, fsys fs.FS, rel string, isFolder bool) (db.Song, error) {
-	var song db.Song
-	var err error
-	if !isFolder {
-		song, err = scanSng(fsys, rel)
-	} else {
-		var ini string
-		if ini, err = findSongIni(fsys, rel); err == nil && ini == "" {
+	c := candidate{path: rel}
+	if isFolder {
+		ini, err := findSongIni(fsys, rel)
+		if err == nil && ini == "" {
 			err = fmt.Errorf("no song.ini in %q", rel)
 		}
-		if err == nil {
-			song, err = scanFolder(fsys, rel, ini)
+		if err != nil {
+			return db.Song{GameID: gameID}, err
 		}
+		c.ini = ini
 	}
+	song, err := scanSong(fsys, c)
 	song.GameID = gameID
 	return song, err
 }
@@ -98,94 +108,34 @@ func discover(fsys fs.FS) ([]candidate, error) {
 	return found, err
 }
 
-// scanAll reads and hashes the candidates on a bounded worker pool. done is
-// called after each song. The result keeps the order of found.
-func scanAll(ctx context.Context, gameID string, fsys fs.FS, found []candidate, done func()) ([]db.Song, error) {
-	songs := make([]db.Song, len(found))
-	errs := make([]error, len(found))
+// parallel calls fn for 0..n-1 on at most workers goroutines, one per CPU. It
+// stops at the first error or when ctx is canceled.
+func parallel(ctx context.Context, n, workers int, fn func(int) error) error {
+	errs := make([]error, n)
 	var next atomic.Int64
 	var failed atomic.Bool
 	var wg sync.WaitGroup
-	for range min(runtime.NumCPU(), maxWorkers, len(found)) {
+	for range min(runtime.NumCPU(), workers, n) {
 		wg.Go(func() {
 			for !failed.Load() && ctx.Err() == nil {
 				i := int(next.Add(1)) - 1
-				if i >= len(found) {
+				if i >= n {
 					return
 				}
-				c := found[i]
-				var err error
-				if c.ini == "" {
-					songs[i], err = scanSng(fsys, c.path)
-				} else {
-					songs[i], err = scanFolder(fsys, c.path, c.ini)
-				}
-				if err != nil {
-					errs[i] = fmt.Errorf("scan song %q: %w", c.path, err)
+				if errs[i] = fn(i); errs[i] != nil {
 					failed.Store(true)
-					return
 				}
-				songs[i].GameID = gameID
-				done()
 			}
 		})
 	}
 	wg.Wait()
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return err
 	}
 	for _, err := range errs {
 		if err != nil {
-			return nil, err
+			return err
 		}
 	}
-	return songs, nil
-}
-
-// syncMu keeps an older scan from pruning or restoring what a newer change did.
-var syncMu sync.Mutex
-
-// Lock blocks ScanAndSync until unlock is called. Hold it while removing songs.
-func Lock() (unlock func()) {
-	syncMu.Lock()
-	return syncMu.Unlock
-}
-
-// ScanAndSync scans rootDir, upserts every song found and prunes the ones gone
-// from disk. Progress(gameID) reports on it while it runs.
-func ScanAndSync(ctx context.Context, store *db.DB, gameID, rootDir string) (n int, err error) {
-	defer Lock()()
-	startProgress(gameID)
-	defer func() { endProgress(gameID, err == nil) }()
-
-	info, err := os.Stat(rootDir)
-	if err != nil {
-		return 0, fmt.Errorf("stat songs dir: %w", err)
-	}
-	if !info.IsDir() {
-		return 0, fmt.Errorf("songs dir %q is not a directory", rootDir)
-	}
-	fsys := os.DirFS(rootDir)
-	found, err := discover(fsys)
-	if err != nil {
-		return 0, err
-	}
-	setTotal(gameID, len(found))
-	songs, err := scanAll(ctx, gameID, fsys, found, func() { songDone(gameID) })
-	if err != nil {
-		return 0, err
-	}
-
-	setPhase(gameID, PhaseSyncing)
-	keep := make([]string, 0, len(songs))
-	for _, s := range songs {
-		if err := store.UpsertSong(ctx, s); err != nil {
-			return 0, err
-		}
-		keep = append(keep, s.FilePath)
-	}
-	if _, err := store.PruneSongs(ctx, gameID, keep); err != nil {
-		return 0, err
-	}
-	return len(songs), nil
+	return nil
 }

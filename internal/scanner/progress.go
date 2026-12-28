@@ -2,73 +2,58 @@ package scanner
 
 import "sync"
 
-// Scan phases reported by Progress.
+// Indexing phases reported by Progress; empty when no scan runs.
 const (
-	PhaseIdle        = "idle"
-	PhaseDiscovering = "discovering"
-	PhaseScanning    = "scanning"
-	PhaseSyncing     = "syncing"
+	PhaseMetadata = "metadata"
+	PhaseHashing  = "hashing"
 )
 
-// Status is the live state of a game's scan. After a scan it keeps the last counts.
+// Indexing is the live state of a scan. After a scan it keeps the last counts.
+type Indexing struct {
+	Active bool   `json:"active"`
+	Phase  string `json:"phase"`
+	Hashed int    `json:"hashed"` // songs ready to sync
+	Total  int    `json:"total"`
+}
+
+// Status is the indexing state of a game.
 type Status struct {
-	GameID    string `json:"game_id"`
-	Running   bool   `json:"running"`
-	Phase     string `json:"phase"`
-	Processed int    `json:"processed"`
-	Total     int    `json:"total"`
-	Percent   int    `json:"percent"` // 0-100
+	GameID   string   `json:"game_id"`
+	Indexing Indexing `json:"indexing"`
 }
 
 var (
 	progressMu sync.Mutex
-	statuses   = map[string]Status{}
+	statuses   = map[string]Indexing{}
 )
 
 // Progress returns the latest scan status of gameID.
 func Progress(gameID string) Status {
 	progressMu.Lock()
 	defer progressMu.Unlock()
-	if s, ok := statuses[gameID]; ok {
-		return s
-	}
-	return Status{GameID: gameID, Phase: PhaseIdle}
+	return Status{GameID: gameID, Indexing: statuses[gameID]}
 }
 
-func update(gameID string, change func(*Status)) {
+func update(gameID string, change func(*Indexing)) {
 	progressMu.Lock()
 	defer progressMu.Unlock()
 	s := statuses[gameID]
-	s.GameID = gameID
 	change(&s)
 	statuses[gameID] = s
 }
 
 func startProgress(gameID string) {
-	update(gameID, func(s *Status) { *s = Status{GameID: gameID, Running: true, Phase: PhaseDiscovering} })
+	update(gameID, func(s *Indexing) { *s = Indexing{Active: true, Phase: PhaseMetadata} })
 }
 
-func setTotal(gameID string, total int) {
-	update(gameID, func(s *Status) { s.Phase, s.Total = PhaseScanning, total })
+func setPhase(gameID, phase string, hashed, total int) {
+	update(gameID, func(s *Indexing) { s.Phase, s.Hashed, s.Total = phase, hashed, total })
 }
 
 func songDone(gameID string) {
-	update(gameID, func(s *Status) {
-		s.Processed++
-		s.Percent = s.Processed * 100 / s.Total
-	})
+	update(gameID, func(s *Indexing) { s.Hashed++ })
 }
 
-func setPhase(gameID, phase string) {
-	update(gameID, func(s *Status) { s.Phase = phase })
-}
-
-// endProgress marks the scan stopped; only a successful one reads as 100%.
-func endProgress(gameID string, ok bool) {
-	update(gameID, func(s *Status) {
-		s.Running, s.Phase = false, PhaseIdle
-		if ok {
-			s.Percent = 100
-		}
-	})
+func endProgress(gameID string) {
+	update(gameID, func(s *Indexing) { s.Active, s.Phase = false, "" })
 }
