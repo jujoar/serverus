@@ -17,6 +17,7 @@ const (
 )
 
 // ErrUsernameTaken means a user with that name (ignoring ASCII case) exists.
+// Usernames are stored as typed; every match on them is made on LOWER(username).
 var ErrUsernameTaken = errors.New("username already taken")
 
 // sqlTimeFormat matches CURRENT_TIMESTAMP, so that stored times compare as text.
@@ -49,12 +50,26 @@ func scanUser(row interface{ Scan(...any) error }) (User, error) {
 	return u, err
 }
 
+// fallbackUpdatedAt is older than any real change, so that in a sync the other
+// record of the same user always wins.
+const fallbackUpdatedAt = "1970-01-01T00:00:00.000000000Z"
+
 // CreateUser inserts an active user. It returns ErrUsernameTaken on a duplicate.
 func (d *DB) CreateUser(ctx context.Context, username, passwordHash, role string) (User, error) {
+	return d.createUser(ctx, username, passwordHash, role, syncNow())
+}
+
+// CreateFallbackAdmin inserts a temporary admin for a node that joined a network
+// without reaching it. The network's account of that name replaces it.
+func (d *DB) CreateFallbackAdmin(ctx context.Context, username, passwordHash string) (User, error) {
+	return d.createUser(ctx, username, passwordHash, RoleAdmin, fallbackUpdatedAt)
+}
+
+func (d *DB) createUser(ctx context.Context, username, passwordHash, role, updatedAt string) (User, error) {
 	u, err := scanUser(d.db.QueryRowContext(ctx, `
 		INSERT INTO users (username, password_hash, role, sync_id, updated_at) VALUES (?, ?, ?, ?, ?)
-		ON CONFLICT(username) DO NOTHING RETURNING `+userColumns,
-		username, passwordHash, role, mesh.NewUUID(), syncNow()))
+		ON CONFLICT DO NOTHING RETURNING `+userColumns,
+		username, passwordHash, role, mesh.NewUUID(), updatedAt))
 	if errors.Is(err, sql.ErrNoRows) {
 		return User{}, ErrUsernameTaken
 	}
@@ -71,7 +86,7 @@ func (d *DB) GetUserByID(ctx context.Context, id int64) (User, bool, error) {
 
 // GetUserByUsername looks a user up ignoring ASCII case.
 func (d *DB) GetUserByUsername(ctx context.Context, username string) (User, bool, error) {
-	return d.getUser(ctx, `username = ?`, username)
+	return d.getUser(ctx, `LOWER(username) = LOWER(?)`, username)
 }
 
 func (d *DB) getUser(ctx context.Context, where string, arg any) (User, bool, error) {

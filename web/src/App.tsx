@@ -15,18 +15,20 @@ export default function App() {
   )
 }
 
+// "server" is a node set up before mesh networks.
+const isActive = (s: ConfigStatus) => s.mode === 'node' || s.mode === 'server'
+
 function Screen() {
   const [status, setStatus] = useState<ConfigStatus>()
   const [user, setUser] = useState<User | null>(null)
   const [error, setError] = useState('')
-  const [reconfigure, setReconfigure] = useState(false)
 
   const load = useCallback(async () => {
     setError('')
     try {
       const next = await api.configStatus()
       let me: User | null = null
-      if (next.mode === 'server' && next.has_admin) {
+      if (isActive(next) && next.has_admin) {
         me = await api.me().catch((e) => {
           if (e instanceof ApiError && e.status === 401) return null
           throw e
@@ -34,7 +36,6 @@ function Screen() {
       }
       setUser(me)
       setStatus(next)
-      setReconfigure(false)
     } catch (e) {
       setError(errorText(e))
     }
@@ -55,19 +56,17 @@ function Screen() {
   if (!status) return <Center>Loading…</Center>
 
   // Client mode has no users, so has_admin must not send it back to setup.
-  if (status.mode === 'client' && !reconfigure) {
+  if (status.mode === 'client') {
     return (
       <Center>
         <h1 className="text-xl font-semibold">Client mode saved</h1>
         {status.restart_required && <p className="text-warning">Restart Serverus to apply the new settings.</p>}
         <p className="text-muted">The sync client is not available yet.</p>
-        {!status.has_admin && status.is_local && (
-          <button className="btn-secondary" onClick={() => setReconfigure(true)}>Change settings</button>
-        )}
+        <p className="text-muted">To join a network instead, delete config.json and restart Serverus.</p>
       </Center>
     )
   }
-  if (status.mode !== 'server' || !status.has_admin) {
+  if (!isActive(status) || !status.has_admin) {
     if (status.is_local) return <SetupView onDone={load} />
     return (
       <Center>

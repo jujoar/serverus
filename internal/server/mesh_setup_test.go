@@ -184,3 +184,34 @@ func TestJoinNetworkOffline(t *testing.T) {
 	n.restart(t)
 	wantStatus(t, send(n, "GET", "/api/users", got.Token, ""), 200)
 }
+
+// The password given while offline must never replace the network's.
+func TestJoinNetworkOfflineAdminYields(t *testing.T) {
+	first := newTestNode(t, nil)
+	created := decode[setupResult](t, send(first, "POST", create, "", setupBody(t, nil)), 200)
+	first.restart(t)
+
+	n := newTestNode(t, nil)
+	decode[setupResult](t, send(n, "POST", join, "", setupBody(t,
+		map[string]any{"join_code": created.JoinCode, "admin_password": "temporary123"})), 200)
+	n.restart(t)
+
+	// The first sync, in both directions.
+	for _, pair := range [][2]*testNode{{n, first}, {first, n}} {
+		cluster, err := pair[1].store.ExportCluster(t.Context())
+		if err == nil {
+			err = pair[0].store.MergeCluster(t.Context(), cluster, nil)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, node := range map[string]*testNode{"joined": n, "first": first} {
+		for password, want := range map[string]int{"password123": 200, "temporary123": 401} {
+			rec := send(node, "POST", "/api/auth/login", "", `{"username":"root","password":"`+password+`"}`)
+			if rec.Code != want {
+				t.Errorf("%s node, %s = %d, want %d", name, password, rec.Code, want)
+			}
+		}
+	}
+}

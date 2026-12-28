@@ -80,10 +80,13 @@ func (s *server) newNodeConfig(w http.ResponseWriter, req *nodeSetup) (*config.C
 	return cfg, true
 }
 
+// createAdmin makes the node's first admin, such as (*db.DB).CreateFallbackAdmin.
+type createAdmin func(ctx context.Context, username, passwordHash string) (db.User, error)
+
 // finishSetup saves cfg, creates the admin if a password hash is given, signs in
 // with the request's credentials if they are right, and reloads the node.
 func (s *server) finishSetup(w http.ResponseWriter, r *http.Request, cfg *config.Config,
-	req nodeSetup, hash string, body map[string]any) {
+	req nodeSetup, hash string, create createAdmin, body map[string]any) {
 	ctx := context.WithoutCancel(r.Context())
 	// Saved before the admin is created: if that fails, setup stays open.
 	if err := config.Save(s.configPath, *cfg); err != nil {
@@ -91,7 +94,7 @@ func (s *server) finishSetup(w http.ResponseWriter, r *http.Request, cfg *config
 		return
 	}
 	if hash != "" {
-		if _, err := s.store.CreateUser(ctx, req.AdminUsername, hash, db.RoleAdmin); err != nil {
+		if _, err := create(ctx, req.AdminUsername, hash); err != nil {
 			internalError(w, err)
 			return
 		}
@@ -156,5 +159,8 @@ func (s *server) createNetwork(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	code := mesh.JoinCode{NetworkID: cfg.NetworkID, NetworkName: network, NetworkKey: cfg.NetworkKey}
-	s.finishSetup(w, r, cfg, req.nodeSetup, hash, map[string]any{"join_code": code.Encode()})
+	create := func(ctx context.Context, username, passwordHash string) (db.User, error) {
+		return s.store.CreateUser(ctx, username, passwordHash, db.RoleAdmin)
+	}
+	s.finishSetup(w, r, cfg, req.nodeSetup, hash, create, map[string]any{"join_code": code.Encode()})
 }

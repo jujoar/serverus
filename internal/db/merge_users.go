@@ -97,7 +97,7 @@ func mergeUser(ctx context.Context, tx *sql.Tx, u ClusterUser) (int64, error) {
 	const find = `SELECT id, sync_id, password_hash, updated_at FROM users WHERE `
 	err = tx.QueryRowContext(ctx, find+`sync_id = ?`, u.SyncID).Scan(&id, &syncID, &hash, &localUpdated)
 	if errors.Is(err, sql.ErrNoRows) {
-		err = tx.QueryRowContext(ctx, find+`username = ?`, u.Username).Scan(&id, &syncID, &hash, &localUpdated)
+		err = tx.QueryRowContext(ctx, find+`LOWER(username) = LOWER(?)`, u.Username).Scan(&id, &syncID, &hash, &localUpdated)
 	}
 	if errors.Is(err, sql.ErrNoRows) {
 		err = tx.QueryRowContext(ctx, `INSERT INTO users
@@ -128,8 +128,10 @@ func mergeUser(ctx context.Context, tx *sql.Tx, u ClusterUser) (int64, error) {
 			return id, err
 		}
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE users SET password_hash = ?, role = ?, active = ?, updated_at = ?
-		WHERE id = ?`, u.PasswordHash, u.Role, u.Active, u.UpdatedAt, id); err != nil {
+	// The winner's capitalization spreads too, so that every node shows the same.
+	if _, err := tx.ExecContext(ctx, `UPDATE users SET password_hash = ?, role = ?, active = ?, updated_at = ?,
+		username = CASE WHEN LOWER(username) = LOWER(?) THEN ? ELSE username END
+		WHERE id = ?`, u.PasswordHash, u.Role, u.Active, u.UpdatedAt, u.Username, u.Username, id); err != nil {
 		return 0, err
 	}
 	if !u.Active || u.PasswordHash != hash {

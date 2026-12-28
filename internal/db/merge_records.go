@@ -70,7 +70,7 @@ func mergeAccount(ctx context.Context, tx *sql.Tx, a ClusterAccount, reviewer in
 	if a.Status == AccountPending {
 		var other string
 		err := tx.QueryRowContext(ctx, `SELECT sync_id FROM account_requests
-			WHERE status = 'pending' AND username = ? AND sync_id <> ?`, a.Username, a.SyncID).Scan(&other)
+			WHERE status = 'pending' AND LOWER(username) = LOWER(?) AND sync_id <> ?`, a.Username, a.SyncID).Scan(&other)
 		switch {
 		case errors.Is(err, sql.ErrNoRows):
 		case err != nil:

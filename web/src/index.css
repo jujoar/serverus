@@ -15,6 +15,7 @@
   --danger-bg: #450a0a;
   --success: #34d399;
   --warning: #fcd34d;
+  --badge-alert: #dc2626; /* unread counts; 4.8:1 under white text */
 }
 
 @theme inline {
@@ -30,6 +31,7 @@
   --color-danger-bg: var(--danger-bg);
   --color-success: var(--success);
   --color-warning: var(--warning);
+  --color-badge-alert: var(--badge-alert);
 }
 
 body { @apply bg-page text-fg antialiased; }
@@ -55,3 +57,8 @@ body { @apply bg-page text-fg antialiased; }
 @utility btn-danger { @apply btn border border-danger bg-danger-bg text-danger; }
 @utility input { @apply min-h-12 w-full rounded-lg border border-line bg-surface px-3 text-base; }
 @utility badge { @apply rounded-full bg-surface-hover px-2 py-0.5 text-xs font-medium text-muted uppercase; }
+@utility btn-toggle { @apply btn border border-line bg-surface py-3 text-left hover:bg-surface-hover aria-pressed:border-accent aria-pressed:bg-surface-hover; }
+@utility notice { @apply rounded-lg border border-warning bg-surface p-3; }
+@utility meter { @apply h-2 w-full accent-accent; }
+@utility count-badge { @apply absolute -top-1 -right-1 min-w-5 rounded-full bg-badge-alert px-1 text-center text-xs leading-5 font-bold text-white; }
+@utility popover { @apply card mt-16 mr-2 ml-auto max-h-[75dvh] w-[min(24rem,94vw)] overflow-y-auto text-fg backdrop:bg-page/60; }

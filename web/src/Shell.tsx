@@ -1,14 +1,18 @@
 import { useState } from 'react'
 import { api, errorText, type User } from './api'
+import BulkDeleteBanner from './components/BulkDeleteBanner'
 import ErrorBanner from './components/ErrorBanner'
+import NotificationBell from './components/NotificationBell'
+import { useMeshStatus } from './hooks/useMeshStatus'
 import RestartBanner from './RestartBanner'
 import AdminView from './views/AdminView'
 import DownloadsView from './views/DownloadsView'
 import LibraryView from './views/LibraryView'
+import NetworkView from './views/NetworkView'
 import RecentView from './views/RecentView'
 import SearchView from './views/SearchView'
 
-const TABS = ['Library', 'Search', 'Downloads', 'Recent', 'Admin'] as const
+const TABS = ['Library', 'Search', 'Downloads', 'Recent', 'Network', 'Admin'] as const
 type Tab = (typeof TABS)[number]
 
 interface Props {
@@ -23,6 +27,13 @@ export default function Shell({ user, restartRequired, onLogout }: Props) {
   const isAdmin = user.role === 'admin'
 
   const tabs = TABS.filter((name) => isAdmin || name !== 'Admin')
+  // Admins need it on every tab, for the bulk delete brake.
+  const mesh = useMeshStatus(isAdmin || tab === 'Network')
+
+  function openLink(linkTab: string) {
+    const target = tabs.find((name) => name.toLowerCase() === linkTab)
+    if (target) setTab(target)
+  }
 
   async function logout() {
     try {
@@ -37,6 +48,7 @@ export default function Shell({ user, restartRequired, onLogout }: Props) {
     <div className="mx-auto flex min-h-dvh max-w-3xl flex-col">
       <header className="flex items-center gap-3 p-4">
         <h1 className="mr-auto text-xl font-bold">Serverus</h1>
+        <NotificationBell onNavigate={openLink} />
         <span className="truncate">{user.username}</span>
         <span className="badge">{user.role}</span>
         <button className="btn-secondary" onClick={() => void logout()}>Log out</button>
@@ -46,7 +58,7 @@ export default function Shell({ user, restartRequired, onLogout }: Props) {
         {tabs.map((name) => (
           <button
             key={name}
-            className={`btn min-w-0 flex-1 px-1 text-sm sm:text-base ${tab === name ? 'bg-accent text-white' : 'text-muted hover:bg-surface hover:text-fg'}`}
+            className={`btn min-w-0 flex-1 px-0 text-xs sm:text-base ${tab === name ? 'bg-accent text-white' : 'text-muted hover:bg-surface hover:text-fg'}`}
             data-tab
             aria-current={tab === name ? 'page' : undefined}
             onClick={() => setTab(name)}
@@ -59,6 +71,7 @@ export default function Shell({ user, restartRequired, onLogout }: Props) {
       <main className="flex flex-col gap-3 p-4 pb-28 sm:pb-4">
         {restartRequired && <RestartBanner />}
         <ErrorBanner message={error} onDismiss={() => setError('')} />
+        {isAdmin && <BulkDeleteBanner batches={mesh.data?.pending_bulk_deletes ?? []} refresh={mesh.refresh} />}
         {tab === 'Library' && <LibraryView isAdmin={isAdmin} />}
         {/* stays mounted so that results survive a tab switch */}
         <div hidden={tab !== 'Search'}>
@@ -66,6 +79,7 @@ export default function Shell({ user, restartRequired, onLogout }: Props) {
         </div>
         {tab === 'Downloads' && <DownloadsView />}
         {tab === 'Recent' && <RecentView isAdmin={isAdmin} />}
+        {tab === 'Network' && <NetworkView isAdmin={isAdmin} status={mesh.data} statusError={mesh.error} refreshStatus={mesh.refresh} />}
         {tab === 'Admin' && isAdmin && <AdminView user={user} />}
       </main>
     </div>

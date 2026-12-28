@@ -1,7 +1,8 @@
 // Typed client for the Go API (internal/server).
 import type {
-  AccountRequest, ConfigStatus, Download, Mode, Play, ReviewStatus, Role, ScanStatus,
-  SearchResult, SetupBody, SetupDefaults, Song, SongRef, SongRequest, User,
+  AccountRequest, ConfigStatus, CreateNetworkBody, Download, JoinNetworkBody, LanNode, MeshInfo, MeshStatus,
+  Notice, Play, ReviewStatus, Role, ScanStatus, SearchResult, SetupDefaults, Song, SongRef, SongRequest,
+  SyncMode, User,
 } from './types'
 
 export type * from './types'
@@ -65,7 +66,8 @@ const statusQuery = (status: ReviewStatus) => `?status=${status}`
 
 export const api = {
   configStatus: () => call<ConfigStatus>('GET', '/api/config/status'),
-  setup: (body: SetupBody) => call<{ mode: Mode; restart_required: boolean; user?: User }>('POST', '/api/setup', body),
+  createNetwork: (body: CreateNetworkBody) => call<{ join_code: string }>('POST', '/api/setup/create-network', body),
+  joinNetwork: (body: JoinNetworkBody) => call<{ peer_reached: boolean }>('POST', '/api/setup/join-network', body),
   setupDefaults: () => call<SetupDefaults>('GET', '/api/setup/defaults'),
   browseFolder: () => call<{ path: string; cancelled: boolean }>('POST', '/api/setup/browse-folder', {}),
 
@@ -103,4 +105,19 @@ export const api = {
   updateUser: (id: number, change: { active?: boolean; role?: Role }) =>
     call<User>('PATCH', `/api/users/${id}`, change),
   deleteUser: (id: number) => call<{ status: string }>('DELETE', `/api/users/${id}`),
+
+  meshDiscover: () => call<{ nodes: LanNode[] }>('GET', '/api/mesh/discover'),
+  meshStatus: () => call<MeshStatus>('GET', '/api/mesh/status'),
+  meshInfo: () => call<MeshInfo>('GET', '/api/mesh/info'),
+  meshSync: () => call<{ status: string }>('POST', '/api/mesh/sync'),
+  meshSettings: (change: { node_name?: string; sync_mode?: SyncMode }) =>
+    call<{ node_name: string; sync_mode: SyncMode }>('PATCH', '/api/mesh/settings', change),
+  addPeer: (address: string) => call<{ peers: string[] }>('POST', '/api/mesh/peers', { address }),
+  removePeer: (address: string) => call<{ peers: string[] }>('DELETE', '/api/mesh/peers', { address }),
+  resolveBulkDelete: (id: number, action: 'confirm' | 'cancel') =>
+    call<{ status: string }>('POST', `/api/mesh/bulk-deletes/${id}/${action}`),
+
+  notifications: () => call<{ notifications: Notice[]; unread_count: number }>('GET', '/api/notifications'),
+  readNotification: (id: number) => call<{ status: string }>('POST', `/api/notifications/${id}/read`),
+  readAllNotifications: () => call<{ status: string }>('POST', '/api/notifications/read-all'),
 }

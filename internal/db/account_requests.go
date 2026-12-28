@@ -63,8 +63,8 @@ func (d *DB) CreateAccountRequest(ctx context.Context, username, passwordHash, r
 	var taken bool
 	var pending int
 	err = tx.QueryRowContext(ctx, `SELECT
-		EXISTS (SELECT 1 FROM users WHERE username = ?1) OR
-		EXISTS (SELECT 1 FROM account_requests WHERE status = 'pending' AND username = ?1),
+		EXISTS (SELECT 1 FROM users WHERE LOWER(username) = LOWER(?1)) OR
+		EXISTS (SELECT 1 FROM account_requests WHERE status = 'pending' AND LOWER(username) = LOWER(?1)),
 		(SELECT COUNT(*) FROM account_requests WHERE status = 'pending')`,
 		username).Scan(&taken, &pending)
 	switch {

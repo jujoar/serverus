@@ -43,7 +43,10 @@ func (s *server) setupDefaults(w http.ResponseWriter, r *http.Request) {
 	if i := slices.IndexFunc(found, func(d songDir) bool { return d.Exists }); i >= 0 {
 		dir, exists = found[i].Path, true
 	}
+	host, _ := os.Hostname()
+	nodeName, networkName := suggestNames(host, wifiSSID(r.Context()))
 	writeJSON(w, http.StatusOK, map[string]any{
+		"suggested_node_name": nodeName, "suggested_network_name": networkName,
 		"clone_hero_songs_dir": dir, "exists": exists, "browse_supported": s.pickFolder != nil,
 		"detected_dirs": found,
 	})

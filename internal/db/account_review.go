@@ -45,7 +45,7 @@ func (d *DB) reviewAccountRequest(ctx context.Context, id, status, role string, 
 		u, err = scanUser(tx.QueryRowContext(ctx, `
 			INSERT INTO users (username, password_hash, role, active, sync_id, updated_at)
 			VALUES (?, ?, ?, 1, ?, ?)
-			ON CONFLICT(username) DO NOTHING RETURNING `+userColumns,
+			ON CONFLICT DO NOTHING RETURNING `+userColumns,
 			a.Username, a.PasswordHash, role, mesh.NewUUID(), syncNow()))
 		if errors.Is(err, sql.ErrNoRows) {
 			return fail(ErrUsernameTaken)

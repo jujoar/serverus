@@ -1,5 +1,6 @@
 // Shapes of the Go API (internal/server).
-export type Mode = 'unconfigured' | 'server' | 'client'
+export type Mode = 'unconfigured' | 'server' | 'client' | 'node'
+export type SyncMode = 'read_write' | 'read_only'
 export type Role = 'admin' | 'user'
 export type ReviewStatus = 'pending' | 'approved' | 'denied'
 
@@ -112,8 +113,86 @@ export interface SetupDefaults {
   exists: boolean
   browse_supported: boolean
   detected_dirs: SongDir[]
+  suggested_node_name: string
+  suggested_network_name: string
 }
 
-export type SetupBody =
-  | { mode: 'server'; server: { songs_dirs: Record<string, string> }; admin_username: string; admin_password: string }
-  | { mode: 'client'; client: { server_url: string; songs_dirs: Record<string, string> } }
+export interface NodeSetup {
+  songs_dir: string
+  node_name: string // empty: the hostname
+  sync_mode: SyncMode
+}
+
+export type CreateNetworkBody = NodeSetup & {
+  network_name: string
+  admin_username: string
+  admin_password: string
+}
+
+export type JoinNetworkBody = NodeSetup & {
+  join_code: string
+  peers: string[]
+  admin_username: string // both empty: no offline fallback admin
+  admin_password: string
+}
+
+export interface LanNode {
+  node_id: string
+  node_name: string
+  network_id: string
+  network_name: string
+  sync_mode: SyncMode
+  url: string
+}
+
+export interface BulkDelete {
+  id: number
+  source: 'local' | 'peer'
+  peer_node_id: string
+  songs: { game_id: string; rel_path: string }[]
+  song_count: number
+}
+
+export interface MeshStatus {
+  running: boolean
+  phase: '' | 'idle' | 'scanning' | 'connecting' | 'deleting' | 'downloading' | 'merging'
+  current_peer: string
+  processed: number
+  total: number
+  percent: number
+  last_sync_at?: string
+  last_error: string
+  pending_bulk_deletes: BulkDelete[]
+}
+
+export interface Peer {
+  node_id: string
+  node_name: string
+  address: string
+  sync_mode: SyncMode
+  status: 'online' | 'offline' | 'error' | 'unknown'
+  last_seen_at: string // year 1: never
+  last_sync_at: string
+}
+
+export interface MeshInfo {
+  node_id: string
+  node_name: string
+  network_id: string
+  network_name: string
+  sync_mode: SyncMode
+  join_code: string // empty: this node is not in a network
+  static_peers: string[]
+  peers: Peer[]
+  discovered_lan: LanNode[]
+}
+
+export interface Notice {
+  id: number
+  kind: string
+  title: string
+  body: string
+  link_tab: string
+  read: boolean
+  created_at: string
+}

@@ -95,5 +95,6 @@ func (s *server) joinNetwork(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	s.finishSetup(w, r, cfg, req.nodeSetup, hash, map[string]any{"peer_reached": reached})
+	s.finishSetup(w, r, cfg, req.nodeSetup, hash, s.store.CreateFallbackAdmin,
+		map[string]any{"peer_reached": reached})
 }

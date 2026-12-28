@@ -55,7 +55,7 @@ func (d *DB) ResetUserPassword(ctx context.Context, username, passwordHash strin
 
 	var id int64
 	err = tx.QueryRowContext(ctx,
-		`UPDATE users SET password_hash = ?, active = 1, updated_at = ? WHERE username = ? RETURNING id`,
+		`UPDATE users SET password_hash = ?, active = 1, updated_at = ? WHERE LOWER(username) = LOWER(?) RETURNING id`,
 		passwordHash, syncNow(), username).Scan(&id)
 	if err != nil {
 		return fail(err)

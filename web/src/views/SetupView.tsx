@@ -1,93 +1,74 @@
-import { useEffect, useState, type FormEvent } from 'react'
-import { api, errorText, type SetupBody, type SetupDefaults } from '../api'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import ErrorBanner from '../components/ErrorBanner'
-import FolderField from './FolderField'
+import { SETUP_STEPS } from '../components/setup/steps'
+import { waitForNode } from '../hooks/useNodeSetup'
+import { useAction } from '../hooks/usePolled'
+import { useSetupForm } from '../hooks/useSetupForm'
 
 export default function SetupView({ onDone }: { onDone: () => Promise<void> }) {
-  const [mode, setMode] = useState<'server' | 'client'>('server')
-  const [songsDir, setSongsDir] = useState('')
-  const [serverUrl, setServerUrl] = useState('')
-  const [username, setUsername] = useState('')
-  const [password, setPassword] = useState('')
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [defaults, setDefaults] = useState<SetupDefaults>()
+  const form = useSetupForm()
+  const [index, setIndex] = useState(0)
+  const { busy, error, run, dismiss } = useAction()
+  const heading = useRef<HTMLHeadingElement>(null)
+  const shown = useRef(0)
+  const steps = SETUP_STEPS[form.choice]
+  const step = steps[index]
+  const saved = form.result !== undefined
 
-  // Optional (403 from another computer): typing a path still works.
-  useEffect(() => void api.setupDefaults().then((next) => {
-    setDefaults(next)
-    const best = next.detected_dirs.find((d) => d.exists)
-    if (best) setSongsDir((typed) => typed || best.path)
-  }, () => {}), [])
+  // The button that was pressed may be gone; start the new step from its title.
+  useEffect(() => {
+    if (shown.current !== index) heading.current?.focus()
+    shown.current = index
+  }, [index])
 
-  async function submit(e: FormEvent) {
-    e.preventDefault()
-    setBusy(true)
-    setError('')
-    const songs_dirs = { 'clone-hero': songsDir.trim() }
-    const body: SetupBody =
-      mode === 'server'
-        ? { mode, server: { songs_dirs }, admin_username: username.trim(), admin_password: password }
-        : { mode, client: { server_url: serverUrl.trim(), songs_dirs } }
+  async function finish() {
+    await waitForNode()
+    await onDone()
+  }
+
+  async function advance() {
+    if (saved) return finish()
+    const problem = step.validate?.(form)
+    if (problem) throw new Error(problem)
+    if (!step.submit) return setIndex(index + 1)
     try {
-      await api.setup(body)
-      await onDone()
-    } catch (err) {
-      setError(errorText(err))
-    } finally {
-      setBusy(false)
+      const result = await step.submit(form)
+      form.setResult(result)
+      if (result.peerReached) await finish()
+      else if (index + 1 < steps.length) setIndex(index + 1)
+    } catch (e) {
+      const at = steps.findIndex((s) => e instanceof Error && s.rejects?.test(e.message))
+      if (at >= 0) setIndex(at)
+      throw e
     }
   }
 
+  function onSubmit(e: FormEvent) {
+    e.preventDefault()
+    void run(advance)
+  }
+
+  let label = step.action ?? 'Next'
+  if (saved) label = form.result?.joinCode ? "I've saved my Join Code — Continue" : 'Continue'
+
   return (
     <main className="mx-auto max-w-md p-4">
-      <h1 className="mb-1 text-2xl font-bold">Set up Serverus</h1>
-      <p className="mb-4 text-muted">Choose how this device will be used.</p>
-      <div className="mb-4 empty:hidden">
-        <ErrorBanner message={error} onDismiss={() => setError('')} />
-      </div>
-      <form onSubmit={submit} className="card flex flex-col gap-4">
-        <div className="grid grid-cols-2 gap-2" role="group" aria-label="Mode">
-          {(['server', 'client'] as const).map((m) => (
-            <button
-              key={m}
-              type="button"
-              aria-pressed={mode === m}
-              className={`capitalize ${mode === m ? 'btn-primary' : 'btn-secondary'}`}
-              onClick={() => setMode(m)}
-            >
-              {m}
+      <h1 className="mb-3 text-2xl font-bold">Set up Serverus</h1>
+      <h2 ref={heading} tabIndex={-1} className="mb-2 text-muted">
+        Step {index + 1} of {steps.length} — <span className="font-semibold text-fg">{step.title}</span>
+      </h2>
+      <progress className="meter mb-4" max={steps.length} value={index + 1} aria-hidden />
+      <form onSubmit={onSubmit} className="card flex flex-col gap-4">
+        <step.Body form={form} />
+        <ErrorBanner message={error} onDismiss={dismiss} />
+        <div className="flex gap-2">
+          {index > 0 && !saved && (
+            <button key="back" type="button" className="btn-secondary" disabled={busy} onClick={() => { dismiss(); setIndex(index - 1) }}>
+              Back
             </button>
-          ))}
+          )}
+          <button key="next" className="btn-primary flex-1" disabled={busy}>{busy ? 'Working…' : label}</button>
         </div>
-
-        {mode === 'client' && (
-          <label>
-            Server URL
-            <input className="input" type="url" required placeholder="http://my-server:8080" value={serverUrl} onChange={(e) => setServerUrl(e.target.value)} />
-          </label>
-        )}
-        <FolderField
-          label={mode === 'server' ? 'Clone Hero songs folder' : 'Local Clone Hero sync folder'}
-          value={songsDir}
-          onChange={setSongsDir}
-          defaults={defaults}
-        />
-
-        {mode === 'server' && (
-          <>
-            <label>
-              Admin username
-              <input className="input" required autoComplete="username" autoCapitalize="none" value={username} onChange={(e) => setUsername(e.target.value)} />
-            </label>
-            <label>
-              Admin password (at least 8 characters)
-              <input className="input" type="password" required minLength={8} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-            </label>
-          </>
-        )}
-
-        <button className="btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
       </form>
     </main>
   )
