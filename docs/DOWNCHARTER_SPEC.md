@@ -101,7 +101,8 @@ thin A to the density budget
 - **Budget:** cut the song into segments of whole measures lasting ≥ 2 s.
   `B = ceil(budget · segment_duration)`. Protected: downbeats, phrase starts, forced events.
   While a segment holds more than `B`, visit classes `sub, triplet, sixteenth, eighth, beat,
-  strong`; in each, first drop every second unprotected event (2nd, 4th…), then the rest of it.
+  strong`; in each, first drop every second unprotected event (2nd, 4th…) as one batch, and only if
+  the segment still exceeds `B`, the rest of it. A final run shorter than 2 s joins the previous segment.
 
 Fast songs thin out by the millisecond gap; slow songs keep their subdivisions. Steady
 `G R Y B` streams, 4/4, notes per second:
@@ -150,7 +151,8 @@ Open + fret chords drop the open part at every level. For a lone open:
 
 Natural HOPO: a single note within the HOPO threshold of the previous note and of a different
 shape. Threshold: `.chart` `65R/192`, `.mid` `R/3 + 1`; `hopo_frequency` / `eighthnote_hopo`
-(from `song.ini` or `.sng` metadata) override. A source note's effective type is its natural
+(or its alias `hopofreq`) comes first, then `eighthnote_hopo` (`R/2`, plus 1 in `.mid`); both come
+from `song.ini` or `.sng` metadata. A source note's effective type is its natural
 type after its force/tap flags.
 
 - **Hard:** HOPO only if the source note is HOPO or tap, it is a single note differing from the
@@ -173,6 +175,9 @@ line of the source section. `.mid` marks them track-wide: nothing to write. Each
 phrase with source notes keeps at least one note at every level (the `forced` rule; if two
 forced events are closer than `g`, both stay).
 
+In `.mid`, Star Power is note 116; a track without any 116 uses 103 (older charts). `multiplier_note`
+or `star_power_note` (103 or 116, `song.ini` or `.sng` metadata) overrides this.
+
 ## 5. Fret remapping (Viterbi, Medium and Easy)
 
 Always map from **source** frets. `K` = 4 (Medium) or 3 (Easy) lanes. Positions are in
@@ -188,7 +193,7 @@ States per event: single note `d ∈ [0, K−1]`, `q = 2d`. Chord of width `w`: 
 | anchor | `λ · \|4q − max(p,0)·(K−1)\|`, `λ = 2` if `p ∈ {0, 8}` else 1; 0 for a kept open |
 | contour | `s = sign(p − p_prev)`, `u = sign(q − q_prev)`: `s = u` → 0; one is 0 → 24; opposite → 64 |
 | jump | `J[\|q − q_prev\|]`, `J = {0,0,0,2,4,7,10}`; 0 if either side is open |
-| repeat | 10000 if same source mask and same kind (single/chord) but a different target mask |
+| repeat | 10000 if same source mask and same kind (single/chord) but a different target mask (a kept open is a kind of its own) |
 
 The first event of a phrase pays only its anchor. Each phrase is solved alone, so identical
 phrases separated by breaks map identically. Ties take the lowest fret. Time `O(N·K²)`, `K ≤ 4`.
@@ -222,7 +227,8 @@ Lines: `tick = N type len` (0–4 frets, 5 force flip, 6 tap, 7 open), `tick = S
 
 ### 6.2 `notes.mid`
 
-Support SMF format 1. Find tracks by name meta `FF 03`.
+Support SMF format 1. Find tracks by name meta `FF 03`. Running status is accepted across meta and
+SysEx events, since some tools write it that way.
 
 | | Expert | Hard | Medium | Easy |
 |---|---|---|---|---|
@@ -251,13 +257,16 @@ add (tombstones, detached play history, possible bulk-delete brake). So rewrite 
 
 Layout (little-endian): header `SNGPKG`, version u32, mask[16]; metadata (length u64, count u64,
 pairs); file index (length u64, count u64, entries `nameLen u8, name, size u64, offset u64`);
-data (length u64, bytes). Byte `i` of each file is XORed with `mask[i%16] ^ byte(i)`.
+data (length u64, bytes). Every section length counts the bytes after its own field, metadata strings
+have an int32 length, and file offsets are absolute from the start of the package. Byte `i` of each
+file (restarting at 0 per file) is XORed with `mask[i%16] ^ byte(i)`.
 
 - Unmask only the notes entry, patch it, re-mask with the same key.
 - Copy header and metadata verbatim. Stream other entries' stored bytes unchanged (their mask is
   relative to their own start). Update the notes size, later offsets, and add the size delta to
-  the data length. This works whatever the length fields include.
-- Reject other versions, overlapping or out-of-range entries, and unexpected gaps.
+  the data length.
+- Accept version 1 only. Reject overlapping or out-of-range entries, gaps, trailing bytes, a wrong
+  data length and duplicate notes files.
 
 ### 6.4 Atomic commit
 
@@ -296,9 +305,13 @@ the admin answered. On `read_only` nodes the action is disabled in v1 (the mirro
 
 ### 6.6 Code layout
 
-`internal/downcharter/` (bytes in, bytes out; files under ~200 lines): `model.go`, `timing.go`,
-`weights.go`, `select.go`, `shapes.go`, `viterbi.go`, `chart.go`, `midi_read.go`,
-`midi_write.go`, `sng.go`. Disk, lock and database work live in `internal/server/downchart.go`.
+`internal/downcharter/` (files under ~200 lines). Core: `model.go`, `timing.go`, `weights.go`,
+`select.go`, `shapes.go`, `viterbi.go`, `plan.go`. Formats: `chart.go`, `chart_file.go`,
+`midi_read.go`, `midi_decode.go`, `midi_write.go`, `sng.go`. API: `inspect.go` (`Inspect`),
+`rewrite.go` (output check of section 7), `song.go` (loading), `stage.go` (`Generate`, `Result.Stage`,
+`Staged.Commit`). `Generate` only reads; `Stage` writes temporary files outside the song folder and
+`Commit` renames them. Lock, re-hash, disk-space check, backup and database work (6.4) belong to
+`internal/server/downchart.go`.
 
 ## 7. Verification
 
@@ -328,9 +341,15 @@ on the single-note ones, reached ≥ 0.96 (M) and ≥ 0.89 (E) on invariant 7.
 
 ## 8. Verify before implementing
 
-These come from memory, not from consulted sources. Confirm with real files and in game:
-- [ ] `.sng` index and data layout (only the header is confirmed, by `internal/sngmeta`).
-- [ ] MIDI note numbers, SysEx layout, `[ENHANCED_OPENS]`.
-- [ ] HOPO and sustain-cutoff defaults, and the effect of `eighthnote_hopo`.
+Checked in December 2026 against the public format documentation
+([SngFileFormat](https://github.com/mdsitton/SngFileFormat),
+[GuitarGame_ChartFormats](https://github.com/TheNathannator/GuitarGame_ChartFormats)). No real song
+files were available, so nothing is verified against real files or in game yet.
+- [x] `.sng` header, metadata, index and data layout, XOR mask.
+- [x] MIDI note numbers, `[ENHANCED_OPENS]`, SysEx types (01 open, 04 tap); `.chart` syntax.
+- [x] HOPO defaults (`.chart` `65R/192`, `.mid` `R/3 + 1`); `.mid` sustain cutoff (1/12th step).
+- [ ] SysEx framing and difficulty bytes (not in the pages read); exact cutoff tick and the
+  `eighthnote_hopo` value.
+- [ ] Round-trip of real `.sng`, `.mid` and `.chart` files.
 - [ ] High scores keyed by chart-file hash; which file wins when `.mid` and `.chart` coexist.
 - [ ] Gaps, budgets and cost weights by playtesting; bump the algorithm version when they change.
