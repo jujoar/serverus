@@ -1,22 +1,37 @@
 import type { Peer } from '../../api'
-
-const TONE: Record<Peer['status'], string> = {
-  online: 'text-success', offline: 'text-warning', error: 'text-danger', unknown: '',
-}
+import StatusBadge from '../../components/StatusBadge'
 
 // Go sends a zero time as year 1.
 const when = (time: string) => (time.startsWith('0001') ? 'never' : new Date(time).toLocaleString())
 
-export default function PeerRow({ peer, busy, onRemove }: { peer: Peer; busy: boolean; onRemove: () => void }) {
+interface Props {
+  peer: Peer
+  syncing: boolean
+  busy: boolean
+  onRemove: () => void
+}
+
+export default function PeerRow({ peer, syncing, busy, onRemove }: Props) {
   return (
-    <li className="notice flex flex-wrap items-center gap-2">
-      <div className="mr-auto min-w-0 flex-1">
-        <p className="truncate font-semibold">{peer.node_name || peer.address}</p>
-        <p className="text-sm break-all text-muted">{peer.address} · {peer.sync_mode === 'read_only' ? 'Read-Only' : 'Read & Write'}</p>
-        <p className="text-sm text-muted">Last seen: {when(peer.last_seen_at)} · Last sync: {when(peer.last_sync_at)}</p>
+    <li className="flex flex-col gap-2 rounded-md border border-line bg-page p-3">
+      <div className="flex items-start gap-2">
+        <div className="mr-auto min-w-0">
+          <p className="truncate font-semibold">{peer.node_name || peer.address}</p>
+          <p className="font-mono text-xs break-all text-muted">{peer.address}</p>
+        </div>
+        <StatusBadge status={syncing ? 'syncing' : peer.status} />
       </div>
-      <span className={`badge ${TONE[peer.status]}`}>{peer.status}</span>
-      <button className="btn-secondary text-danger" disabled={busy} onClick={onRemove}>Remove</button>
+      <div className="flex flex-wrap items-end gap-2">
+        <dl className="mr-auto grid min-w-0 grid-cols-[auto_1fr] gap-x-3 font-mono text-xs text-muted tabular-nums">
+          <dt>Mode</dt>
+          <dd>{peer.sync_mode === 'read_only' ? 'Read-only' : 'Read & write'}</dd>
+          <dt>Last seen</dt>
+          <dd>{when(peer.last_seen_at)}</dd>
+          <dt>Last sync</dt>
+          <dd>{when(peer.last_sync_at)}</dd>
+        </dl>
+        <button className="btn-secondary text-sm text-danger" data-focusable disabled={busy} onClick={onRemove}>Remove</button>
+      </div>
     </li>
   )
 }

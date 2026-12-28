@@ -25,18 +25,18 @@ export default function Users({ selfId }: { selfId: number }) {
         {users?.map((u) => {
           const locked = busy || u.id === selfId
           return (
-            <li key={u.id} className="card flex flex-wrap items-center gap-2">
+            <li key={u.id} className="card flex flex-wrap items-center gap-2 py-3">
               <p className="mr-auto min-w-0 truncate font-semibold">{u.username}{u.id === selfId && ' (you)'}</p>
-              <span className="badge">{u.role}</span>
-              <span className={`badge ${u.active ? 'text-success' : 'text-warning'}`}>{u.active ? 'active' : 'disabled'}</span>
-              <div className="flex w-full flex-wrap justify-end gap-2">
-                <button className="btn-secondary" disabled={locked} onClick={() => void run(() => api.updateUser(u.id, { role: u.role === 'admin' ? 'user' : 'admin' }))}>
+              <span className={`badge ${u.role === 'admin' ? 'border-accent/50 text-accent' : ''}`}>{u.role}</span>
+              <span className={`badge ${u.active ? 'border-success/50 text-success' : 'border-warning/50 text-warning'}`}>{u.active ? 'active' : 'disabled'}</span>
+              <div className="flex w-full flex-wrap justify-end gap-2 text-sm">
+                <button className="btn-secondary flex-1 sm:flex-none" data-focusable disabled={locked} onClick={() => void run(() => api.updateUser(u.id, { role: u.role === 'admin' ? 'user' : 'admin' }))}>
                   Make {u.role === 'admin' ? 'user' : 'admin'}
                 </button>
-                <button className="btn-secondary" disabled={locked} onClick={() => void run(() => api.updateUser(u.id, { active: !u.active }))}>
+                <button className="btn-secondary flex-1 sm:flex-none" data-focusable disabled={locked} onClick={() => void run(() => api.updateUser(u.id, { active: !u.active }))}>
                   {u.active ? 'Disable' : 'Enable'}
                 </button>
-                <button className="btn-secondary text-danger" data-quick-delete disabled={locked} onClick={() => setDoomed(u)}>Delete</button>
+                <button className="btn-secondary flex-1 text-danger sm:flex-none" data-focusable data-quick-delete disabled={locked} onClick={() => setDoomed(u)}>Delete</button>
               </div>
             </li>
           )

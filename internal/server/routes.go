@@ -30,6 +30,7 @@ func (s *server) routes() *http.ServeMux {
 	handle("POST", "/api/auth/login", s.rateLimit(newRateLimiter(10, time.Minute), s.login))
 	handle("POST", "/api/auth/logout", s.logout)
 	handle("GET", "/api/auth/me", s.RequireAuth(s.me))
+	handle("POST", "/api/auth/password", s.rateLimit(newRateLimiter(10, time.Minute), s.RequireAuth(s.changePassword)))
 	handle("POST", "/api/auth/register", s.rateLimit(newRateLimiter(5, 10*time.Minute), s.register))
 	handle("GET", "/api/account-requests", s.RequireAdmin(s.listAccountRequests))
 	handle("POST", "/api/account-requests/{requestId}/approve", s.RequireAdmin(s.approveAccountRequest))

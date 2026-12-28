@@ -7,7 +7,7 @@ import PeerRow from './PeerRow'
 // Addresses may lack a scheme, as samePeer in the backend allows.
 const host = (address: string) => address.replace(/^https?:\/\//i, '').replace(/\/$/, '').toLowerCase()
 
-export default function PeersPanel({ info, refresh }: { info: MeshInfo; refresh: () => void }) {
+export default function PeersPanel({ info, syncing, refresh }: { info: MeshInfo; syncing?: string; refresh: () => void }) {
   const [address, setAddress] = useState('')
   const { busy, error, run, dismiss } = useAction(refresh)
 
@@ -32,28 +32,28 @@ export default function PeersPanel({ info, refresh }: { info: MeshInfo; refresh:
       <ErrorBanner message={error} onDismiss={dismiss} />
       {!info.peers.length && !pending.length && <p className="text-muted">No peers yet.</p>}
       <ul className="flex flex-col gap-2">
-        {info.peers.map((p: Peer) => <PeerRow key={p.node_id} peer={p} busy={busy} onRemove={() => remove(p.address)} />)}
+        {info.peers.map((p: Peer) => <PeerRow key={p.node_id} peer={p} syncing={!!syncing && (syncing === p.node_name || syncing === p.address)} busy={busy} onRemove={() => remove(p.address)} />)}
         {pending.map((a) => (
-          <li key={a} className="notice flex flex-wrap items-center gap-2">
+          <li key={a} className="flex flex-wrap items-center gap-2 rounded-md border border-line bg-page p-3">
             <span className="mr-auto min-w-0 break-all">{a}</span>
-            <span className="badge">not reached yet</span>
-            <button className="btn-secondary text-danger" disabled={busy} onClick={() => remove(a)}>Remove</button>
+            <span className="badge border-warning/50 text-warning">not reached yet</span>
+            <button className="btn-secondary text-danger text-sm" data-focusable disabled={busy} onClick={() => remove(a)}>Remove</button>
           </li>
         ))}
       </ul>
-      {discovered.length > 0 && <h3 className="font-semibold">Found on this network</h3>}
+      {discovered.length > 0 && <h3 className="eyebrow">Found on this network</h3>}
       {discovered.map((n) => (
-        <div key={n.node_id} className="notice flex flex-wrap items-center gap-2">
+        <div key={n.node_id} className="flex flex-wrap items-center gap-2 rounded-md border border-line bg-page p-3">
           <span className="mr-auto min-w-0 break-all">{n.node_name} · {n.url}</span>
-          <button className="btn-secondary" disabled={busy} onClick={() => void add(n.url)}>Add &amp; sync</button>
+          <button className="btn-secondary text-sm" data-focusable disabled={busy} onClick={() => void add(n.url)}>Add &amp; sync</button>
         </div>
       ))}
       <form onSubmit={submit} className="flex flex-col gap-2">
-        <label>
+        <label className="field">
           Add a static or VPN peer
-          <input className="input" type="url" required placeholder="http://100.x.x.x:8080 or http://my-pc.nord:8080" value={address} onChange={(e) => setAddress(e.target.value)} />
+          <input className="input font-mono" data-focusable type="url" required placeholder="http://100.x.x.x:8080 or http://my-pc.nord:8080" value={address} onChange={(e) => setAddress(e.target.value)} />
         </label>
-        <button className="btn-primary" disabled={busy}>Add peer</button>
+        <button className="btn-primary" data-focusable disabled={busy}>Add peer</button>
       </form>
     </div>
   )

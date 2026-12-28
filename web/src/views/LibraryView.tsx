@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, errorText, type Song } from '../api'
 import ErrorBanner from '../components/ErrorBanner'
+import Icon from '../components/Icon'
 import ScanProgress from '../components/ScanProgress'
 import { useScanStatus } from '../hooks/useScanStatus'
 import ConfirmDialog from './ConfirmDialog'
@@ -68,10 +69,14 @@ export default function LibraryView({ isAdmin }: { isAdmin: boolean }) {
     <section className="flex flex-col gap-3">
       <ErrorBanner message={error} onDismiss={() => setError('')} onRetry={() => { setError(''); void load() }} />
       <div className="flex gap-2">
-        <input className="input" type="search" aria-label="Filter library" placeholder="Filter by title, artist, charter" value={filter} onChange={(e) => setFilter(e.target.value)} />
+        <div className="relative min-w-0 flex-1">
+          <Icon name="Search" className="pointer-events-none absolute top-3.5 left-3 size-5 text-muted" />
+          <input className="input pl-10" type="search" data-focusable aria-label="Filter library" placeholder="Title, artist, charter" value={filter} onChange={(e) => setFilter(e.target.value)} />
+        </div>
         {isAdmin && (
-          <button className="btn-secondary" disabled={busy || rescanning || !!scan} onClick={() => void rescan()}>
-            Rescan
+          <button className="btn-secondary shrink-0 px-3" data-focusable aria-label="Rescan" disabled={busy || rescanning || !!scan} onClick={() => void rescan()}>
+            <Icon name="refresh" />
+            <span className="hidden sm:inline">Rescan</span>
           </button>
         )}
       </div>
@@ -79,24 +84,26 @@ export default function LibraryView({ isAdmin }: { isAdmin: boolean }) {
       {notice && <p role="status" className="text-success">{notice}</p>}
       {!songs && !error && <p>Loading…</p>}
       {songs && shown && (
-        <p className="text-sm text-muted">
-          {shown.length === songs.length ? `${songs.length} songs` : `${shown.length} of ${songs.length} songs`}
+        <p className="eyebrow">
+          {shown.length === songs.length ? '' : `${shown.length} of `}{songs.length} {songs.length === 1 ? 'song' : 'songs'}
         </p>
       )}
       <ul className="flex flex-col gap-2">
         {shown?.map((song) => (
-          <li key={song.id} className="card flex flex-wrap items-center gap-3">
-            <div className="mr-auto min-w-0">
-              <p className="truncate font-semibold">{song.title}</p>
-              <p className="truncate text-muted">{song.artist}</p>
-              {song.charter && <p className="truncate text-sm text-muted">Charted by {song.charter}</p>}
+          <li key={song.id} className="card grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-3 sm:flex">
+            <div className="min-w-0 sm:flex-1">
+              <p className="truncate font-semibold" title={song.title}>{song.title}</p>
+              <p className="truncate text-sm">{song.artist}</p>
+              {song.charter && <p className="truncate text-xs text-muted">Charted by {song.charter}</p>}
             </div>
-            <span className="badge">{song.file_type}</span>
-            {isAdmin && writable && (
-              <button className="btn-secondary text-sm" data-focusable disabled={busy} onClick={() => setCharting(song)}>Generate Difficulties</button>
-            )}
+            <span className="badge self-start sm:self-center">{song.file_type}</span>
             {isAdmin && (
-              <button className="btn-secondary text-danger" data-quick-delete disabled={busy} onClick={() => setDoomed(song)}>Delete</button>
+              <div className="col-span-2 flex shrink-0 gap-2">
+                {writable && (
+                  <button className="btn-secondary flex-1 px-3 text-sm whitespace-nowrap" data-focusable disabled={busy} onClick={() => setCharting(song)}>Generate Difficulties</button>
+                )}
+                <button className="btn-secondary ml-auto px-3 text-sm text-danger" data-focusable data-quick-delete disabled={busy} onClick={() => setDoomed(song)}>Delete</button>
+              </div>
             )}
           </li>
         ))}

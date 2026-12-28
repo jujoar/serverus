@@ -29,7 +29,7 @@ export default function NetworkView({ isAdmin, status, statusError, refreshStatu
       {info?.join_code && (
         <>
           <NodeSettingsCard info={info} refresh={refresh} />
-          <PeersPanel info={info} refresh={refresh} />
+          <PeersPanel info={info} syncing={status?.running ? status.current_peer : undefined} refresh={refresh} />
         </>
       )}
     </section>

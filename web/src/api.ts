@@ -81,6 +81,8 @@ export const api = {
     call<{ user: User }>('POST', '/api/auth/login', { username, password }),
   logout: () => call<{ status: string }>('POST', '/api/auth/logout'),
   me: () => call<User>('GET', '/api/auth/me'),
+  changePassword: (current_password: string, new_password: string) =>
+    call<{ status: string }>('POST', '/api/auth/password', { current_password, new_password }),
   register: (username: string, password: string, requested_role: Role) =>
     call<AccountRequest>('POST', '/api/auth/register', { username, password, requested_role }),
 

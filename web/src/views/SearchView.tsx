@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { api, errorText, type SearchResult } from '../api'
+import DownchartSetting from '../components/DownchartSetting'
 import ErrorBanner from '../components/ErrorBanner'
-import { setDownchartPreference, useDownchartPreference, type DownchartPreference } from '../hooks/useDownchart'
+import Icon from '../components/Icon'
 import SearchCard from './SearchCard'
 
 export default function SearchView({ isAdmin }: { isAdmin: boolean }) {
@@ -9,7 +10,6 @@ export default function SearchView({ isAdmin }: { isAdmin: boolean }) {
   const [results, setResults] = useState<SearchResult[]>()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const preference = useDownchartPreference()
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -30,20 +30,24 @@ export default function SearchView({ isAdmin }: { isAdmin: boolean }) {
     <section className="flex flex-col gap-3">
       <ErrorBanner message={error} onDismiss={() => setError('')} />
       <form onSubmit={submit} className="flex gap-2">
-        <input className="input" type="search" aria-label="Search enchor.us" placeholder="Search enchor.us" value={query} onChange={(e) => setQuery(e.target.value)} />
-        <button className="btn-primary" disabled={busy}>{busy ? 'Searching…' : 'Search'}</button>
+        <input className="input flex-1" type="search" data-focusable aria-label="Search enchor.us" placeholder="Search enchor.us" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <button className="btn-primary shrink-0 px-3 sm:px-4" data-focusable aria-label="Search" disabled={busy}>
+          <Icon name="Search" />
+          <span className="hidden sm:inline">{busy ? 'Searching…' : 'Search'}</span>
+        </button>
       </form>
       {isAdmin && (
-        <label className="flex items-center gap-2 text-sm text-muted">
-          <span className="shrink-0">Missing difficulties</span>
-          <select className="input" data-focusable value={preference} onChange={(e) => setDownchartPreference(e.target.value as DownchartPreference)}>
-            <option value="ask">Ask when downloading</option>
-            <option value="always">Always generate missing difficulties</option>
-            <option value="off">Off</option>
-          </select>
-        </label>
+        <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
+          <p className="eyebrow shrink-0">Missing difficulties</p>
+          <div className="sm:flex-1"><DownchartSetting /></div>
+        </div>
       )}
-      {results?.length === 0 && <p className="text-muted">No results.</p>}
+      {busy && <p role="status" className="text-muted">Searching enchor.us…</p>}
+      {results && (
+        <p className={results.length ? 'eyebrow' : 'text-muted'}>
+          {results.length ? `${results.length} ${results.length === 1 ? 'result' : 'results'}` : 'No results.'}
+        </p>
+      )}
       <ul className="flex flex-col gap-2">
         {results?.map((r, i) => (
           <SearchCard key={`${r.provider_song_id}-${i}`} song={r} isAdmin={isAdmin} />

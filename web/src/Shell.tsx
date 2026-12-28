@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { api, errorText, type User } from './api'
+import AccountMenu from './components/AccountMenu'
 import Brand from './components/Brand'
 import BulkDeleteBanner from './components/BulkDeleteBanner'
 import ConnectModal from './components/ConnectModal'
@@ -59,21 +60,13 @@ export default function Shell({ user, restartRequired, onLogout }: Props) {
   return (
     <div className="mx-auto flex min-h-dvh max-w-3xl flex-col">
       <header className="flex items-center gap-2 border-b border-line p-3 sm:px-4">
-        <div className="mr-auto min-w-0">
-          <h1><Brand /></h1>
-          <p className="flex min-w-0 items-center gap-2 text-sm text-muted">
-            <span className="truncate">{user.username}</span>
-            <span className="badge">{user.role}</span>
-          </p>
-        </div>
+        <h1 className="mr-auto"><Brand /></h1>
         <button className="btn-secondary size-11 min-h-11 shrink-0 px-0 text-sm sm:w-auto sm:px-3" data-focusable aria-label="Phone / QR" aria-haspopup="dialog" onClick={() => setConnecting(true)}>
           <Icon name="phone" />
           <span className="hidden sm:inline">Phone / QR</span>
         </button>
         <NotificationBell inbox={inbox} onNavigate={openLink} />
-        <button className="icon-btn" data-focusable aria-label="Log out" title="Log out" onClick={() => void logout()}>
-          <Icon name="logout" />
-        </button>
+        <AccountMenu user={user} onSignOut={() => void logout()} />
       </header>
       {connecting && <ConnectModal onClose={() => setConnecting(false)} />}
 
@@ -108,7 +101,7 @@ export default function Shell({ user, restartRequired, onLogout }: Props) {
         <div hidden={tab !== 'Search'}>
           <SearchView isAdmin={isAdmin} />
         </div>
-        {tab === 'Downloads' && <DownloadsView />}
+        {tab === 'Downloads' && <DownloadsView isAdmin={isAdmin} />}
         {tab === 'Recent' && <RecentView isAdmin={isAdmin} />}
         {tab === 'Network' && <NetworkView isAdmin={isAdmin} status={mesh.data} statusError={mesh.error} refreshStatus={mesh.refresh} pendingJoins={inbox.pendingTabs.network} refreshInbox={inbox.refresh} />}
         {tab === 'Admin' && isAdmin && (

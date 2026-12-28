@@ -22,14 +22,14 @@ export default function UserForm({ busy, onCreate }: Props) {
 
   return (
     <form onSubmit={submit} className="card flex flex-col gap-2">
-      <h2 className="font-semibold">New user</h2>
-      <input className="input" required maxLength={32} aria-label="Username" placeholder="Username" autoComplete="off" autoCapitalize="none" value={username} onChange={(e) => setUsername(e.target.value)} />
-      <input className="input" type="password" required minLength={8} maxLength={128} aria-label="Password" placeholder="Password (8+ characters)" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-      <select className="input" aria-label="Role" value={role} onChange={(e) => setRole(e.target.value as Role)}>
+      <h2 className="eyebrow">New user</h2>
+      <input className="input" data-focusable required maxLength={32} aria-label="Username" placeholder="Username" autoComplete="off" autoCapitalize="none" value={username} onChange={(e) => setUsername(e.target.value)} />
+      <input className="input" data-focusable type="password" required minLength={8} maxLength={128} aria-label="Password" placeholder="Password (8+ characters)" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+      <select className="input" data-focusable aria-label="Role" value={role} onChange={(e) => setRole(e.target.value as Role)}>
         <option value="user">user</option>
         <option value="admin">admin</option>
       </select>
-      <button className="btn-primary" disabled={busy}>Create user</button>
+      <button className="btn-primary" data-focusable disabled={busy}>Create user</button>
     </form>
   )
 }

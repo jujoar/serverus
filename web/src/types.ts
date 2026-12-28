@@ -251,6 +251,7 @@ export interface AccessUrls {
   lan_urls: string[]
   vpn_urls: string[]
   port80_active: boolean
+  node_name: string
 }
 
 export interface Notice {

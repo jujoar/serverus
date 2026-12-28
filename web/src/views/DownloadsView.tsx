@@ -1,17 +1,14 @@
 import { useEffect, useState } from 'react'
 import { api, errorText, type Download } from '../api'
 import ErrorBanner from '../components/ErrorBanner'
+import DownloadRow from './DownloadRow'
 
-const TONES: Record<Download['status'], string> = {
-  pending: 'text-warning',
-  downloading: 'text-accent-hover',
-  completed: 'text-success',
-  failed: 'text-danger',
-}
+const isActive = (d: Download) => d.status === 'pending' || d.status === 'downloading'
 
-export default function DownloadsView() {
+export default function DownloadsView({ isAdmin }: { isAdmin: boolean }) {
   const [downloads, setDownloads] = useState<Download[]>()
   const [error, setError] = useState('')
+  const [retrying, setRetrying] = useState('')
 
   const [attempt, setAttempt] = useState(0)
 
@@ -25,7 +22,7 @@ export default function DownloadsView() {
         if (stopped) return
         setDownloads(next)
         setError('')
-        active = next.some((d) => d.status === 'pending' || d.status === 'downloading')
+        active = next.some(isActive)
       } catch (e) {
         if (stopped) return
         setError(errorText(e)) // keep retrying if jobs were running
@@ -39,36 +36,41 @@ export default function DownloadsView() {
     }
   }, [attempt])
 
+  // Queues the same song again; the failed entry stays in the history.
+  async function retry(d: Download) {
+    setRetrying(d.id)
+    setError('')
+    try {
+      const { provider_id, provider_song_id, title, artist, charter } = d
+      await api.enqueueDownload({ provider_id, provider_song_id, title, artist, charter }, d.downchart)
+      setAttempt((n) => n + 1) // reload and poll again
+    } catch (e) {
+      setError(errorText(e))
+    } finally {
+      setRetrying('')
+    }
+  }
+
+  const groups = [
+    { title: 'Active', rows: downloads?.filter(isActive) ?? [] },
+    { title: 'History', rows: downloads?.filter((d) => !isActive(d)) ?? [] },
+  ]
+
   return (
-    <section className="flex flex-col gap-2">
+    <section className="flex flex-col gap-4">
       <ErrorBanner message={error} onRetry={() => { setError(''); setAttempt(attempt + 1) }} />
       {!downloads && !error && <p>Loading…</p>}
       {downloads?.length === 0 && <p className="text-muted">No downloads yet.</p>}
-      <ul className="flex flex-col gap-2">
-        {downloads?.map((d) => (
-          <li key={d.id} className="card flex flex-col gap-2">
-            <div className="flex items-start gap-3">
-              <div className="mr-auto min-w-0">
-                <p className="truncate font-semibold">{d.title || d.provider_song_id}</p>
-                {d.artist && <p className="truncate text-muted">{d.artist}</p>}
-                {d.charter && <p className="truncate text-sm text-muted">Charted by {d.charter}</p>}
-              </div>
-              <span className={`badge ${TONES[d.status]}`}>{d.status}</span>
-            </div>
-            {d.status !== 'failed' && (
-              <div className="flex items-center gap-3">
-                <progress className="h-2 flex-1 accent-accent" max={100} value={d.progress} aria-label={`Progress of ${d.title || d.provider_song_id}`} />
-                <span className="w-12 text-right text-sm tabular-nums">{d.progress}%</span>
-              </div>
-            )}
-            {d.note && <p className="text-sm break-words text-muted">{d.note}</p>}
-            {d.downchart && !d.note && d.status !== 'failed' && d.status !== 'completed' && (
-              <p className="text-sm text-muted">Missing difficulties will be generated.</p>
-            )}
-            {d.status === 'failed' && <p className="text-sm break-words text-danger">{d.error_message}</p>}
-          </li>
-        ))}
-      </ul>
+      {groups.map(({ title, rows }) => rows.length > 0 && (
+        <div key={title} className="flex flex-col gap-2">
+          <h2 className="eyebrow">{title} · {rows.length}</h2>
+          <ul className="flex flex-col gap-2">
+            {rows.map((d) => (
+              <DownloadRow key={d.id} download={d} onRetry={isAdmin && d.status === 'failed' && retrying !== d.id ? () => void retry(d) : undefined} />
+            ))}
+          </ul>
+        </div>
+      ))}
     </section>
   )
 }

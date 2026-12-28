@@ -1,4 +1,5 @@
 import type { User } from '../api'
+import Segmented from '../components/Segmented'
 import AccessRequests from './admin/AccessRequests'
 import SongRequests from './admin/SongRequests'
 import Users from './admin/Users'
@@ -19,19 +20,7 @@ export default function AdminView({ user, section, onSection, adminSongsPending,
   const pending: Partial<Record<AdminSection, number>> = { songs: adminSongsPending, access: adminAccessPending }
   return (
     <section className="flex flex-col gap-3">
-      <div className="segmented grid-cols-3" role="group" aria-label="Admin section">
-        {SECTIONS.map(([id, label]) => (
-          <button key={id} type="button" className="seg" data-focusable aria-pressed={section === id} onClick={() => onSection(id)}>
-            {label}
-            {(pending[id] ?? 0) > 0 && (
-              <>
-                <span className="alert-dot" aria-hidden />
-                <span className="sr-only"> (action needed)</span>
-              </>
-            )}
-          </button>
-        ))}
-      </div>
+      <Segmented label="Admin section" options={SECTIONS} value={section} alerts={pending} onChange={onSection} />
       {section === 'songs' && <SongRequests pending={adminSongsPending} onReviewed={refreshInbox} />}
       {section === 'access' && <AccessRequests pending={adminAccessPending} onReviewed={refreshInbox} />}
       {section === 'users' && <Users selfId={user.id} />}

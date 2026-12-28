@@ -3,6 +3,7 @@ import { api, ApiError, errorText, type SearchResult } from '../api'
 
 import DownchartPrompt from '../components/DownchartPrompt'
 import ErrorBanner from '../components/ErrorBanner'
+import Icon from '../components/Icon'
 import { useDownchartChoice } from '../hooks/useDownchart'
 
 type State = 'idle' | 'busy' | 'done'
@@ -38,23 +39,27 @@ export default function SearchCard({ song, isAdmin }: { song: SearchResult; isAd
   }
 
   const seconds = Math.round(song.duration_ms / 1000)
-  const details = [
-    song.album,
-    song.year,
+  const badges = [
     seconds > 0 && `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`,
+    song.year,
+    song.genre,
     song.has_video && 'video',
-  ].filter(Boolean).join(' · ')
+  ].filter(Boolean) as string[]
 
   return (
-    <li className="card flex flex-wrap items-center gap-3">
+    <li className="card flex flex-col gap-3 py-3 sm:flex-row sm:flex-wrap sm:items-center">
       <ErrorBanner message={error} onDismiss={() => setError('')} />
-      <div className="mr-auto min-w-0 flex-1">
-        <p className="truncate font-semibold">{song.title}</p>
-        <p className="truncate text-muted">{song.artist}</p>
-        {song.charter && <p className="truncate text-sm text-muted">Charted by {song.charter}</p>}
-        <p className="truncate text-sm text-muted">{details}</p>
+      <div className="min-w-0 sm:flex-1">
+        <p className="truncate font-semibold" title={song.title}>{song.title}</p>
+        <p className="truncate text-sm">{song.artist}{song.album && <span className="text-muted"> · {song.album}</span>}</p>
+        {song.charter && <p className="truncate text-xs text-muted">Charted by {song.charter}</p>}
+        <p className="mt-1.5 flex flex-wrap gap-1">
+          {badges.map((b, i) => <span key={i} className="badge max-w-full truncate">{b}</span>)}
+          {song.missing_difficulties && <span className="badge border-warning/50 text-warning">Missing difficulties</span>}
+        </p>
       </div>
-      <button className="btn-primary" disabled={state !== 'idle'} onClick={() => void add()}>
+      <button className="btn-primary shrink-0 sm:w-32" data-focusable disabled={state !== 'idle'} onClick={() => void add()}>
+        <Icon name={state === 'done' ? 'check' : isAdmin ? 'Downloads' : 'Library'} />
         {isAdmin ? 'Download' : 'Request'}
       </button>
       {message.text && <p role="status" className={`w-full text-sm ${message.tone}`}>{message.text}</p>}

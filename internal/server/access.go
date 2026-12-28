@@ -20,6 +20,7 @@ type accessInfo struct {
 	LANURLs      []string `json:"lan_urls"`
 	VPNURLs      []string `json:"vpn_urls"`
 	Port80Active bool     `json:"port80_active"`
+	NodeName     string   `json:"node_name"`
 }
 
 // buildAccessURLs lists how other devices reach a node with these addresses.
@@ -57,6 +58,8 @@ func (s *server) accessURLs(w http.ResponseWriter, _ *http.Request) {
 			port = s.cfg.Server.Port
 		}
 	}
-	writeJSON(w, http.StatusOK, buildAccessURLs(port, s.port80, s.cfg.Live().NodeName,
-		discovery.LocalAddresses(host)))
+	name := s.cfg.Live().NodeName
+	info := buildAccessURLs(port, s.port80, name, discovery.LocalAddresses(host))
+	info.NodeName = name
+	writeJSON(w, http.StatusOK, info)
 }

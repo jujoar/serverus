@@ -17,7 +17,7 @@ function summary(result: DownchartResult) {
 
 function Instrument({ report }: { report: InstrumentReport }) {
   return (
-    <li className="rounded-md border border-line bg-page p-3">
+    <li className="rounded-md border border-line bg-page px-3 py-2">
       <strong className="capitalize">{report.instrument}</strong>
       {report.authored.length === 0 ? (
         <span className="text-muted">: not charted</span>
@@ -59,17 +59,17 @@ export default function DownchartDialog({ song, onClose, onChanged }: { song: So
   const missing = report?.files.some((f) => f.instruments.some((i) => i.missing.length > 0))
 
   return (
-    <dialog ref={ref} onClose={onClose} aria-labelledby="downchart-title" className="modal">
-      <div className="flex flex-col gap-3">
+    <dialog ref={ref} onClose={onClose} aria-labelledby="downchart-title" className="modal downchart-modal">
+      <div className="flex flex-col gap-2">
         <ModalHeader id="downchart-title" title="Generate difficulties" onClose={() => ref.current?.close()} />
-        <p className="-mt-2 break-words text-muted">{song.title}</p>
+        <p className="-mt-1 break-words text-muted">{song.title}</p>
         <ErrorBanner message={error} />
         {!report && !error && <p className="text-muted">Reading the chart…</p>}
         {report && !report.supported && <p className="text-warning">This chart is not supported: {report.reason}</p>}
         {report?.files.map((file) => (
           <div key={file.name}>
             <p className="eyebrow mb-1 break-all normal-case">{file.name}</p>
-            <ul className="flex flex-col gap-1">
+            <ul className="grid grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] gap-2">
               {file.instruments.map((i) => <Instrument key={i.instrument} report={i} />)}
             </ul>
             {file.warnings?.map((w) => <p key={w} className="text-sm text-warning">{w}</p>)}
@@ -79,7 +79,7 @@ export default function DownchartDialog({ song, onClose, onChanged }: { song: So
         {!done && report?.supported && !missing && <p className="text-success">Already full difficulty. There is nothing to generate.</p>}
         {!done && report?.read_only && <p className="text-warning">This node is read-only and cannot change songs.</p>}
         {!done && missing && !report?.read_only && (
-          <div className="notice flex gap-3">
+          <div className="notice flex gap-3 py-2">
             <Icon name="warning" className="size-5 text-warning" />
             <p className="text-sm">
               <strong className="block text-warning">High scores may reset</strong>

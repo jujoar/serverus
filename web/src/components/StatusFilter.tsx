@@ -1,4 +1,7 @@
 import type { ReviewStatus } from '../api'
+import Segmented from './Segmented'
+
+const OPTIONS = [['pending', 'Pending'], ['approved', 'Approved'], ['denied', 'Denied']] as const
 
 interface Props {
   value: ReviewStatus
@@ -7,11 +10,5 @@ interface Props {
 }
 
 export default function StatusFilter({ value, disabled, onChange }: Props) {
-  return (
-    <select className="input capitalize" aria-label="Filter by status" value={value} disabled={disabled} onChange={(e) => onChange(e.target.value as ReviewStatus)}>
-      {(['pending', 'approved', 'denied'] as const).map((s) => (
-        <option key={s} value={s}>{s}</option>
-      ))}
-    </select>
-  )
+  return <Segmented label="Filter by status" options={OPTIONS} value={value} disabled={disabled} onChange={onChange} />
 }

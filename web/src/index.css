@@ -50,6 +50,10 @@
 /* TV distance: everything is sized in rem, so the root size scales the UI. */
 @media (min-width: 1600px) { html { font-size: 112.5%; } }
 @media (min-width: 2400px) { html { font-size: 150%; } }
+/* Chosen in the account menu; "TV" still shrinks on a narrow screen. */
+html[data-ui-scale="desktop"] { font-size: 100%; }
+html[data-ui-scale="tv"] { font-size: clamp(100%, 2.5vw, 125%); }
+@media (min-width: 2400px) { html[data-ui-scale="tv"] { font-size: 150%; } }
 
 body { @apply bg-page text-fg antialiased; }
 
@@ -72,7 +76,7 @@ body { @apply bg-page text-fg antialiased; }
 /* The step heading takes focus only to be read out. */
 h2[tabindex="-1"]:focus { box-shadow: none; outline: none; }
 
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 
 /* Surfaces */
 @utility card { @apply rounded-[10px] border border-line bg-surface p-4; box-shadow: var(--edge); }
@@ -108,7 +112,20 @@ h2[tabindex="-1"]:focus { box-shadow: none; outline: none; }
 
 /* Status */
 @utility badge { @apply rounded border border-line-strong bg-page px-1.5 py-0.5 font-mono text-[0.6875rem] font-semibold tracking-wider text-muted uppercase; }
-@utility meter { @apply h-2 w-full accent-accent; }
+@utility meter {
+  @apply h-2 w-full appearance-none overflow-hidden rounded-full border-0 bg-page;
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+  &::-webkit-progress-bar { background: transparent; }
+  &::-webkit-progress-value { background: var(--accent); }
+  &::-moz-progress-bar { background: var(--accent); }
+  &:indeterminate {
+    background: var(--bg) linear-gradient(90deg, transparent, var(--accent), transparent) no-repeat;
+    background-size: 40% 100%;
+    animation: meter-slide 1.2s linear infinite;
+  }
+  &:indeterminate::-moz-progress-bar { background: transparent; }
+}
+@keyframes meter-slide { from { background-position: -70% 0; } to { background-position: 170% 0; } }
 /* The ring takes the color behind it (--cutout), so the red reads on any surface. */
 @utility count-badge {
   @apply absolute -top-1.5 -right-1.5 min-w-5 rounded-full bg-badge-alert px-1 text-center text-xs leading-5 font-bold text-white tabular-nums;
@@ -133,4 +150,7 @@ h2[tabindex="-1"]:focus { box-shadow: none; outline: none; }
   .connect-modal { width: min(40rem, calc(100vw - 1.5rem)); }
   .connect-body { grid-template-columns: auto 1fr; align-items: start; }
   .connect-body > .connect-qr { grid-row: span 3; width: min(14rem, calc(100dvh - 7rem)); }
+}
+@media (max-height: 34rem) and (min-width: 34rem) {
+  .downchart-modal { width: min(40rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - 0.5rem); padding-block: 0.75rem; }
 }
