@@ -15,7 +15,7 @@ func TestLoadConfig(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.json")
 
 	cfg, err := loadConfig(path)
-	if err != nil || cfg.Mode != config.ModeUnconfigured || cfg.Server.Port != 8080 || cfg.Server.Host != "localhost" {
+	if err != nil || cfg.Mode != config.ModeUnconfigured || cfg.Server.Port != 8080 || cfg.Server.Host != "0.0.0.0" {
 		t.Fatalf("missing file: %+v, %v", cfg, err)
 	}
 

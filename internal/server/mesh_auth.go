@@ -89,11 +89,12 @@ func readPeerBody(w http.ResponseWriter, r *http.Request) ([]byte, error) {
 
 // meshPing lets a peer check the link and learn who answers.
 func (s *server) meshPing(w http.ResponseWriter, r *http.Request) {
+	live := s.cfg.Live()
 	writeJSON(w, http.StatusOK, map[string]string{
 		"node_id":    s.cfg.NodeID,
-		"node_name":  s.cfg.NodeName,
+		"node_name":  live.NodeName,
 		"network_id": s.cfg.NetworkID,
-		"sync_mode":  s.cfg.EffectiveSyncMode(),
+		"sync_mode":  live.SyncMode,
 		"time":       time.Now().UTC().Format(time.RFC3339Nano),
 	})
 }

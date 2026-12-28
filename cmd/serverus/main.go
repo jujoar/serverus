@@ -11,17 +11,13 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"strconv"
 	"syscall"
 	"time"
 
 	"serverus/internal/config"
 	"serverus/internal/db"
-	"serverus/internal/downloader"
 	"serverus/internal/logging"
 	"serverus/internal/providers"
-	"serverus/internal/server"
-	"serverus/internal/syncer"
 )
 
 const shutdownTimeout = 10 * time.Second
@@ -70,15 +66,6 @@ func run(configPath, dbPath string) (err error) {
 	}
 	defer store.Close()
 
-	// Bind first so that a busy port fails at once.
-	ln, err := net.Listen("tcp", net.JoinHostPort(cfg.Server.Host, strconv.Itoa(cfg.Server.Port)))
-	if err != nil {
-		return fmt.Errorf("listen: %w", err)
-	}
-	defer ln.Close()
-
-	slog.Info("starting", "mode", cfg.Mode)
-
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	context.AfterFunc(ctx, stop) // a second Ctrl+C forces the exit
@@ -86,31 +73,17 @@ func run(configPath, dbPath string) (err error) {
 	registry := providers.NewRegistry()
 	registry.Register(providers.NewEnchorProvider())
 
-	// Created before the scan, which needs to know whether deletions are published.
-	var sy *syncer.Syncer
-	if cfg.Mode.IsActiveNode() {
-		sy = syncer.New(cfg, store, logger)
+	node := &app{configPath: configPath, store: store, logger: logger, registry: registry}
+	for {
+		reload, err := node.runNode(ctx, cfg)
+		if err != nil || !reload {
+			return err
+		}
+		if cfg, err = loadConfig(configPath); err != nil {
+			return err
+		}
+		warnConfig(cfg)
 	}
-
-	// Scanned in the background so the UI opens at once with the cached catalog.
-	// Deferred after store.Close, so the scan exits before the database closes.
-	scanned, stopScan := startScan(ctx, store, cfg.Server.SongsDirs)
-	defer stopScan()
-
-	var worker *downloader.Worker
-	if cfg.Mode.IsActiveNode() {
-		worker = downloader.New(store, registry, cfg.Server.SongsDirs)
-		worker.Logger = logger
-		// Deferred after store.Close, so the worker exits before the database closes.
-		defer startWorker(ctx, worker)()
-		defer startLocalPlay(ctx, store, cfg.Server.LocalPlay)()
-		defer startSync(ctx, sy, scanned)()
-	}
-
-	slog.Info("listening", "url", displayURL(cfg.Server.Host, ln.Addr()))
-	return serve(ctx, ln, server.New(cfg, store,
-		server.WithDownloads(registry, worker), server.WithLogger(logger),
-		server.WithConfigPath(configPath), server.WithSyncer(sy)))
 }
 
 // loadConfig returns the config with cfg.Server always set. Songs directories are

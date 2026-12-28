@@ -30,6 +30,7 @@ type User struct {
 	Role         string
 	Active       bool
 	CreatedAt    time.Time
+	SyncID       string // identifies the user across nodes
 }
 
 // Session is a login session, identified by the hash of its token.
@@ -40,11 +41,11 @@ type Session struct {
 	CreatedAt time.Time
 }
 
-const userColumns = `id, username, password_hash, role, active, created_at`
+const userColumns = `id, username, password_hash, role, active, created_at, sync_id`
 
 func scanUser(row interface{ Scan(...any) error }) (User, error) {
 	var u User
-	err := row.Scan(&u.ID, &u.Username, &u.PasswordHash, &u.Role, &u.Active, &u.CreatedAt)
+	err := row.Scan(&u.ID, &u.Username, &u.PasswordHash, &u.Role, &u.Active, &u.CreatedAt, &u.SyncID)
 	return u, err
 }
 

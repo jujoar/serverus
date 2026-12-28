@@ -1,0 +1,127 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"net"
+	"strconv"
+	"sync/atomic"
+
+	"serverus/internal/config"
+	"serverus/internal/db"
+	"serverus/internal/discovery"
+	"serverus/internal/downloader"
+	"serverus/internal/providers"
+	"serverus/internal/server"
+	"serverus/internal/syncer"
+)
+
+// app is what outlives a reload of the node.
+type app struct {
+	configPath string
+	store      *db.DB
+	logger     *slog.Logger
+	registry   *providers.Registry
+}
+
+// runNode serves cfg until ctx is canceled, or until setup asks for a reload of
+// the new settings. It returns once everything it started has stopped.
+func (a *app) runNode(ctx context.Context, cfg *config.Config) (reload bool, err error) {
+	// Bind first so that a busy port fails at once.
+	ln, err := net.Listen("tcp", net.JoinHostPort(cfg.Server.Host, strconv.Itoa(cfg.Server.Port)))
+	if err != nil {
+		return false, fmt.Errorf("listen: %w", err)
+	}
+	defer ln.Close()
+
+	slog.Info("starting", "mode", cfg.Mode)
+	nodeCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	var reloading atomic.Bool
+	requestReload := func() {
+		reloading.Store(true)
+		cancel() // the server still finishes the response that asked for it
+	}
+
+	// Created before the scan, which needs to know whether deletions are published.
+	var sy *syncer.Syncer
+	if cfg.Mode.IsActiveNode() {
+		sy = syncer.New(cfg, a.store, a.logger)
+	}
+
+	lan, stopDiscovery := startDiscovery(nodeCtx, cfg, ln.Addr().(*net.TCPAddr).Port, sy)
+	defer stopDiscovery()
+
+	// Scanned in the background so the UI opens at once with the cached catalog.
+	scanned, stopScan := startScan(nodeCtx, a.store, cfg.Server.SongsDirs)
+	defer stopScan()
+
+	var worker *downloader.Worker
+	if cfg.Mode.IsActiveNode() {
+		worker = downloader.New(a.store, a.registry, cfg.Server.SongsDirs)
+		worker.Logger = a.logger
+		defer startWorker(nodeCtx, worker)()
+		defer startLocalPlay(nodeCtx, a.store, cfg.Server.LocalPlay)()
+		defer startSync(nodeCtx, sy, scanned)()
+	}
+
+	slog.Info("listening", "url", displayURL(cfg.Server.Host, ln.Addr()))
+	err = serve(nodeCtx, ln, server.New(cfg, a.store,
+		server.WithDownloads(a.registry, worker), server.WithLogger(a.logger),
+		server.WithConfigPath(a.configPath), server.WithSyncer(sy),
+		server.WithDiscovery(lan), server.WithReload(requestReload)))
+	return reloading.Load() && ctx.Err() == nil, err
+}
+
+// startDiscovery announces a network member and listens for others. Discovery is
+// optional: if it cannot start, the returned service is nil.
+func startDiscovery(ctx context.Context, cfg *config.Config, httpPort int,
+	sy *syncer.Syncer) (*discovery.Service, func()) {
+	ip := net.ParseIP(cfg.Server.Host)
+	reachable := cfg.Server.Host != "localhost" && (ip == nil || !ip.IsLoopback())
+	opts := discovery.Options{SelfID: cfg.NodeID, Announce: func() (discovery.Beacon, bool) {
+		if !reachable || !cfg.HasNetwork() || !cfg.Mode.IsActiveNode() || cfg.NodeID == "" {
+			return discovery.Beacon{}, false
+		}
+		live := cfg.Live()
+		return discovery.Beacon{NodeID: cfg.NodeID, NodeName: live.NodeName, NetworkID: cfg.NetworkID,
+			NetworkName: cfg.NetworkName, HTTPPort: httpPort, SyncMode: live.SyncMode}, true
+	}}
+	if cfg.DiscoveryPort > 0 {
+		opts.Addr = ":" + strconv.Itoa(cfg.DiscoveryPort)
+	}
+	if sy != nil {
+		opts.OnNew = func(n discovery.Node) {
+			if n.NetworkID == cfg.NetworkID {
+				sy.Trigger()
+			}
+		}
+	}
+	lan, err := discovery.Listen(opts)
+	if err != nil {
+		slog.Warn("LAN discovery unavailable", "err", err)
+		return nil, func() {}
+	}
+	if sy != nil {
+		sy.SetDiscover(func() (addresses []string) {
+			for _, n := range lan.Nodes() {
+				// Anyone on the LAN can send a beacon, so the number tried is capped.
+				if n.NetworkID == cfg.NetworkID && len(addresses) < 32 {
+					addresses = append(addresses, n.URL)
+				}
+			}
+			return addresses
+		})
+	}
+	runCtx, cancel := context.WithCancel(ctx)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		lan.Run(runCtx)
+	}()
+	return lan, func() {
+		cancel()
+		<-done
+	}
+}

@@ -89,7 +89,7 @@ func (d *DB) ExportCluster(ctx context.Context) (c Cluster, err error) {
 	}
 	c.Notifications, err = collect(ctx, d, `SELECT sync_id, target_role, target_user_sync_id, kind,
 		title, body, link_tab, COALESCE(read_at, ''), created_at FROM notifications
-		WHERE kind NOT IN ('`+KindBulkDeletePaused+`', '`+KindDiskFull+`')`, func(n *ClusterNotification) []any {
+		WHERE kind NOT IN ('`+KindBulkDeletePaused+`', '`+KindDiskFull+`', '`+KindPeerJoined+`')`, func(n *ClusterNotification) []any {
 		return []any{&n.SyncID, &n.TargetRole, &n.TargetUser, &n.Kind, &n.Title, &n.Body, &n.LinkTab,
 			&n.ReadAt, &n.CreatedAt}
 	})

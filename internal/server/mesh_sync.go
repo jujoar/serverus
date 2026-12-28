@@ -39,11 +39,26 @@ func (s *server) songsDirs() map[string]string {
 	return s.cfg.Server.SongsDirs
 }
 
-// meshState sends a signed snapshot of this node. A read-only node serves it too;
-// its sync_mode tells peers to take no changes from it.
+// noticePeer alerts admins the first time a node syncs from this one.
+func (s *server) noticePeer(ctx context.Context, nodeID string) {
+	name := ""
+	for _, node := range s.discovered() {
+		if node.NodeID == nodeID {
+			name = node.NodeName
+		}
+	}
+	if err := s.store.NotifyPeerJoined(context.WithoutCancel(ctx), nodeID, name); err != nil {
+		s.logger.Warn("peer notification failed", "err", err)
+	}
+}
+
+// meshState sends a snapshot of this node, encrypted and then signed. A read-only
+// node serves it too; its sync_mode tells peers to take only missing songs.
 func (s *server) meshState(w http.ResponseWriter, r *http.Request) {
-	state := syncer.State{NodeID: s.cfg.NodeID, NodeName: s.cfg.NodeName,
-		SyncMode: s.cfg.EffectiveSyncMode(), Songs: []syncer.Song{}}
+	s.noticePeer(r.Context(), peerNodeID(r.Context()))
+	live := s.cfg.Live()
+	state := syncer.State{NodeID: s.cfg.NodeID, NodeName: live.NodeName,
+		SyncMode: live.SyncMode, Songs: []syncer.Song{}}
 	for _, gameID := range slices.Sorted(maps.Keys(s.songsDirs())) {
 		songs, err := s.store.ListSongsByGame(r.Context(), gameID)
 		if err != nil {
@@ -66,13 +81,19 @@ func (s *server) meshState(w http.ResponseWriter, r *http.Request) {
 	if err == nil {
 		key, err = mesh.DecodeKey(s.cfg.NetworkKey)
 	}
+	nonce := r.Header.Get(mesh.HeaderNonce)
+	var sealed []byte
+	if err == nil {
+		sealed, err = mesh.EncryptPayload(key, body, mesh.StateAAD(s.cfg.NetworkID, s.cfg.NodeID, nonce))
+	}
 	if err != nil {
 		internalError(w, err)
 		return
 	}
-	mesh.SignResponse(w.Header(), http.StatusOK, r.Header.Get(mesh.HeaderNonce), s.cfg.NodeID, key, body)
-	w.Header().Set("Content-Type", "application/json")
-	_, _ = w.Write(body) // a failed write is the peer's to notice: the signature covers it all
+	mesh.SignResponse(w.Header(), http.StatusOK, nonce, s.cfg.NodeID, key, sealed)
+	w.Header().Set("Content-Type", "application/octet-stream")
+	w.Header().Set(mesh.HeaderEncrypted, mesh.CipherAES256GCM)
+	_, _ = w.Write(sealed) // a failed write is the peer's to notice: the signature covers it all
 }
 
 // meshDownload streams one indexed song. It is not signed: the peer checks the

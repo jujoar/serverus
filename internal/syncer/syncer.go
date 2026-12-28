@@ -36,16 +36,25 @@ type Syncer struct {
 
 	mu       sync.Mutex // guards progress
 	progress Progress
+
+	discover func() []string // LAN peer addresses; nil: none
 }
+
+// SetDiscover adds peers found on the LAN. Call it before Run.
+func (s *Syncer) SetDiscover(addresses func() []string) { s.discover = addresses }
 
 // New returns a Syncer. On a read-write member of a network it also makes the
 // store publish local song deletions, so call it before the first scan.
 func New(cfg *config.Config, store *db.DB, logger *slog.Logger) *Syncer {
-	if logger == nil {
-		logger = slog.Default()
-	}
 	if cfg.HasNetwork() && cfg.EffectiveSyncMode() == config.SyncReadWrite {
 		store.SetPublisher(cfg.NodeID)
+	}
+	return newSyncer(cfg, store, logger)
+}
+
+func newSyncer(cfg *config.Config, store *db.DB, logger *slog.Logger) *Syncer {
+	if logger == nil {
+		logger = slog.Default()
 	}
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.Proxy = nil // peers are on the LAN or the VPN

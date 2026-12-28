@@ -9,6 +9,7 @@ import (
 
 const (
 	defaultPort     = 8080
+	defaultHost     = "0.0.0.0" // reachable from the LAN and the VPN
 	defaultLogLevel = "info"
 	defaultLogFile  = "serverus.log"
 )
@@ -50,6 +51,8 @@ type Config struct {
 	NetworkKey  string   `json:"network_key,omitempty"` // base64url secret; never log it
 	SyncMode    string   `json:"sync_mode,omitempty"`   // empty: read_write
 	Peers       []string `json:"peers,omitempty"`       // static or VPN peer base URLs
+
+	DiscoveryPort int `json:"discovery_port,omitempty"` // LAN discovery UDP port; 0: default
 
 	LogLevel string  `json:"log_level,omitempty"` // debug, info, warn or error
 	LogFile  *string `json:"log_file,omitempty"`  // nil: default; "": no file
@@ -130,7 +133,7 @@ func Load(path string) (*Config, error) {
 
 	if cfg.Server != nil {
 		cfg.Server.Port = cmp.Or(cfg.Server.Port, defaultPort)
-		cfg.Server.Host = cmp.Or(cfg.Server.Host, "localhost")
+		cfg.Server.Host = cmp.Or(cfg.Server.Host, defaultHost)
 	}
 
 	return &cfg, nil
@@ -142,7 +145,7 @@ func Default() *Config {
 		Version:  "dev",
 		Mode:     ModeUnconfigured,
 		LogLevel: defaultLogLevel,
-		Server:   &ServerConfig{Port: defaultPort, Host: "localhost"},
+		Server:   &ServerConfig{Port: defaultPort, Host: defaultHost},
 		Client:   &ClientConfig{}, // Client config exists but can be null-like if not set
 		SyncMode: SyncReadWrite,
 	}

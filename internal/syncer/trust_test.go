@@ -33,7 +33,7 @@ func TestReadOnlyNodeOnlyMirrors(t *testing.T) {
 	b.scan()
 	b.admin("GET", "/api/mesh/status", 200) // creates a local admin
 	a.sync()
-	a.want("Two")
+	a.want("Mine", "Two") // a mirror seeds songs, but its deletion of Two is ignored
 	if users, _ := a.store.ListUsers(ctx); len(users) != 0 {
 		t.Errorf("took records from a read-only peer: %+v", users)
 	}
@@ -100,8 +100,7 @@ func TestTamperedResponseIsRejected(t *testing.T) {
 	proxy := httputil.NewSingleHostReverseProxy(target)
 	proxy.ModifyResponse = func(r *http.Response) error {
 		body, err := io.ReadAll(r.Body)
-		body = bytes.Replace(body, []byte(`"tombstones":[`), []byte(`"tombstones":[{"entity_type":"song",`+
-			`"entity_key":"clone-hero/Mine","deleted_at":"2999-01-01T00:00:00Z","deleted_by_node":"x"}`), 1)
+		body[len(body)-1] ^= 1
 		r.Body, r.ContentLength = io.NopCloser(bytes.NewReader(body)), int64(len(body))
 		r.Header.Del("Content-Length")
 		return err

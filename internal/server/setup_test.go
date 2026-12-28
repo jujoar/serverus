@@ -61,7 +61,7 @@ func TestSetupServer(t *testing.T) {
 
 	cfg, err := config.Load(path)
 	if err != nil || cfg.Mode != config.ModeServer || cfg.Server.Port != 8080 ||
-		cfg.Server.Host != "localhost" || cfg.Server.SongsDirs["clone-hero"] != "Songs" {
+		cfg.Server.Host != "0.0.0.0" || cfg.Server.SongsDirs["clone-hero"] != "Songs" {
 		t.Errorf("saved: %+v, %v", cfg, err)
 	}
 	status := send(h, "GET", "/api/config/status", "", "").Body.String()

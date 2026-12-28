@@ -30,6 +30,8 @@ type Song struct {
 	Year       string    `json:"year"`
 	Charter    string    `json:"charter"`
 	ModifiedAt time.Time `json:"modified_at"`
+
+	seed bool // offered by a read-only peer: only fills a gap, never replaces
 }
 
 // WireSong converts a catalog entry for the wire.

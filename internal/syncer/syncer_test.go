@@ -4,12 +4,14 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"serverus/internal/config"
+	"serverus/internal/db"
 )
 
 var farFuture = time.Now().Add(time.Hour)
@@ -98,6 +100,7 @@ func bulk(t *testing.T) (a, b *node, all []string) {
 		t.Fatalf("tombstones before confirmation: %+v", tombstones)
 	}
 	notes, _ := a.store.ListNotifications(ctx, "admin", "", 0)
+	notes = slices.DeleteFunc(notes, func(n db.Notification) bool { return n.Kind == db.KindPeerJoined })
 	if len(notes) != 1 || notes[0].Kind != "bulk_delete_paused" {
 		t.Fatalf("notifications = %+v", notes)
 	}

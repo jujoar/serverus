@@ -14,6 +14,7 @@ import (
 )
 
 // wanted picks the songs of a peer that this node lacks or has an older copy of.
+// From a seed, only lacking ones: it never changes a song this node has.
 func (s *Syncer) wanted(ctx context.Context, remote []Song) ([]Song, error) {
 	blocked, err := s.blocked(ctx)
 	if err != nil {
@@ -49,6 +50,7 @@ func (s *Syncer) wanted(ctx context.Context, remote []Song) ([]Song, error) {
 		}
 		local, ok := byPath[db.SongKey(r.GameID, r.Path)]
 		switch {
+		case ok && r.seed:
 		case ok && local.FileHash == r.Hash:
 			// Adopted, so that a copy an admin chose to keep is kept here too.
 			if r.ModifiedAt.After(local.ModifiedAt) {

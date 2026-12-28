@@ -12,6 +12,14 @@ import (
 
 const defaultNotificationLimit = 50
 
+// Notification kinds raised by the API and the syncer.
+const (
+	KindAccessRequest     = "access_request"
+	KindSongRequest       = "song_request"
+	KindSongRequestUpdate = "song_request_update"
+	KindPeerJoined        = "peer_joined" // each node notices its own peers
+)
+
 // Notification is an in-app alert for one user, one role or, with neither, all.
 // Read state belongs to the row, so a shared alert is read for all its viewers.
 type Notification struct {
@@ -99,4 +107,22 @@ func (d *DB) MarkAllNotificationsRead(ctx context.Context, role, userSyncID stri
 		return fmt.Errorf("mark notifications read: %w", err)
 	}
 	return nil
+}
+
+// CountUnreadNotifications counts all unread alerts the viewer can see.
+func (d *DB) CountUnreadNotifications(ctx context.Context, role, userSyncID string) (int, error) {
+	var n int
+	err := d.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM notifications
+		WHERE read_at IS NULL AND `+visibleTo, role, userSyncID).Scan(&n)
+	if err != nil {
+		return 0, fmt.Errorf("count unread notifications: %w", err)
+	}
+	return n, nil
+}
+
+// NotifyPeerJoined tells admins about a node, only the first time it is seen.
+func (d *DB) NotifyPeerJoined(ctx context.Context, nodeID, name string) error {
+	return d.CreateNotification(ctx, Notification{SyncID: KindPeerJoined + ":" + nodeID,
+		TargetRole: RoleAdmin, Kind: KindPeerJoined, Title: "New node in the network",
+		Body: cmp.Or(name, "A new node") + " joined the network.", LinkTab: "network"})
 }

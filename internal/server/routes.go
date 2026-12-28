@@ -25,6 +25,8 @@ func (s *server) routes() *http.ServeMux {
 	handle("POST", "/api/setup", s.setup)
 	handle("GET", "/api/setup/defaults", s.localSetup(s.setupDefaults))
 	handle("POST", "/api/setup/browse-folder", s.localSetup(s.browseFolder))
+	handle("POST", "/api/setup/create-network", s.createNetwork)
+	handle("POST", "/api/setup/join-network", s.joinNetwork)
 	handle("POST", "/api/auth/login", s.rateLimit(newRateLimiter(10, time.Minute), s.login))
 	handle("POST", "/api/auth/logout", s.logout)
 	handle("GET", "/api/auth/me", s.RequireAuth(s.me))
@@ -44,6 +46,15 @@ func (s *server) routes() *http.ServeMux {
 	handle("POST", "/api/mesh/sync", s.RequireAdmin(s.meshSync))
 	handle("POST", "/api/mesh/bulk-deletes/{id}/confirm", s.RequireAdmin(s.resolveBulkDelete(true)))
 	handle("POST", "/api/mesh/bulk-deletes/{id}/cancel", s.RequireAdmin(s.resolveBulkDelete(false)))
+	handle("GET", "/api/mesh/discover", s.meshDiscover)
+	handle("GET", "/api/mesh/info", s.RequireAdmin(s.meshInfo))
+	handle("PATCH", "/api/mesh/settings", s.RequireAdmin(s.meshSettings))
+	handle("POST", "/api/mesh/peers", s.RequireAdmin(s.addPeer))
+	handle("DELETE", "/api/mesh/peers", s.RequireAdmin(s.removePeer))
+
+	handle("GET", "/api/notifications", s.RequireAuth(s.listNotifications))
+	handle("POST", "/api/notifications/{id}/read", s.RequireAuth(s.readNotification))
+	handle("POST", "/api/notifications/read-all", s.RequireAuth(s.readAllNotifications))
 
 	const game = "/api/games/{gameId}"
 	handle("GET", game+"/manifest", s.RequireAuth(s.manifest))

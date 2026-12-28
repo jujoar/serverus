@@ -87,6 +87,9 @@ func (s *server) createRequest(w http.ResponseWriter, r *http.Request) {
 		internalError(w, err)
 		return
 	}
+	s.notify(r.Context(), db.Notification{TargetRole: db.RoleAdmin, Kind: db.KindSongRequest,
+		Title: "New song request", Body: user.Username + " requested " + songLabel(body.Title, body.Artist) + ".",
+		LinkTab: "admin"})
 	s.writeRequest(w, r.Context(), http.StatusCreated, id)
 }
 
@@ -193,5 +196,6 @@ func (s *server) finishReview(w http.ResponseWriter, ctx context.Context, id, st
 		internalError(w, err)
 		return
 	}
+	s.notifyReview(context.WithoutCancel(ctx), id, status)
 	s.writeRequest(w, ctx, http.StatusOK, id)
 }

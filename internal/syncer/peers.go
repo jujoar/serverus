@@ -27,7 +27,8 @@ var (
 	errUntrusted = errors.New("untrusted peer response")
 )
 
-// peers are the stored ones and the configured addresses not yet among them.
+// peers are the stored ones, then configured and discovered addresses not yet
+// among them. A new address is stored only once it gives a signed answer.
 func (s *Syncer) peers(ctx context.Context) ([]db.Peer, error) {
 	stored, err := s.store.ListPeers(ctx)
 	if err != nil {
@@ -38,11 +39,15 @@ func (s *Syncer) peers(ctx context.Context) ([]db.Peer, error) {
 	for _, p := range stored {
 		if p.NodeID != s.cfg.NodeID {
 			list = append(list, p)
-			seen[baseURL(p.Address)] = true
+			seen[BaseURL(p.Address)] = true
 		}
 	}
-	for _, address := range s.cfg.Peers {
-		if u := baseURL(address); u != "" && !seen[u] {
+	addresses := s.cfg.Live().Peers
+	if s.discover != nil {
+		addresses = append(addresses, s.discover()...)
+	}
+	for _, address := range addresses {
+		if u := BaseURL(address); u != "" && !seen[u] {
 			list = append(list, db.Peer{Address: u})
 			seen[u] = true
 		}
@@ -50,7 +55,8 @@ func (s *Syncer) peers(ctx context.Context) ([]db.Peer, error) {
 	return list, nil
 }
 
-func baseURL(address string) string {
+// BaseURL normalizes a peer address: "host:port" means plain HTTP.
+func BaseURL(address string) string {
 	address = strings.TrimRight(strings.TrimSpace(address), "/")
 	if address != "" && !strings.Contains(address, "://") {
 		address = "http://" + address
@@ -64,7 +70,7 @@ func (s *Syncer) get(ctx context.Context, p db.Peer, path string, query url.Valu
 	if err != nil {
 		return nil, "", err
 	}
-	target := baseURL(p.Address) + path
+	target := BaseURL(p.Address) + path
 	if query != nil {
 		target += "?" + query.Encode()
 	}
@@ -77,7 +83,8 @@ func (s *Syncer) get(ctx context.Context, p db.Peer, path string, query url.Valu
 	return resp, req.Header.Get(mesh.HeaderNonce), err
 }
 
-// fetchState returns a peer's state only if this network's key signed it.
+// fetchState returns a peer's state only if this network's key signed it and
+// encrypted it for this request.
 func (s *Syncer) fetchState(ctx context.Context, p db.Peer) (State, error) {
 	var state State
 	ctx, cancel := context.WithTimeout(ctx, stateTimeout)
@@ -106,7 +113,11 @@ func (s *Syncer) fetchState(ctx context.Context, p db.Peer) (State, error) {
 	if err != nil {
 		return state, fmt.Errorf("%w: %w", errUntrusted, err)
 	}
-	if err := json.Unmarshal(body, &state); err != nil {
+	plain, err := mesh.DecryptPayload(key, body, mesh.StateAAD(s.cfg.NetworkID, nodeID, nonce))
+	if err != nil {
+		return state, fmt.Errorf("%w: %w", errUntrusted, err)
+	}
+	if err := json.Unmarshal(plain, &state); err != nil {
 		return state, fmt.Errorf("%w: %w", errUntrusted, err)
 	}
 	if nodeID == s.cfg.NodeID || state.NodeID != nodeID {
@@ -139,8 +150,18 @@ func (s *Syncer) syncPeer(ctx context.Context, p db.Peer, full *bool) error {
 	p.NodeID, p.Name, p.SyncMode = state.NodeID, state.NodeName, state.SyncMode
 	p.LastSeenAt, p.Status = time.Now(), "online"
 
-	// A read-only peer only mirrors: nothing of its own is taken.
-	if state.SyncMode != config.SyncReadOnly {
+	if err := s.store.NotifyPeerJoined(ctx, state.NodeID, state.NodeName); err != nil {
+		s.logger.Warn("peer notification failed", "err", err)
+	}
+
+	// A read-only peer is only a backup seed: it can supply songs that are
+	// missing here, but its deletions and records are ignored.
+	if state.SyncMode == config.SyncReadOnly {
+		for i := range state.Songs {
+			state.Songs[i].seed = true
+		}
+		err = s.downloadSongs(ctx, p, state.Songs, full)
+	} else {
 		err = s.applyDeletions(ctx, state)
 		if err == nil {
 			err = s.downloadSongs(ctx, p, state.Songs, full)

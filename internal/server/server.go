@@ -31,7 +31,10 @@ type server struct {
 	reviewMu    sync.Mutex                  // one song request review at a time
 	savedMode   atomic.Pointer[config.Mode] // set by /api/setup, pending a restart
 	peerNonces  mesh.ReplayCache
-	syncer      meshSyncer // nil if unavailable
+	syncer      meshSyncer   // nil if unavailable
+	discovery   lanDiscovery // nil if unavailable
+	reload      func()       // nil: new settings need a restart
+	reloading   atomic.Bool  // reload has been asked for
 }
 
 type manifestSong struct {
@@ -102,7 +105,7 @@ func (s *server) configStatus(w http.ResponseWriter, r *http.Request) {
 		"has_admin":  users > 0, // the first user is an admin, who cannot deactivate themselves
 		"is_local":   isLoopback(r),
 	}
-	if s.savedMode.Load() != nil {
+	if s.savedMode.Load() != nil && !s.reloading.Load() {
 		status["restart_required"] = true
 	}
 	writeJSON(w, http.StatusOK, status)

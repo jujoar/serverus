@@ -90,6 +90,8 @@ func (s *server) register(w http.ResponseWriter, r *http.Request) {
 		accountError(w, err)
 		return
 	}
+	s.notify(r.Context(), db.Notification{TargetRole: db.RoleAdmin, Kind: db.KindAccessRequest,
+		Title: "New access request", Body: a.Username + " asks for access.", LinkTab: "admin"})
 	writeJSON(w, http.StatusCreated, viewAccount(a))
 }
 
