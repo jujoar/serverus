@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { api, errorText, type User } from './api'
+import Brand from './components/Brand'
 import BulkDeleteBanner from './components/BulkDeleteBanner'
 import ConnectModal from './components/ConnectModal'
 import ErrorBanner from './components/ErrorBanner'
+import Icon from './components/Icon'
 import NotificationBell from './components/NotificationBell'
 import { useMeshStatus } from './hooks/useMeshStatus'
 import { useNotifications } from './hooks/useNotifications'
@@ -56,31 +58,40 @@ export default function Shell({ user, restartRequired, onLogout }: Props) {
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-3xl flex-col">
-      <header className="flex items-center gap-3 p-4">
-        <h1 className="mr-auto text-xl font-bold">Serverus</h1>
-        <button className="btn-secondary shrink-0 px-3 text-sm" data-focusable aria-haspopup="dialog" onClick={() => setConnecting(true)}>
-          Phone / QR
+      <header className="flex items-center gap-2 border-b border-line p-3 sm:px-4">
+        <div className="mr-auto min-w-0">
+          <h1><Brand /></h1>
+          <p className="flex min-w-0 items-center gap-2 text-sm text-muted">
+            <span className="truncate">{user.username}</span>
+            <span className="badge">{user.role}</span>
+          </p>
+        </div>
+        <button className="btn-secondary size-11 min-h-11 shrink-0 px-0 text-sm sm:w-auto sm:px-3" data-focusable aria-label="Phone / QR" aria-haspopup="dialog" onClick={() => setConnecting(true)}>
+          <Icon name="phone" />
+          <span className="hidden sm:inline">Phone / QR</span>
         </button>
         <NotificationBell inbox={inbox} onNavigate={openLink} />
-        <span className="min-w-0 truncate">{user.username}</span>
-        <span className="badge">{user.role}</span>
-        <button className="btn-secondary" onClick={() => void logout()}>Log out</button>
+        <button className="icon-btn" data-focusable aria-label="Log out" title="Log out" onClick={() => void logout()}>
+          <Icon name="logout" />
+        </button>
       </header>
       {connecting && <ConnectModal onClose={() => setConnecting(false)} />}
 
-      <nav className="fixed inset-x-0 bottom-0 z-10 flex gap-1 border-t border-line bg-page p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:static sm:border-t-0 sm:border-b sm:px-4">
+      <nav className="fixed inset-x-0 bottom-0 z-10 flex gap-0.5 border-t border-line bg-page px-1 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] sm:static sm:gap-1 sm:border-t-0 sm:border-b sm:px-4 sm:py-2">
         {tabs.map((name) => (
           <button
             key={name}
-            className={`btn relative min-w-0 flex-1 px-0 text-xs sm:text-base ${tab === name ? 'bg-accent text-white' : 'text-muted hover:bg-surface hover:text-fg'}`}
+            className="relative flex min-h-14 min-w-0 flex-1 cursor-pointer flex-col items-center justify-center gap-1 rounded-md text-[0.625rem] font-semibold text-muted [--cutout:var(--bg)] hover:bg-surface hover:text-fg aria-[current=page]:bg-surface-hover aria-[current=page]:text-fg aria-[current=page]:shadow-[inset_0_-3px_0_var(--accent)] aria-[current=page]:[--cutout:var(--surface-hover)] sm:min-h-12 sm:text-sm"
+            data-focusable
             data-tab
             aria-current={tab === name ? 'page' : undefined}
             onClick={() => setTab(name)}
           >
+            <Icon name={name} className={`size-5 ${tab === name ? 'text-accent' : ''}`} />
             {name}
             {(pending[name] ?? 0) > 0 && (
               <>
-                <span className="alert-dot" aria-hidden />
+                <span className="alert-dot right-[calc(50%-1rem)]" aria-hidden />
                 <span className="sr-only"> (action needed)</span>
               </>
             )}

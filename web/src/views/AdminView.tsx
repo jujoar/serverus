@@ -19,9 +19,9 @@ export default function AdminView({ user, section, onSection, adminSongsPending,
   const pending: Partial<Record<AdminSection, number>> = { songs: adminSongsPending, access: adminAccessPending }
   return (
     <section className="flex flex-col gap-3">
-      <div className="flex gap-1" role="group" aria-label="Admin section">
+      <div className="segmented grid-cols-3" role="group" aria-label="Admin section">
         {SECTIONS.map(([id, label]) => (
-          <button key={id} className={`relative flex-1 text-sm ${section === id ? 'btn-primary' : 'btn-secondary'}`} data-focusable aria-pressed={section === id} onClick={() => onSection(id)}>
+          <button key={id} type="button" className="seg" data-focusable aria-pressed={section === id} onClick={() => onSection(id)}>
             {label}
             {(pending[id] ?? 0) > 0 && (
               <>

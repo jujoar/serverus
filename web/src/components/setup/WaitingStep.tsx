@@ -32,7 +32,10 @@ export default function WaitingStep({ form, finish, restart }: StepProps) {
   return (
     <>
       <p>Asked to join <strong>{form.pending?.network_name}</strong>.</p>
-      <p className="text-center font-mono text-5xl font-bold tracking-wider">{form.pending?.verification_code}</p>
+      <div className="lcd py-4 text-center">
+        <p className="eyebrow">Pairing code</p>
+        <p className="text-[clamp(2rem,11vw,3.25rem)] leading-tight font-bold tracking-[0.12em] break-all text-accent">{form.pending?.verification_code}</p>
+      </div>
       <p className="text-muted">On the admin's device, open Network and approve only if it shows this same code.</p>
       <p role="status" className="text-sm text-muted">Waiting for approval…</p>
       <ErrorBanner message={error} />

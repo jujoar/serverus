@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, errorText, type DownchartReport, type DownchartResult, type InstrumentReport, type Song } from '../api'
 import ErrorBanner from '../components/ErrorBanner'
+import Icon from '../components/Icon'
+import ModalHeader from '../components/ModalHeader'
 
 const list = (levels: string[]) => levels.join(', ') || 'none'
 const unique = (values: string[]) => [...new Set(values)]
@@ -15,7 +17,7 @@ function summary(result: DownchartResult) {
 
 function Instrument({ report }: { report: InstrumentReport }) {
   return (
-    <li>
+    <li className="rounded-md border border-line bg-page p-3">
       <strong className="capitalize">{report.instrument}</strong>
       {report.authored.length === 0 ? (
         <span className="text-muted">: not charted</span>
@@ -57,15 +59,16 @@ export default function DownchartDialog({ song, onClose, onChanged }: { song: So
   const missing = report?.files.some((f) => f.instruments.some((i) => i.missing.length > 0))
 
   return (
-    <dialog ref={ref} onClose={onClose} aria-labelledby="downchart-title" className="card m-auto max-h-[90dvh] w-[min(26rem,94vw)] overflow-y-auto text-fg backdrop:bg-page/80">
+    <dialog ref={ref} onClose={onClose} aria-labelledby="downchart-title" className="modal">
       <div className="flex flex-col gap-3">
-        <h2 id="downchart-title" className="text-lg font-semibold break-words">Generate difficulties: {song.title}</h2>
+        <ModalHeader id="downchart-title" title="Generate difficulties" onClose={() => ref.current?.close()} />
+        <p className="-mt-2 break-words text-muted">{song.title}</p>
         <ErrorBanner message={error} />
         {!report && !error && <p className="text-muted">Reading the chart…</p>}
         {report && !report.supported && <p className="text-warning">This chart is not supported: {report.reason}</p>}
         {report?.files.map((file) => (
           <div key={file.name}>
-            <p className="text-sm text-muted">{file.name}</p>
+            <p className="eyebrow mb-1 break-all normal-case">{file.name}</p>
             <ul className="flex flex-col gap-1">
               {file.instruments.map((i) => <Instrument key={i.instrument} report={i} />)}
             </ul>
@@ -76,14 +79,22 @@ export default function DownchartDialog({ song, onClose, onChanged }: { song: So
         {!done && report?.supported && !missing && <p className="text-success">Already full difficulty. There is nothing to generate.</p>}
         {!done && report?.read_only && <p className="text-warning">This node is read-only and cannot change songs.</p>}
         {!done && missing && !report?.read_only && (
-          <>
-            <p className="notice text-sm">This changes the chart file, so existing high scores for this song in Clone Hero may not carry over.</p>
-            <button type="button" data-focusable className="btn-primary" disabled={busy} onClick={() => void generate(report!.file_hash)}>
+          <div className="notice flex gap-3">
+            <Icon name="warning" className="size-5 text-warning" />
+            <p className="text-sm">
+              <strong className="block text-warning">High scores may reset</strong>
+              This changes the chart file, so existing high scores for this song in Clone Hero may not carry over.
+            </p>
+          </div>
+        )}
+        <div className="flex gap-2">
+          <button type="button" data-focusable className="btn-secondary flex-1" onClick={() => ref.current?.close()}>Close</button>
+          {!done && missing && !report?.read_only && (
+            <button type="button" data-focusable className="btn-primary flex-1" disabled={busy} onClick={() => void generate(report!.file_hash)}>
               {busy ? 'Generating…' : 'Generate'}
             </button>
-          </>
-        )}
-        <button type="button" data-focusable autoFocus className="btn-secondary" onClick={() => ref.current?.close()}>Close</button>
+          )}
+        </div>
       </div>
     </dialog>
   )

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { api } from '../api'
+import Brand from '../components/Brand'
 import ErrorBanner from '../components/ErrorBanner'
+import StepIndicator from '../components/setup/StepIndicator'
 import { setupSteps } from '../components/setup/steps'
 import { waitForNode } from '../hooks/useNodeSetup'
 import { useAction } from '../hooks/usePolled'
@@ -61,12 +63,16 @@ export default function SetupView({ onDone }: { onDone: () => Promise<void> }) {
   if (saved) label = form.result?.joinCode ? "I've saved my Join Code — Continue" : 'Continue'
 
   return (
-    <main className="mx-auto max-w-md p-4">
-      <h1 className="mb-3 text-2xl font-bold">Set up Serverus</h1>
-      <h2 ref={heading} tabIndex={-1} className="mb-2 text-muted">
-        Step {index + 1} of {steps.length} — <span className="font-semibold text-fg">{step.title}</span>
+    <main className="mx-auto flex min-h-dvh w-full max-w-lg flex-col justify-center gap-4 p-4">
+      <h1 className="flex flex-col items-center gap-2">
+        <Brand large />
+        <span className="eyebrow">Set up this device</span>
+      </h1>
+      <StepIndicator titles={steps.map((s) => s.title)} index={index} />
+      <h2 ref={heading} tabIndex={-1} className="text-xl font-bold">
+        <span className="sr-only">Step {index + 1} of {steps.length}: </span>
+        {step.title}
       </h2>
-      <progress className="meter mb-4" max={steps.length} value={index + 1} aria-hidden />
       <form onSubmit={onSubmit} className="card flex flex-col gap-4">
         <step.Body form={form} finish={finish} restart={() => setIndex(0)} />
         <ErrorBanner message={error} onDismiss={dismiss} />

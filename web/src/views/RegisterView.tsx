@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { api, errorText, type Role } from '../api'
+import AuthLayout from '../components/AuthLayout'
 import ErrorBanner from '../components/ErrorBanner'
 
 export default function RegisterView({ onBack }: { onBack: () => void }) {
@@ -25,8 +26,7 @@ export default function RegisterView({ onBack }: { onBack: () => void }) {
   }
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-4 p-4">
-      <h1 className="text-center text-2xl font-bold">Request access</h1>
+    <AuthLayout title="Request access">
       {sent ? (
         <div role="status" className="card flex flex-col gap-4 text-center">
           <p className="text-success">Request submitted. An admin will review and approve your account.</p>
@@ -36,15 +36,15 @@ export default function RegisterView({ onBack }: { onBack: () => void }) {
         <>
           <ErrorBanner message={error} onDismiss={() => setError('')} />
           <form onSubmit={submit} className="card flex flex-col gap-4">
-            <label>
+            <label className="field">
               Username
               <input className="input" required maxLength={32} autoComplete="username" autoCapitalize="none" value={username} onChange={(e) => setUsername(e.target.value)} />
             </label>
-            <label>
+            <label className="field">
               Password (8 to 128 characters)
               <input className="input" type="password" required minLength={8} maxLength={128} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
             </label>
-            <label>
+            <label className="field">
               Access level
               <select className="input" value={role} onChange={(e) => setRole(e.target.value as Role)}>
                 <option value="user">user</option>
@@ -52,10 +52,10 @@ export default function RegisterView({ onBack }: { onBack: () => void }) {
               </select>
             </label>
             <button className="btn-primary" disabled={busy}>{busy ? 'Sending…' : 'Submit request'}</button>
-            <button type="button" className="btn-secondary" onClick={onBack}>Back to Login</button>
+            <button type="button" className="btn-ghost text-sm" onClick={onBack}>Back to Login</button>
           </form>
         </>
       )}
-    </main>
+    </AuthLayout>
   )
 }

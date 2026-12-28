@@ -1,12 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" fill="#09090b"/>
+  <rect width="512" height="512" fill="#0b0d10"/>
   <!-- Three note lanes, inside the maskable safe zone -->
-  <g fill="#27272a">
+  <g fill="#1e242c">
     <rect x="138" y="112" width="28" height="288"/>
     <rect x="242" y="112" width="28" height="288"/>
     <rect x="346" y="112" width="28" height="288"/>
   </g>
   <circle cx="152" cy="320" r="44" fill="#34d399"/>
-  <circle cx="256" cy="192" r="44" fill="#7c3aed"/>
+  <circle cx="256" cy="192" r="44" fill="#2dd4bf"/>
   <circle cx="360" cy="272" r="44" fill="#fcd34d"/>
 </svg>

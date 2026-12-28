@@ -22,7 +22,7 @@ interface Props {
 export default function SyncModeCards({ value, disabled, onChange }: Props) {
   return (
     <div role="group" aria-label="Sync mode" className="flex flex-col gap-2">
-      <p>Sync mode</p>
+      <p className="text-sm font-semibold">Sync mode</p>
       {MODES.map((m) => (
         <button key={m.value} type="button" className="btn-toggle" aria-pressed={value === m.value} disabled={disabled} onClick={() => onChange(m.value)}>
           <strong className="block">{m.title}</strong>

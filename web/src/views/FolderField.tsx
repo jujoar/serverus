@@ -32,8 +32,8 @@ export default function FolderField({ label, value, onChange, defaults }: Props)
 
   return (
     <div className="flex flex-col gap-2">
-      <label htmlFor="songs-dir">{label}</label>
-      <div className="flex gap-2">
+      <label htmlFor="songs-dir" className="text-sm font-semibold">{label}</label>
+      <div className="flex flex-col gap-2 sm:flex-row">
         <input id="songs-dir" className="input" required placeholder="Full path to your songs folder" value={value} onChange={(e) => onChange(e.target.value)} />
         {defaults?.browse_supported && (
           <button type="button" className="btn-secondary whitespace-nowrap" disabled={browsing} onClick={() => void browse()}>
