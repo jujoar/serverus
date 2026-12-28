@@ -9,6 +9,7 @@ import (
 	"crypto/subtle"
 	"encoding/base64"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -26,6 +27,23 @@ const (
 )
 
 var b64 = base64.RawStdEncoding
+
+// Password length bounds in bytes; the upper one keeps hashing cheap.
+const (
+	MinPasswordBytes = 8
+	MaxPasswordBytes = 128
+)
+
+// ValidatePassword reports why password is not acceptable, or nil.
+func ValidatePassword(password string) error {
+	switch {
+	case len(password) < MinPasswordBytes:
+		return errors.New("password must have at least 8 bytes")
+	case len(password) > MaxPasswordBytes:
+		return errors.New("password must have at most 128 bytes")
+	}
+	return nil
+}
 
 // HashPassword returns "pbkdf2_sha256$<iters>$<salt_b64>$<hash_b64>".
 func HashPassword(password string) (string, error) {

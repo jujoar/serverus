@@ -36,6 +36,32 @@ func (d *DB) SetUserActive(ctx context.Context, id int64, active bool) error {
 	return d.changeUser(ctx, id, `UPDATE users SET active = ? WHERE id = ?`, active, id)
 }
 
+// ResetUserPassword sets a new password hash, re-enables the user and ends all of
+// their sessions. An unknown username gives an error wrapping sql.ErrNoRows.
+func (d *DB) ResetUserPassword(ctx context.Context, username, passwordHash string) error {
+	fail := func(err error) error { return fmt.Errorf("reset password of %q: %w", username, err) }
+	tx, err := d.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fail(err)
+	}
+	defer tx.Rollback()
+
+	var id int64
+	err = tx.QueryRowContext(ctx,
+		`UPDATE users SET password_hash = ?, active = 1 WHERE username = ? RETURNING id`,
+		passwordHash, username).Scan(&id)
+	if err != nil {
+		return fail(err)
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE user_id = ?`, id); err != nil {
+		return fail(err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fail(err)
+	}
+	return nil
+}
+
 // changeUser applies one statement to an existing user, rolling it back if it
 // removed the last active admin.
 func (d *DB) changeUser(ctx context.Context, id int64, query string, args ...any) error {

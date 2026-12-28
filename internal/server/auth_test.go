@@ -2,10 +2,12 @@ package server
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -41,10 +43,14 @@ func asAdmin(t *testing.T, store *db.DB, h http.Handler) http.Handler {
 	})
 }
 
+var lastIP atomic.Uint32
+
 func send(h http.Handler, method, url, token, body string) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(method, url, strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
-	req.RemoteAddr = "127.0.0.1:50000"
+	// A new loopback IP per request keeps unrelated tests under the rate limits.
+	n := lastIP.Add(1)
+	req.RemoteAddr = fmt.Sprintf("127.0.%d.%d:50000", n>>8&255, n&255)
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}

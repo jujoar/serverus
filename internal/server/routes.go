@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"time"
 )
 
 // routes registers the API. Each path also gets a method-less pattern that
@@ -24,10 +25,10 @@ func (s *server) routes() *http.ServeMux {
 	handle("POST", "/api/setup", s.setup)
 	handle("GET", "/api/setup/defaults", s.localSetup(s.setupDefaults))
 	handle("POST", "/api/setup/browse-folder", s.localSetup(s.browseFolder))
-	handle("POST", "/api/auth/login", s.login)
+	handle("POST", "/api/auth/login", s.rateLimit(newRateLimiter(10, time.Minute), s.login))
 	handle("POST", "/api/auth/logout", s.logout)
 	handle("GET", "/api/auth/me", s.RequireAuth(s.me))
-	handle("POST", "/api/auth/register", s.register)
+	handle("POST", "/api/auth/register", s.rateLimit(newRateLimiter(5, 10*time.Minute), s.register))
 	handle("GET", "/api/account-requests", s.RequireAdmin(s.listAccountRequests))
 	handle("POST", "/api/account-requests/{requestId}/approve", s.RequireAdmin(s.approveAccountRequest))
 	handle("POST", "/api/account-requests/{requestId}/deny", s.RequireAdmin(s.denyAccountRequest))

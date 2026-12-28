@@ -9,11 +9,15 @@ import (
 
 	"serverus/internal/config"
 	"serverus/internal/db"
+	"serverus/internal/diskspace"
 	"serverus/internal/downloader"
 	"serverus/internal/providers"
 )
 
 const maxRequestBody = 64 << 10
+
+// checkSpace is replaced in tests.
+var checkSpace = diskspace.CheckSpace
 
 // downloadView is db.Download with JSON names; the fields must stay identical.
 type downloadView struct {
@@ -123,6 +127,13 @@ func (s *server) enqueueDownload(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.provider(w, gameID, req.ProviderID)
 	if !ok {
 		return
+	}
+	if err := checkSpace(s.cfg.Server.SongsDirs[gameID], 0); diskspace.IsDiskFull(err) {
+		s.logger.Error("download rejected", "game_id", gameID, "err", err)
+		writeError(w, http.StatusInsufficientStorage, err.Error())
+		return
+	} else if err != nil {
+		s.logger.Warn("disk space check failed", "game_id", gameID, "err", err)
 	}
 	// The worker assigns the ID, status and timestamps.
 	d, err := s.worker.Enqueue(r.Context(), db.Download{

@@ -5,16 +5,17 @@ import (
 	"context"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"os"
-	"path/filepath"
-	"regexp"
 	"strings"
 	"sync"
 	"time"
 
+	"serverus/internal/diskspace"
 	"serverus/internal/sngmeta"
 )
 
@@ -23,7 +24,9 @@ type EnchorProvider struct {
 	SearchBaseURL string
 	FilesBaseURL  string
 	Client        *http.Client
-	saveMu        sync.Mutex // makes "pick a free name, then rename" one step
+	// CheckSpace guards the destination drive; nil skips the pre-flight check.
+	CheckSpace func(path string, requiredBytes uint64) error
+	saveMu     sync.Mutex // makes "pick a free name, then rename" one step
 }
 
 // NewEnchorProvider returns a provider pointed at the live service.
@@ -32,7 +35,8 @@ func NewEnchorProvider() *EnchorProvider {
 		SearchBaseURL: "https://api.enchor.us",
 		FilesBaseURL:  "https://files.enchor.us",
 		// Covers the whole body, so it must allow large charts with video.
-		Client: &http.Client{Timeout: 30 * time.Minute},
+		Client:     &http.Client{Timeout: 30 * time.Minute},
+		CheckSpace: diskspace.CheckSpace,
 	}
 }
 
@@ -95,8 +99,16 @@ func (e *EnchorProvider) Search(ctx context.Context, query string, page int) ([]
 	return results, nil
 }
 
-// Download saves the .sng for providerSongID (its md5) into destDir.
-func (e *EnchorProvider) Download(ctx context.Context, providerSongID, destDir string, onProgress ProgressFunc) (string, error) {
+// Download saves the .sng for providerSongID (its md5) into destDir. No partial
+// file is left behind, and a full drive gives diskspace.ErrInsufficientSpace.
+func (e *EnchorProvider) Download(ctx context.Context, providerSongID, destDir string, onProgress ProgressFunc) (path string, err error) {
+	// Registered first, so it runs after the temp file has been removed.
+	defer func() {
+		if diskspace.IsDiskFull(err) && !errors.Is(err, diskspace.ErrInsufficientSpace) {
+			err = fmt.Errorf("enchor download: %w while writing to %s, partial file removed: %w",
+				diskspace.ErrInsufficientSpace, destDir, err)
+		}
+	}()
 	if raw, err := hex.DecodeString(providerSongID); err != nil || len(raw) != 16 {
 		return "", fmt.Errorf("enchor download: invalid song id %q", providerSongID)
 	}
@@ -111,6 +123,16 @@ func (e *EnchorProvider) Download(ctx context.Context, providerSongID, destDir s
 	defer res.Body.Close()
 	if res.StatusCode != http.StatusOK {
 		return "", fmt.Errorf("enchor download: %s", res.Status)
+	}
+	if e.CheckSpace != nil {
+		// ContentLength is -1 when unknown; then only the safety margin is checked.
+		err := e.CheckSpace(destDir, uint64(max(res.ContentLength, 0)))
+		if diskspace.IsDiskFull(err) {
+			return "", fmt.Errorf("enchor download: %w", err)
+		}
+		if err != nil {
+			slog.Warn("disk space check failed, downloading anyway", "err", err)
+		}
 	}
 
 	tmp, err := os.CreateTemp(destDir, ".enchor-*.part")
@@ -139,67 +161,9 @@ func (e *EnchorProvider) Download(ctx context.Context, providerSongID, destDir s
 
 	e.saveMu.Lock()
 	defer e.saveMu.Unlock()
-	path := freePath(destDir, songFileName(meta, providerSongID))
+	path = freePath(destDir, songFileName(meta, providerSongID))
 	if err := os.Rename(tmp.Name(), path); err != nil {
 		return "", err
 	}
 	return path, nil
-}
-
-type progressReader struct {
-	r           io.Reader
-	done, total int64
-	last        int
-	report      ProgressFunc
-}
-
-func (p *progressReader) Read(b []byte) (int, error) {
-	n, err := p.r.Read(b)
-	p.done += int64(n)
-	if percent := int(p.done * 100 / p.total); percent != p.last {
-		p.last = percent
-		p.report(percent)
-	}
-	return n, err
-}
-
-var (
-	illegalChars = regexp.MustCompile(`[<>:"/\\|?*\x00-\x1f]`)
-	reservedName = regexp.MustCompile(`(?i)^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\.|$)`)
-)
-
-// songFileName builds a Windows-safe "Artist - Title (Charter).sng".
-func songFileName(meta map[string]string, fallback string) string {
-	name := fallback
-	if meta["name"] != "" {
-		name = meta["name"]
-		if meta["artist"] != "" {
-			name = meta["artist"] + " - " + name
-		}
-		if meta["charter"] != "" {
-			name += " (" + meta["charter"] + ")"
-		}
-	}
-	name = illegalChars.ReplaceAllString(sngmeta.StripTags(strings.ToValidUTF8(name, "_")), "_")
-	if runes := []rune(name); len(runes) > 120 {
-		name = string(runes[:120])
-	}
-	if name = strings.Trim(name, " ."); name == "" {
-		name = fallback
-	}
-	if reservedName.MatchString(name) {
-		name = "_" + name
-	}
-	return name + ".sng"
-}
-
-// freePath returns a path in dir that does not exist yet, adding " (2)", etc.
-func freePath(dir, name string) string {
-	path := filepath.Join(dir, name)
-	for i := 2; ; i++ {
-		if _, err := os.Lstat(path); err != nil {
-			return path // any real access problem is reported by the rename
-		}
-		path = filepath.Join(dir, fmt.Sprintf("%s (%d).sng", strings.TrimSuffix(name, ".sng"), i))
-	}
 }

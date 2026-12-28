@@ -15,8 +15,6 @@ import (
 // Upper bounds keep anonymous input, and the hashing of it, small.
 const (
 	maxUsernameRunes = 32
-	minPasswordBytes = 8
-	maxPasswordBytes = 128
 )
 
 // userView is the public form of db.User; it never carries the password hash.
@@ -42,10 +40,8 @@ func validCredentials(w http.ResponseWriter, username, password string) bool {
 		writeError(w, http.StatusBadRequest, "username must have at most 32 characters")
 	case strings.ContainsFunc(username, unicode.IsControl):
 		writeError(w, http.StatusBadRequest, "username must not contain control characters")
-	case len(password) < minPasswordBytes:
-		writeError(w, http.StatusBadRequest, "password must have at least 8 bytes")
-	case len(password) > maxPasswordBytes:
-		writeError(w, http.StatusBadRequest, "password must have at most 128 bytes")
+	case auth.ValidatePassword(password) != nil:
+		writeError(w, http.StatusBadRequest, auth.ValidatePassword(password).Error())
 	default:
 		return true
 	}

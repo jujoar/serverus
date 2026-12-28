@@ -28,9 +28,17 @@ const shutdownTimeout = 10 * time.Second
 func main() {
 	configPath := flag.String("config", "config.json", "path to the config file")
 	dbPath := flag.String("db", "serverus.db", "path to the SQLite database")
+	reset := flag.Bool("reset-password", false, "set a new password for -user, then exit")
+	username := flag.String("user", "", "username for -reset-password")
 	flag.Parse()
 
-	if err := run(*configPath, *dbPath); err != nil {
+	var err error
+	if *reset {
+		err = resetPassword(context.Background(), *dbPath, *username, os.Stdin, os.Stdout)
+	} else {
+		err = run(*configPath, *dbPath)
+	}
+	if err != nil {
 		fmt.Fprintf(os.Stderr, "serverus: %v\n", err)
 		os.Exit(1)
 	}
