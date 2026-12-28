@@ -3,6 +3,7 @@ package server
 
 import (
 	"encoding/json"
+	"io/fs"
 	"log/slog"
 	"maps"
 	"net/http"
@@ -39,6 +40,7 @@ type server struct {
 	outbound    *outboundJoin // this node's own request to join; guarded by setupMu
 	port        int           // listening port; 0: as configured
 	port80      bool          // port 80 leads to this server
+	ui          fs.FS         // the built web app; nil serves the API only
 }
 
 type manifestSong struct {

@@ -94,8 +94,6 @@ func (s *server) routes() *http.ServeMux {
 			writeError(w, http.StatusMethodNotAllowed, "method not allowed")
 		})
 	}
-	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		writeError(w, http.StatusNotFound, "not found")
-	})
+	mux.HandleFunc("/", s.fallback)
 	return mux
 }

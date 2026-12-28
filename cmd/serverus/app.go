@@ -15,6 +15,7 @@ import (
 	"serverus/internal/providers"
 	"serverus/internal/server"
 	"serverus/internal/syncer"
+	"serverus/web"
 )
 
 // app is what outlives a reload of the node.
@@ -75,7 +76,7 @@ func (a *app) runNode(ctx context.Context, cfg *config.Config) (reload bool, err
 		server.WithDownloads(a.registry, worker), server.WithLogger(a.logger),
 		server.WithConfigPath(a.configPath), server.WithSyncer(sy),
 		server.WithDiscovery(lan), server.WithReload(requestReload),
-		server.WithAccess(port, port80)))
+		server.WithAccess(port, port80), server.WithUI(web.Dist())))
 	return reloading.Load() && ctx.Err() == nil, err
 }
 
