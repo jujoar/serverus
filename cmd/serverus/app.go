@@ -24,6 +24,7 @@ type app struct {
 	store      *db.DB
 	logger     *slog.Logger
 	registry   *providers.Registry
+	browse     func(string) // cleared once used, so a reload opens no new tab
 }
 
 // runNode serves cfg until ctx is canceled, or until setup asks for a reload of
@@ -73,6 +74,11 @@ func (a *app) runNode(ctx context.Context, cfg *config.Config) (reload bool, err
 	}
 
 	slog.Info("listening", "url", displayURL(cfg.Server.Host, ln.Addr()))
+	// The listener is already bound, so the browser can connect right away.
+	if a.browse != nil {
+		a.browse(displayURL(cfg.Server.Host, ln.Addr()))
+		a.browse = nil
+	}
 	err = serve(nodeCtx, ln, server.New(cfg, a.store,
 		server.WithDownloads(a.registry, worker), server.WithLogger(a.logger),
 		server.WithConfigPath(a.configPath), server.WithSyncer(sy),

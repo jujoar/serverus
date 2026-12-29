@@ -27,13 +27,18 @@ func main() {
 	dbPath := flag.String("db", "serverus.db", "path to the SQLite database")
 	reset := flag.Bool("reset-password", false, "set a new password for -user, then exit")
 	username := flag.String("user", "", "username for -reset-password")
+	noBrowser := flag.Bool("no-browser", false, "do not open the browser on startup")
 	flag.Parse()
 
 	var err error
 	if *reset {
 		err = resetPassword(context.Background(), *dbPath, *username, os.Stdin, os.Stdout)
 	} else {
-		err = run(*configPath, *dbPath)
+		browse := openBrowser
+		if *noBrowser {
+			browse = nil
+		}
+		err = run(*configPath, *dbPath, browse)
 	}
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "serverus: %v\n", err)
@@ -41,11 +46,18 @@ func main() {
 	}
 }
 
-func run(configPath, dbPath string) (err error) {
+// run serves until interrupted. A nil browse leaves the browser alone.
+func run(configPath, dbPath string, browse func(string)) (err error) {
 	cfg, err := loadConfig(configPath)
 	if err != nil {
 		return err
 	}
+	// Checked first, so a second launch leaves the log and database alone.
+	running, release := alreadyRunning(cfg.Server.Host, cfg.Server.Port, browse, os.Stdout)
+	if running {
+		return nil
+	}
+	defer release()
 
 	logger, logFile, err := logging.New(cfg.LogLevel, cfg.LogFilePath(), logging.DefaultMaxBytes)
 	if err != nil {
@@ -73,7 +85,7 @@ func run(configPath, dbPath string) (err error) {
 	registry := providers.NewRegistry()
 	registry.Register(providers.NewEnchorProvider())
 
-	node := &app{configPath: configPath, store: store, logger: logger, registry: registry}
+	node := &app{configPath: configPath, store: store, logger: logger, registry: registry, browse: browse}
 	for {
 		reload, err := node.runNode(ctx, cfg)
 		if err != nil || !reload {

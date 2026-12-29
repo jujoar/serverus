@@ -12,3 +12,8 @@ skills-lock.json
 web/node_modules/
 web/dist/*
 !web/dist/.gitkeep
+
+# Release builds
+/dist/
+
+.agents/

@@ -1,5 +1,8 @@
 # AGENTS.md — Serverus
 
+## Status
+**v1.0 complete** (Phases 1–4, plus the downcharter from Phase 5). Planned work is in the v1.1 Backlog below. Build releases with `scripts/build.ps1`; icons and Windows metadata come from `scripts/genassets`.
+
 ## Project Vision
 **Serverus** is a self-hosted, single-binary platform (*source of truth*) to manage, request, and synchronize rhythm game song libraries across multiple devices.
 - **Initial game (MVP):** Clone Hero (`game_id = "clone-hero"`).
@@ -9,16 +12,15 @@
 - **Single Executable (`serverus.exe`):** One binary runs every node, with the React UI embedded via `//go:embed`. There is no separate server or client role: all nodes in a network are equal peers.
 - **Prerequisite Recommendation:** Recommend installing and launching Clone Hero at least once before running Serverus so the game generates its configuration (`settings.ini`) and data directories for automatic detection.
 - **Zero-config Setup Wizard:** Configuration is stored in `config.json` (with optional `.env`/env overrides for development).
-  - If `config.json` is missing (`mode: "unconfigured"`), launching Serverus starts a local HTTP server and opens the browser to `/setup`, letting the user **Create Network** (new network, first admin, Join Code) or **Join Network** (paste a Join Code), then pick from auto-detected Clone Hero song folders (reading `settings.ini`, Windows Registry, `PlayerData\Songs`, and standard `Documents` paths) or browse via the modern native OS Explorer folder picker (`IFileOpenDialog` / `FOS_PICKFOLDERS` on Windows).
+  - If `config.json` is missing (`mode: "unconfigured"`), launching Serverus starts a local HTTP server and opens it in the default browser (`--no-browser` to skip), letting the user **Create Network** (new network, first admin, Join Code) or **Join Network** (paste a Join Code), then pick from auto-detected Clone Hero song folders (reading `settings.ini`, Windows Registry, `PlayerData\Songs`, and standard `Documents` paths) or browse via the modern native OS Explorer folder picker (`IFileOpenDialog` / `FOS_PICKFOLDERS` on Windows).
   - Each node chooses its own `sync_mode`: `read_write` (default; publishes and receives changes) or `read_only` (mirror; receives changes and never publishes its own).
   - Peers are found by LAN auto-discovery or added manually by address (VPN / NordVPN Meshnet). Joining works online, or offline by pre-linking so the node syncs when a peer becomes reachable.
-  - Once configured, subsequent launches start directly in the saved mode. (The wizard still offers the earlier Server/Client choice until Phase 4 replaces it.)
-- **Same-Machine Optimization:** A node running on the PC used to play points its `clone-hero` songs directory directly at the game's `Songs` folder, so no second copy of the library is needed.
+  - Once configured, subsequent launches start directly in the saved mode.- **Same-Machine Optimization:** A node running on the PC used to play points its `clone-hero` songs directory directly at the game's `Songs` folder, so no second copy of the library is needed.
 
 ---
 
 ## Tech Stack
-- **Backend & Sync Client (Go 1.23+):**
+- **Backend & Sync Client (Go 1.26+):**
   - Standard library first: `net/http` (using Go 1.22+ method/path routing), `crypto/sha256`, `encoding/json`, `embed`, `log/slog`, `testing`.
   - Database: SQLite via pure-Go driver `modernc.org/sqlite` (no CGO/C++ compiler required on Windows).
 - **Frontend (`web/`):** React + Vite + TypeScript + Tailwind CSS (mobile-first PWA + keyboard/Xbox gamepad navigation via browser Gamepad API for handheld PCs, plus local `/setup` and client status views), built into static files and embedded into the Go binary for release builds.
@@ -60,11 +62,20 @@
 - [x] **Phase 1 (Server Core & Config):** Go module setup (`go.mod`), `config.json` loader/state (`unconfigured` / `server` / `client`), SQLite setup (`modernc.org/sqlite`) with embedded `001_init.sql` (`songs` and `downloads` tables with `game_id`), `clone-hero` directory scanner (supporting `.sng` files and song folders with SHA-256 hashing), and `net/http` endpoints `GET /api/health`, `GET /api/config/status`, and `GET /api/games/{gameId}/manifest` with `go test ./...`.
 - [x] **Phase 2 (Providers & Download Queue):** `SongProvider` interface, `EnchorProvider` (`enchor.us`), search endpoint, async goroutine download worker with SQLite queue and progress reporting, song file download endpoint for clients, plus structured logging (`log/slog`) with rotating file output and HTTP/worker panic recovery.
 - [x] **Phase 3 (Users, Mobile Web App & Setup Wizard):** Migration `002` for `users` (`admin` / `user`), `song_requests` (`pending` / `approved` / `denied`), and `play_history` (`game_id`, `song_id`, `device_name`, `played_at`). First `admin` created in `/setup` with Clone Hero auto-detection (`settings.ini`, Windows Registry, `PlayerData\Songs`, `Documents` paths, recommending installing/running the game first) and modern native Windows Explorer folder picker (`IFileOpenDialog` / `FOS_PICKFOLDERS`). `user` can browse, search, view recently played, and submit song requests; `admin` can approve/deny requests (enqueuing downloads), download directly, delete songs (disk + DB, including from recently played), trigger rescans, and manage users. Visitors can self-register an account request, which an `admin` approves (optionally overriding the requested role) or denies. Add `POST/GET /api/games/{gameId}/plays` and local `currentsong.txt` watcher for Server + Local Play mode. Decoupled, theme-tokenized React + Vite + Tailwind UI (`web/`) covering `/setup`, mobile song browser/requests, recently played by device, admin moderation, download queue status, and Xbox gamepad navigation (`navigator.getGamepads()`: D-pad/stick focus, `A` confirm, `B` back, `LB`/`RB` tabs, `X` quick delete with confirmation, contextual button-hint footer when a gamepad is active).
-- [ ] **Phase 4 (Active — Decentralized Mesh P2P, Reliability & Single-Binary Build):**
+- [x] **Phase 4 (Decentralized Mesh P2P, Reliability & Single-Binary Build):**
   - **Equal peer nodes:** no master server. Each node has its own `sync_mode`, `read_write` (default) or `read_only` (mirror: receives changes, never publishes its own), clearly explained in the UI. Nodes join with a shared **Join Code** (`network_id` + `network_key`); all peer-to-peer requests are HMAC-signed.
   - **Discovery:** LAN UDP auto-discovery plus manual peer addresses for VPN/internet (NordVPN Meshnet), supporting both online join and offline pre-linking.
   - **Full cluster sync:** UUID `sync_id` + `updated_at` + `tombstones` for songs, users, requests, play history, and internal in-app notifications. Song files are transferred with SHA-256 verification; matching songs are not downloaded again.
   - **Deletion propagation** (including manual folder/file deletes in OS Explorer) with a **bulk-delete safety brake:** if >= 5 songs disappear in a single scan/batch, pause propagation and prompt the admin in the UI to confirm or to restore from peers.
   - **Reliability:** `internal/diskspace` (256 MiB safety margin, `507` / disk-full cleanup, pause sync while a drive is full), login and registration rate limiting, `--reset-password` CLI recovery, and an in-app notification center (admin and user alerts).
-  - **Packaging:** single-instance detection, auto-open browser on startup, `--app` / `--kiosk` frameless launcher flag (for handheld launchers like Scarlett, with Serverus still running in the background), optional `device_name` and `currentsong.txt` watcher on any node, and a build script embedding `web/dist` via `//go:embed` into a standalone `serverus.exe`.
-- [ ] **Phase 5+ (Expansion):** `beat-saber` provider (BeatSaver), remote access guide (NordVPN Meshnet / Cloudflare Tunnel), custom backgrounds manager (direct URLs/uploads + optional `yt-dlp` adapter for YouTube placing assets into Clone Hero's `Custom\Video Backgrounds` and `Custom\Image Backgrounds` and syncing `Custom\`), optional external webhook alerts (Discord / ntfy.sh), optional Discord bot integration (letting members of a Discord server request songs without a Serverus account), optional OAuth/SMTP if ever needed, and optional local EMHX downcharter (`internal/downcharter`) to detect missing difficulties on download and generate Easy/Medium/Hard charts (verifying upstream license compatibility or using a clean-room Go implementation, crediting `IagoHale/EMHX-downcharter-generator`).
+  - **Packaging:** optional `device_name` and `currentsong.txt` watcher on any node, and `scripts/build.ps1` embedding `web/dist` via `//go:embed` into a standalone `dist/Serverus.exe` with icon and version info. On Windows, startup opens the browser (`--no-browser` to skip) and a second launch reopens the running instance. (`--app` / `--kiosk` did not ship in v1.0; see the v1.1 Backlog.)
+- [ ] **Phase 5+ (Expansion):** `beat-saber` provider (BeatSaver), remote access guide (NordVPN Meshnet / Cloudflare Tunnel), custom backgrounds manager (direct URLs/uploads + optional `yt-dlp` adapter for YouTube placing assets into Clone Hero's `Custom\Video Backgrounds` and `Custom\Image Backgrounds` and syncing `Custom\`), optional external webhook alerts (Discord / ntfy.sh), optional Discord bot integration (letting members of a Discord server request songs without a Serverus account), optional OAuth/SMTP if ever needed, and optional local EMHX downcharter (`internal/downcharter`) to detect missing difficulties on download and generate Easy/Medium/Hard charts (verifying upstream license compatibility or using a clean-room Go implementation, crediting `IagoHale/EMHX-downcharter-generator`). The downcharter shipped in v1.0.
+
+---
+
+## v1.1 Backlog
+- User-selectable UI themes (Light / Dark / additional dark studio variants) in the Account Menu.
+- Download cancellation and live download speed metrics.
+- Peer latency display in Network.
+- Instrument / difficulty badges in Search results.
+- `--app` / `--kiosk` frameless launcher flag (for handheld launchers such as Scarlett, with Serverus still running in the background).
