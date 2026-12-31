@@ -1,7 +1,7 @@
 # AGENTS.md — Serverus
 
 ## Status
-**v1.2.0 complete** (v1.0: Phases 1–4 plus the downcharter from Phase 5; v1.1 and v1.2: see the Future Roadmap), pending a manual pass with a real screen reader and a physical Xbox pad. **v1.3 Phase 1** (auto-update and Recycle Bin deletion) and **Phase 2A** (batch downloads, download link resolver, `.zip`/`.sng` import) are done on `release/v1.3`, unreleased. Planned work is in the Future Roadmap below. Build releases with `scripts/build.ps1` (which also writes `dist/SHA256SUMS.txt`); icons, installer images, the social preview and Windows metadata come from `scripts/genassets`.
+**v1.2.0 complete** (v1.0: Phases 1–4 plus the downcharter from Phase 5; v1.1 and v1.2: see the Future Roadmap), pending a manual pass with a real screen reader and a physical Xbox pad. **v1.3 Phase 1** (auto-update and Recycle Bin deletion) **Phase 2A** (batch downloads, download link resolver, `.zip`/`.sng` import) and **Phase 2B** (opt-in RhythmVerse search, Spotify playlist import) are done on `release/v1.3`, unreleased. Planned work is in the Future Roadmap below. Build releases with `scripts/build.ps1` (which also writes `dist/SHA256SUMS.txt`); icons, installer images, the social preview and Windows metadata come from `scripts/genassets`.
 
 ## Project Vision
 **Serverus** is a self-hosted, single-binary platform (*source of truth*) to manage, request, and synchronize rhythm game song libraries across multiple devices.
@@ -134,14 +134,25 @@
   - **Batch downloads** (admins): `POST /api/games/{gameId}/batch-downloads`, 1–200 songs, each reported `queued`, `skipped` (`duplicate`, `already_queued`, `in_library` for that very chart) or `failed`. A checkbox per result, `All`, and a bar that sticks to the top. The default download list keeps every queued or running job, however old.
   - **Import** (admins): `POST /api/games/{gameId}/library/import`, multipart, up to 20 files, with the `X-Serverus-Upload` header so that another site cannot post it. Charts the library already has (same hash) are not added again; the rest are scanned at once and sync like any song. An update waits for a running import. UI: drop files on Library or Downloads, or `Import files`. A browser opens no file dialog for a gamepad press, so the app says to use touch, mouse or keyboard.
   - **Gamepad:** `Y` goes through what floats over the page: player, import notices, stuck batch bar.
-- **Sources (Phase 2B):**
-  - **RhythmVerse as a coexisting, optional provider:** `enchor.us` stays the primary provider, on by default and always available. RhythmVerse is opt-in and live, switched on and off in Settings, which says plainly that it uses unofficial endpoints. Both sit behind `internal/providers/`, with a source selector (`enchor.us` / `RhythmVerse` / `Both`) and live deduplication of results. A RhythmVerse outage never breaks `enchor.us`. Never redistribute a snapshot of its catalog. Its downloads use the Phase 2A resolver and set `direct_download`.
+- **Sources (done, v1.3 Phase 2B):** With the Go standard library only.
+  - **RhythmVerse** (`internal/providers/rhythmverse*.go`): optional, live and off by default; `enchor.us` stays primary and always available. Admins switch it on per node in Settings → Search sources (`GET`/`PATCH /api/node/sources`, `rhythmverse_search` in `config.json`, not synced). A disabled source is refused for search, download, batch and request approval.
+    - **Endpoint:** unofficial, `POST https://rhythmverse.co/api/all/songfiles/search/live` (form fields; 25 per page; text of at least 3 characters). There is no public contract, and the site's `robots.txt` disallows automated crawling: query it only when a user searches, one page at a time, at least 500 ms apart, with a 10 s timeout. **Never crawl it, cache its catalog or ship a snapshot of it.**
+    - **Filters:** the text, difficulty, intensity (its rating minus 1), length and year filters are applied to each page after it arrives. Drum type and chart features other than Vocals are not supported: it is then left out with a warning.
+    - **Downloads:** `direct_download` needs a host the Phase 2A resolver can fetch, a Clone Hero or Phase Shift chart and a `.zip` or `.sng` file. Anything else (MEGA, MediaFire, folders, `.rb3con`, `.rar`, `.7z`, Rock Band formats) is manual: the card links to the page, batch downloads skip it, and it cannot be downloaded or requested. No third-party audio preview: a row plays only the library's own copy.
+    - **Song IDs** are signed and self-contained (key derived from the network key), so no URL sent by a client is ever fetched and no table is needed.
+  - **Both sources** (`provider=all`, `internal/server/search_all.go`): searched at the same time. A failure of RhythmVerse becomes a warning beside the `enchor.us` results. Duplicates share `match_key` (normalized artist, title, charter, each instrument's levels and intensity, and expert-only), and the `enchor.us` chart wins; a chart with any of these unknown is never merged (`internal/providers/match.go`, `merge.go`). The source selector (`enchor.us` / `RhythmVerse` / `Both`) is kept in each browser and defaults to `Both`.
+  - **Spotify playlist import** (admins): public playlists only, read from `open.spotify.com/embed/playlist/{id}` (`__NEXT_DATA__`, about 100 tracks; `internal/spotify`), with no OAuth, secrets or third-party relay (never CHM's Cloudflare Worker). Only that host is accepted, redirects are not followed and the page is capped at 4 MiB. `POST /api/games/{gameId}/spotify/playlist` lists the tracks, and `.../spotify/match` looks up one: one at a time server-wide, 750 ms apart. The browser waits and retries on 429, stops after 3 failures in a row, and queues the picked charts through `batch-downloads`.
+  - Spotify may change its embed page at any time, which shows as `spotify_format`.
   - The provider layer stays open to future optional external tools installed by the user (such as Onyx). GPL/LGPL binaries are never bundled.
-  - **Spotify Playlist Import (optional):** public playlists only, read from the embed page directly; never through CHM's Cloudflare Worker.
 - **Library Doctor (Phase 3):**
   - **Duplicates:** a comparator, with "All extra copies".
   - **Broken Songs:** detected by Serverus itself, without `badsongs.txt`.
   - **`song.ini` editor.**
+
+### v1.3 Release Wrap-Up
+- [ ] **Release notes** (`.github/workflows/release.yml`): take curated notes from the `CHANGELOG.md` section matching the tag, falling back to the commit messages since the previous tag, grouped. Follow them with the Downloads & Verification block and a single `Full Changelog` link, so that draft releases and the in-app "What's New" modal are readable even without pull requests.
+- [ ] **Credits** (Rule 9): add RhythmVerse to **Credits & Inspirations** in `README.md`.
+- [ ] **Version:** bump to 1.3.0 (see Packaging under v1.1 for the files).
 
 ### v1.4 — Setlists, Launcher, YARG & Score Cards
 - **Native Clone Hero Setlists:** read and write the game's setlist format (header `EA EC 33 01`).

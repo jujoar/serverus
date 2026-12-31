@@ -29,6 +29,9 @@ const (
 	reasonInvalid   = "invalid"
 	reasonProvider  = "unknown_provider"
 	reasonError     = "error"
+	reasonDisabled  = "provider_disabled"
+	reasonManual    = "manual"    // only a person can download it
+	reasonStale     = "stale"     // search again
 )
 
 type batchItem struct {
@@ -108,6 +111,19 @@ func (s *server) enqueueBatch(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		out.ProviderID = p.ProviderID()
+		if !s.enabled(p) {
+			out.Reason = reasonDisabled
+			continue
+		}
+		if checker, ok := p.(providers.Checker); ok {
+			if err := checker.Check(item.ProviderSongID); errors.Is(err, providers.ErrManualDownload) {
+				out.Status, out.Reason = batchSkipped, reasonManual
+				continue
+			} else if err != nil {
+				out.Reason = reasonStale
+				continue
+			}
+		}
 		if key := [2]string{out.ProviderID, item.ProviderSongID}; seen[key] {
 			out.Status, out.Reason = batchSkipped, reasonDuplicate
 			continue
@@ -164,9 +180,9 @@ func (s *server) enqueueBatch(w http.ResponseWriter, r *http.Request) {
 func (s *server) ownedCharts(r *http.Request, gameID, providerID string, items []batchItem) (map[string]bool, error) {
 	asResults := make([]providers.SearchResult, len(items))
 	for i, item := range items {
-		asResults[i] = providers.SearchResult{ProviderSongID: item.ProviderSongID, Title: item.Title, Artist: item.Artist}
+		asResults[i] = providers.SearchResult{ProviderID: providerID, ProviderSongID: item.ProviderSongID, Title: item.Title, Artist: item.Artist}
 	}
-	marked, err := s.markOwned(r.Context(), gameID, providerID, asResults)
+	marked, err := s.markOwned(r.Context(), gameID, asResults)
 	if err != nil {
 		return nil, err
 	}

@@ -57,7 +57,7 @@ export interface ScanStatus {
 
 export interface ChartTrack {
   difficulty: string
-  notes: number
+  notes?: number // absent if the provider does not tell
   avg_nps?: number
   max_nps?: number
 }
@@ -99,11 +99,15 @@ export interface SearchResult {
   owned: '' | 'exact' | 'song' // this chart was downloaded here, or the library has the song
   direct_download: boolean // it can be fetched without a person
   download_host?: string // where it is, such as MEGA
+  manual_format?: string // why it is manual even from a direct host, such as .rar
+  external_url?: string // where a person can get a manual one
+  match_key?: string // equal charts of two sources share it; only in merged results
+  local_song_id?: number // the library song of an owned one, to play
 }
 
 /** What became of each song of a batch download. */
 export interface BatchReply {
-  results: { status: 'queued' | 'skipped' | 'failed'; reason?: 'duplicate' | 'already_queued' | 'in_library' | 'invalid' | 'unknown_provider' | 'error' }[]
+  results: { status: 'queued' | 'skipped' | 'failed'; reason?: 'duplicate' | 'already_queued' | 'in_library' | 'manual' | 'stale' | 'provider_disabled' | 'invalid' | 'unknown_provider' | 'error' }[]
 }
 
 /** What became of one imported file. */
@@ -135,8 +139,41 @@ export interface LaunchSetting {
   supported: boolean
 }
 
+/** Where a search looks: enchor.us, RhythmVerse or both. */
+export type Source = 'enchor' | 'rhythmverse' | 'all'
+
+/** The optional sources an admin turned on for this node. */
+export interface Sources {
+  rhythmverse: boolean
+}
+
+/** Why a source's results are missing; the search itself worked. */
+export interface SourceWarning {
+  provider_id: string
+  code: string
+}
+
+export interface SpotifyTrack {
+  title: string
+  artist: string
+  artists: string[]
+  duration_ms?: number
+  in_library: boolean
+}
+
+export interface SpotifyPlaylist {
+  title: string
+  tracks: SpotifyTrack[]
+}
+
+export interface SpotifyMatch {
+  candidates: SearchResult[]
+  warnings: SourceWarning[]
+}
+
 export interface SearchResponse {
   results: SearchResult[]
+  warnings?: SourceWarning[]
   page: number
   has_more: boolean
   keyword: '' | 'title' | 'ignored' // what the keyword matched, if filters limit it

@@ -77,6 +77,8 @@ type Config struct {
 	DeleteMode string `json:"delete_mode,omitempty"`
 	// DisableUpdateCheck stops the automatic check for new releases.
 	DisableUpdateCheck bool `json:"disable_update_check,omitempty"`
+	// RhythmVerse offers searching rhythmverse.co, whose endpoints are unofficial.
+	RhythmVerse bool `json:"rhythmverse_search,omitempty"`
 
 	LogLevel string  `json:"log_level,omitempty"` // debug, info, warn or error
 	LogFile  *string `json:"log_file,omitempty"`  // nil: default; "": no file

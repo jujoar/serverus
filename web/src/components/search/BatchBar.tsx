@@ -1,9 +1,7 @@
 import { useEffect, useRef } from 'react'
-import type { Outcome } from '../../hooks/useBatch'
+import { describeOutcome, type Outcome } from '../../hooks/useBatch'
 import { t } from '../../i18n'
 import Icon from '../Icon'
-
-const SENTENCES = [['queued', 'batch.queued'], ['alreadyQueued', 'batch.alreadyQueued'], ['inLibrary', 'batch.inLibrary'], ['failed', 'batch.failed']] as const
 
 interface Props {
   count: number
@@ -35,7 +33,7 @@ export default function BatchBar({ count, busy, outcome, onDownload, onClear }: 
       <p role="status" className="min-w-0 flex-1 basis-full px-1 text-sm font-semibold break-words sm:basis-0 sm:text-base">
         {count > 0
           ? t('batch.selected', { count })
-          : outcome && SENTENCES.filter(([key]) => outcome[key] > 0).map(([key, text]) => t(text, { count: outcome[key] })).join(' ')}
+          : outcome && describeOutcome(outcome)}
       </p>
       {count > 0 && (
         <>

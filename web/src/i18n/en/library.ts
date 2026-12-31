@@ -23,10 +23,10 @@ export default {
   'scan.reading': 'Reading library…',
   'scan.progress': 'Indexing progress',
 
-  'search.label': 'Search enchor.us',
+  'search.label': 'Search {source}',
   'search.button': 'Search',
   'search.searching': 'Searching…',
-  'search.searchingProvider': 'Searching enchor.us…',
+  'search.searchingProvider': 'Searching {source}…',
   'search.results': '{count} results',
   'search.results_one': '{count} result',
   'search.noResults': 'No results.',
@@ -177,7 +177,7 @@ export default {
   'search.keyword.ignored': 'The search box was not used: with these filters it only matches titles, and Title is already set.',
   'search.loadMore': 'Load more',
   'search.loadingMore': 'Loading…',
-  'search.error.busy': 'enchor.us is busy. Wait a few seconds and try again.',
+  'search.error.busy': '{source} is busy. Wait a few seconds and try again.',
   'search.error.timeout': 'The search took too long. Narrow the filters and try again.',
   'search.error.range': '{field}: the minimum is above the maximum.',
 

@@ -14,6 +14,7 @@ type Live struct {
 	DeleteMode string
 	// DisableUpdateCheck stops the automatic check for new releases.
 	DisableUpdateCheck bool
+	RhythmVerse        bool
 	Peers              []string
 }
 
@@ -25,7 +26,8 @@ func (cfg *Config) Live() Live {
 	liveMu.RLock()
 	defer liveMu.RUnlock()
 	return Live{NodeName: cfg.NodeName, SyncMode: cfg.EffectiveSyncMode(), LaunchMode: cfg.LaunchMode,
-		DeleteMode: cfg.DeleteMode, DisableUpdateCheck: cfg.DisableUpdateCheck, Peers: slices.Clone(cfg.Peers)}
+		DeleteMode: cfg.DeleteMode, DisableUpdateCheck: cfg.DisableUpdateCheck,
+		RhythmVerse: cfg.RhythmVerse, Peers: slices.Clone(cfg.Peers)}
 }
 
 // SetLive replaces the changeable settings of a running node.
@@ -34,4 +36,5 @@ func (cfg *Config) SetLive(l Live) {
 	defer liveMu.Unlock()
 	cfg.NodeName, cfg.SyncMode, cfg.LaunchMode, cfg.Peers = l.NodeName, l.SyncMode, l.LaunchMode, slices.Clone(l.Peers)
 	cfg.DeleteMode, cfg.DisableUpdateCheck = l.DeleteMode, l.DisableUpdateCheck
+	cfg.RhythmVerse = l.RhythmVerse
 }

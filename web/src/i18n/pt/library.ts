@@ -24,10 +24,10 @@ const pt: Record<keyof typeof en, string> = {
   'scan.reading': 'Lendo a biblioteca…',
   'scan.progress': 'Progresso da indexação',
 
-  'search.label': 'Buscar no enchor.us',
+  'search.label': 'Buscar no {source}',
   'search.button': 'Buscar',
   'search.searching': 'Buscando…',
-  'search.searchingProvider': 'Buscando no enchor.us…',
+  'search.searchingProvider': 'Buscando no {source}…',
   'search.results': '{count} resultados',
   'search.results_one': '{count} resultado',
   'search.noResults': 'Nenhum resultado.',
@@ -178,7 +178,7 @@ const pt: Record<keyof typeof en, string> = {
   'search.keyword.ignored': 'A caixa de busca não foi usada: com estes filtros ela só corresponde a títulos, e Título já está preenchido.',
   'search.loadMore': 'Carregar mais',
   'search.loadingMore': 'Carregando…',
-  'search.error.busy': 'O enchor.us está ocupado. Aguarde alguns segundos e tente de novo.',
+  'search.error.busy': '{source} está ocupado. Aguarde alguns segundos e tente de novo.',
   'search.error.timeout': 'A busca demorou demais. Refine os filtros e tente de novo.',
   'search.error.range': '{field}: o mínimo é maior que o máximo.',
 

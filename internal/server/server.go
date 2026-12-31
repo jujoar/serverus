@@ -10,12 +10,14 @@ import (
 	"slices"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"serverus/internal/config"
 	"serverus/internal/db"
 	"serverus/internal/downloader"
 	"serverus/internal/mesh"
 	"serverus/internal/providers"
+	"serverus/internal/spotify"
 	"serverus/internal/updater"
 )
 
@@ -46,6 +48,9 @@ type server struct {
 	sending     atomic.Int32     // songs being sent to peers
 	importing   atomic.Int32     // uploads being added to the library
 	importMu    sync.Mutex       // held while an upload is checked and added
+	spotify     *spotify.Client  // reads playlists to import
+	matchTurn   chan struct{}    // held by the one match search at a time
+	lastMatch   time.Time        // when the last one ended
 }
 
 // Option adds an optional dependency to the server.
@@ -73,7 +78,8 @@ func WithConfigPath(path string) Option {
 // New returns the API handler. A game exists when it has a songs directory in cfg.Server.
 func New(cfg *config.Config, store *db.DB, opts ...Option) http.Handler {
 	s := &server{cfg: cfg, store: store, logger: slog.Default(), pickFolder: nativeFolderPicker,
-		installDirs: cloneHeroInstallDirs, joins: newJoinStore()}
+		installDirs: cloneHeroInstallDirs, joins: newJoinStore(),
+		spotify: spotify.NewClient(), matchTurn: make(chan struct{}, 1)}
 	for _, opt := range opts {
 		opt(s)
 	}

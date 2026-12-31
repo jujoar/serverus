@@ -165,9 +165,11 @@ func run(o options) (err error) {
 
 	registry := providers.NewRegistry()
 	registry.Register(providers.NewEnchorProvider())
+	rhythmverse := providers.NewRhythmVerseProvider() // off until an admin enables it
+	registry.Register(rhythmverse)
 
 	node := &app{configPath: o.configPath, store: store, logger: logger, registry: registry, browse: o.browse,
-		updater: o.updater}
+		rhythmverse: rhythmverse, updater: o.updater}
 	for {
 		reload, err := node.runNode(ctx, cfg)
 		if err != nil || !reload {

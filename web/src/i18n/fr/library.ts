@@ -24,10 +24,10 @@ const fr: Record<keyof typeof en, string> = {
   'scan.reading': 'Lecture de la bibliothèque…',
   'scan.progress': 'Progression de l’indexation',
 
-  'search.label': 'Rechercher sur enchor.us',
+  'search.label': 'Rechercher sur {source}',
   'search.button': 'Rechercher',
   'search.searching': 'Recherche…',
-  'search.searchingProvider': 'Recherche sur enchor.us…',
+  'search.searchingProvider': 'Recherche sur {source}…',
   'search.results': '{count} résultats',
   'search.results_one': '{count} résultat',
   'search.noResults': 'Aucun résultat.',
@@ -178,7 +178,7 @@ const fr: Record<keyof typeof en, string> = {
   'search.keyword.ignored': 'La zone de recherche n’a pas été utilisée : avec ces filtres elle ne porte que sur les titres, et Titre est déjà rempli.',
   'search.loadMore': 'Charger plus',
   'search.loadingMore': 'Chargement…',
-  'search.error.busy': 'enchor.us est occupé. Patientez quelques secondes et réessayez.',
+  'search.error.busy': '{source} est occupé. Patientez quelques secondes et réessayez.',
   'search.error.timeout': 'La recherche a pris trop de temps. Affinez les filtres et réessayez.',
   'search.error.range': '{field} : le minimum dépasse le maximum.',
 

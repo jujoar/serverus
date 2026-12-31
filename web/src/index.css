@@ -160,6 +160,10 @@ body:has([data-gamepad-footer]) .player-bar { bottom: calc(8rem + env(safe-area-
 
 .drop-overlay { transition: opacity 0.15s ease; @starting-style { opacity: 0; } }
 
+/* The playlist importer lists a hundred songs: as wide as there is room. */
+/* The padding keeps a focused row clear of the bar at the bottom. */
+.spotify-modal { width: min(40rem, calc(100vw - 1.5rem)); scroll-padding-bottom: 9rem; }
+
 /* A phone on its side: QR code beside the choices, so nothing is cut off. */
 @media (max-height: 34rem) and (min-width: 34rem) {
   .connect-modal { width: min(40rem, calc(100vw - 1.5rem)); }

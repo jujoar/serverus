@@ -72,7 +72,7 @@ func (s *server) createRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	provider, ok := s.provider(w, gameID, body.ProviderID)
-	if !ok {
+	if !ok || !downloadable(w, provider, body.ProviderSongID) {
 		return
 	}
 	user, _ := auth.UserFromContext(r.Context())

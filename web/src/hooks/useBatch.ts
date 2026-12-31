@@ -1,15 +1,49 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { api, errorText, type SearchResult } from '../api'
+import { api, errorText, type SearchResult, type SongRef } from '../api'
+import { t } from '../i18n'
 import { useDownchartChoice } from './useDownchart'
 
-export const chartKey = (song: SearchResult) => `${song.provider_id}:${song.provider_song_id}`
+export const chartKey = (song: Pick<SearchResult, 'provider_id' | 'provider_song_id'>) => `${song.provider_id}:${song.provider_song_id}`
 const PER_REQUEST = 200 // what the server takes at once
 
 export interface Outcome {
   queued: number
   alreadyQueued: number
   inLibrary: number
+  manual: number
   failed: number
+}
+
+const SENTENCES = [['queued', 'batch.queued'], ['alreadyQueued', 'batch.alreadyQueued'], ['inLibrary', 'batch.inLibrary'], ['manual', 'batch.manual'], ['failed', 'batch.failed']] as const
+
+/** What became of a batch, in words. */
+export const describeOutcome = (outcome: Outcome) =>
+  SENTENCES.filter(([key]) => outcome[key] > 0).map(([key, text]) => t(text, { count: outcome[key] })).join(' ')
+
+/** Asked once for a whole batch: needed if any lacks a level, moot if none does. */
+export const batchMissing = (songs: SearchResult[]) =>
+  songs.some((s) => s.missing_difficulties) ? true : songs.every((s) => s.missing_difficulties === false) ? false : undefined
+
+/**
+ * Adds songs to the download queue, in as many requests as the server needs.
+ * refused holds the chartKey of each that did not get there.
+ */
+export async function queueSongs(songs: SongRef[], downchart: boolean) {
+  const total: Outcome = { queued: 0, alreadyQueued: 0, inLibrary: 0, manual: 0, failed: 0 }
+  const refused = new Set<string>()
+  for (let i = 0; i < songs.length; i += PER_REQUEST) {
+    const items = songs.slice(i, i + PER_REQUEST).map(({ provider_id, provider_song_id, title, artist, charter }) => ({ provider_id, provider_song_id, title, artist, charter }))
+    const { results } = await api.enqueueBatch(items, downchart)
+    for (const [n, { status, reason }] of results.entries()) {
+      if (status === 'failed' || reason === 'manual') refused.add(chartKey(items[n]))
+      if (status === 'queued') total.queued++
+      else if (reason === 'already_queued') total.alreadyQueued++
+      else if (reason === 'in_library') total.inLibrary++
+      else if (reason === 'manual') total.manual++
+      else total.failed++
+    }
+  }
+  return { outcome: total, refused }
 }
 
 // Whether anything is selected, for the gamepad hints.
@@ -89,23 +123,11 @@ export function useBatch(shown: SearchResult[], found: boolean, visible: boolean
     setError('')
     setBusy(true)
     try {
-      // Asked once for all: needed if any lacks a level, moot if none does.
-      const missing = songs.some((s) => s.missing_difficulties) ? true : songs.every((s) => s.missing_difficulties === false) ? false : undefined
-      const generate = await downchart.choose(missing)
+      const generate = await downchart.choose(batchMissing(songs))
       if (generate === null) return
-      const total = { queued: 0, alreadyQueued: 0, inLibrary: 0, failed: 0 }
-      for (let i = 0; i < songs.length; i += PER_REQUEST) {
-        const items = songs.slice(i, i + PER_REQUEST).map(({ provider_id, provider_song_id, title, artist, charter }) => ({ provider_id, provider_song_id, title, artist, charter }))
-        const { results } = await api.enqueueBatch(items, generate)
-        for (const { status, reason } of results) {
-          if (status === 'queued') total.queued++
-          else if (reason === 'already_queued') total.alreadyQueued++
-          else if (reason === 'in_library') total.inLibrary++
-          else total.failed++
-        }
-      }
+      const { outcome } = await queueSongs(songs, generate)
       setPicked(new Set())
-      setOutcome(total)
+      setOutcome(outcome)
       goBack()
     } catch (e) {
       setError(errorText(e))

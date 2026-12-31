@@ -5,7 +5,8 @@ import maintenance from './fr/maintenance'
 import manage from './fr/manage'
 import setup from './fr/setup'
 import shell from './fr/shell'
+import sources from './fr/sources'
 import transfer from './fr/transfer'
 
-const fr: Dictionary = { ...common, ...shell, ...library, ...manage, ...setup, ...maintenance, ...transfer }
+const fr: Dictionary = { ...common, ...shell, ...library, ...manage, ...setup, ...maintenance, ...transfer, ...sources }
 export default fr

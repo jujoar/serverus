@@ -13,6 +13,7 @@ import (
 )
 
 // search handles GET /api/games/{gameId}/search: a keyword (q), filters, or both.
+// provider picks a source, "all" the enabled ones together.
 func (s *server) search(w http.ResponseWriter, r *http.Request) {
 	gameID, ok := s.queueGame(w, r)
 	if !ok {
@@ -28,30 +29,41 @@ func (s *server) search(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "q or a filter is required")
 		return
 	}
-	p, ok := s.provider(w, gameID, params.Get("provider"))
-	if !ok {
-		return
+	id := params.Get("provider")
+	var primary providers.SongProvider
+	var others []providers.SongProvider
+	if id == allProviders {
+		id = ""
+		primary, others = s.optionalSources(gameID)
 	}
-	page, err := p.Search(r.Context(), query)
-	if err != nil {
-		s.logger.Error("provider search failed", "game_id", gameID, "provider_id", p.ProviderID(), "err", err)
-		switch {
-		case errors.Is(err, providers.ErrSearchBusy):
-			writeError(w, http.StatusTooManyRequests, "the provider is busy, try again in a moment")
-		case errors.Is(err, providers.ErrSearchTimeout):
-			writeError(w, http.StatusGatewayTimeout, "the search took too long, narrow the filters")
-		default:
-			writeError(w, http.StatusBadGateway, "provider search failed")
+	if primary == nil {
+		var found bool
+		if primary, found = s.provider(w, gameID, id); !found {
+			return
 		}
+	}
+	// "all" only says so when there is more than one source to speak of.
+	id = primary.ProviderID()
+	reported := id
+	if len(others) > 0 {
+		reported = allProviders
+	}
+	page, warnings, err := s.searchSources(r.Context(), primary, others, query)
+	switch {
+	// An optional source asked on its own says why it has nothing to show.
+	case err != nil && asked(err):
+		page, warnings = providers.SearchPage{}, []warning{{id, warningCode(id, err)}}
+	case err != nil:
+		s.searchFailed(w, gameID, primary.ProviderID(), err)
 		return
 	}
-	results, err := s.markOwned(r.Context(), gameID, p.ProviderID(), page.Results)
+	results, err := s.markOwned(r.Context(), gameID, page.Results)
 	if err != nil {
 		internalError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"game_id": gameID, "provider_id": p.ProviderID(), "results": results,
+		"game_id": gameID, "provider_id": reported, "results": results, "warnings": warnings,
 		"page": query.Page, "has_more": page.HasMore, "keyword": page.Keyword,
 	})
 }

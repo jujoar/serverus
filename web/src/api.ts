@@ -4,7 +4,7 @@ import type {
   AccessUrls, AccountRequest,ConfigStatus, CreateNetworkBody, Download, JoinNetworkBody, LanNode, MeshInfo, MeshStatus,
   JoinRequest, JoinStatus, Notice, PendingJoin, PendingTabs, Play, RequestJoinBody, ReviewStatus, Role, ScanStatus, SearchResponse, SetupDefaults, SongRef, SongRequest,
   SyncMode, User, DownchartReport, DownchartResult, Preferences, AudioInfo, LaunchMode, LaunchSetting, LibraryPage,
-  DeleteMode, UpdateStatus, BatchReply, ImportResult,
+  DeleteMode, UpdateStatus, BatchReply, ImportResult, Sources, SpotifyPlaylist, SpotifyMatch,
 } from './types'
 
 export type * from './types'
@@ -159,6 +159,10 @@ export const api = {
   setLaunchMode: (mode: LaunchMode) => call<LaunchSetting>('PATCH', '/api/node/launch-mode', { mode }),
   deleteMode: () => call<{ mode: DeleteMode }>('GET', '/api/node/delete-mode'),
   setDeleteMode: (mode: DeleteMode) => call<{ mode: DeleteMode }>('PATCH', '/api/node/delete-mode', { mode }),
+  sources: () => call<Sources>('GET', '/api/node/sources'),
+  setSources: (change: Sources) => call<Sources>('PATCH', '/api/node/sources', change),
+  spotifyPlaylist: (url: string) => call<SpotifyPlaylist>('POST', `${GAME}/spotify/playlist`, { url }),
+  spotifyMatch: (title: string, artists: string[]) => call<SpotifyMatch>('POST', `${GAME}/spotify/match`, { title, artists }),
   version: () => call<{ version: string }>('GET', '/api/node/version'),
   update: () => call<UpdateStatus>('GET', '/api/node/update'),
   checkUpdate: () => call<UpdateStatus>('POST', '/api/node/update/check'),

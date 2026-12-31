@@ -10,8 +10,9 @@ import About from './settings/About'
 import Account from './settings/Account'
 import Appearance from './settings/Appearance'
 import Difficulties from './settings/Difficulties'
+import Sources from './settings/Sources'
 
-const SECTIONS = ['appearance', 'account', 'difficulties', 'about'] as const
+const SECTIONS = ['appearance', 'account', 'difficulties', 'sources', 'about'] as const
 type Section = (typeof SECTIONS)[number]
 
 interface Props {
@@ -24,8 +25,8 @@ interface Props {
 export default function SettingsView({ user, updates, onBack, onSignOut }: Props) {
   const [section, setSection] = useState<Section>('appearance')
   const nav = useRef<HTMLDivElement>(null)
-  // Only admins queue downloads, so only they have something to set there.
-  const sections = SECTIONS.filter((id) => user.role === 'admin' || id !== 'difficulties').map((id) => [id, t(`settings.${id}`)] as const)
+  // Only admins queue downloads and choose sources.
+  const sections = SECTIONS.filter((id) => user.role === 'admin' || (id !== 'difficulties' && id !== 'sources')).map((id) => [id, t(`settings.${id}`)] as const)
   useEscape(onBack)
 
   // Keyboard and gamepad start at the section list.
@@ -48,6 +49,7 @@ export default function SettingsView({ user, updates, onBack, onSignOut }: Props
           {section === 'appearance' && <Appearance isAdmin={user.role === 'admin'} />}
           {section === 'account' && <Account user={user} onSignOut={onSignOut} />}
           {section === 'difficulties' && <Difficulties />}
+          {section === 'sources' && <Sources />}
           {section === 'about' && <About user={user} updates={updates} />}
         </div>
       </div>
