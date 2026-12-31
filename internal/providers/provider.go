@@ -62,7 +62,7 @@ type ProgressFunc func(done, total int64)
 type SongProvider interface {
 	GameID() string
 	ProviderID() string
-	Search(ctx context.Context, query string, page int) ([]SearchResult, error)
+	Search(ctx context.Context, query SearchQuery) (SearchPage, error)
 	Download(ctx context.Context, providerSongID, destDir string, onProgress ProgressFunc) (savedPath string, err error)
 }
 

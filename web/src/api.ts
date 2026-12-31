@@ -2,7 +2,7 @@
 import { t, type Key } from './i18n'
 import type {
   AccessUrls, AccountRequest,ConfigStatus, CreateNetworkBody, Download, JoinNetworkBody, LanNode, MeshInfo, MeshStatus,
-  JoinRequest, JoinStatus, Notice, PendingJoin, PendingTabs, Play, RequestJoinBody, ReviewStatus, Role, ScanStatus, SearchResult, SetupDefaults, Song, SongRef, SongRequest,
+  JoinRequest, JoinStatus, Notice, PendingJoin, PendingTabs, Play, RequestJoinBody, ReviewStatus, Role, ScanStatus, SearchResponse, SetupDefaults, Song, SongRef, SongRequest,
   SyncMode, User, DownchartReport, DownchartResult, Preferences,
 } from './types'
 
@@ -89,7 +89,7 @@ export const api = {
 
   manifest: () => call<{ songs: Song[] }>('GET', `${GAME}/manifest`),
   getScanStatus: (gameId: string) => call<ScanStatus>('GET', `/api/games/${gameId}/scan-status`),
-  search: (q: string) => call<{ results: SearchResult[] }>('GET', `${GAME}/search?q=${encodeURIComponent(q)}`),
+  search: (params: URLSearchParams) => call<SearchResponse>('GET', `${GAME}/search?${params}`),
   downloads: () => call<{ downloads: Download[] }>('GET', `${GAME}/downloads`),
   enqueueDownload: (song: SongRef, downchart: boolean) =>
     call<Download>('POST', `${GAME}/downloads`, { ...song, downchart }),

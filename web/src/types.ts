@@ -96,6 +96,13 @@ export interface SearchResult {
   missing_difficulties?: boolean // absent if the provider does not tell
 }
 
+export interface SearchResponse {
+  results: SearchResult[]
+  page: number
+  has_more: boolean
+  keyword: '' | 'title' | 'ignored' // what the keyword matched, if filters limit it
+}
+
 export interface Download {
   id: string
   game_id: string

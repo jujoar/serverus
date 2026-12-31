@@ -76,18 +76,18 @@ func TestSearch(t *testing.T) {
 			Page   int
 		}
 		json.NewDecoder(r.Body).Decode(&req)
-		if r.Method != http.MethodPost || r.URL.Path != "/search" || req.Search != "fire" || req.Page != 1 {
+		if r.Method != http.MethodPost || r.URL.Path != "/v1/search" || req.Search != "fire" || req.Page != 1 {
 			t.Errorf("bad request: %s %s %+v", r.Method, r.URL.Path, req)
 		}
 		w.WriteHeader(http.StatusCreated)
 		io.WriteString(w, `{"data":[{"md5":"`+testID+`","name":"Fire","artist":"A","album":null,
 			"year":"2006","charter":"<color=#fa0>Neversoft</color>","song_length":1000,"hasVideoBackground":true}]}`)
 	})
-	got, err := p.Search(context.Background(), " fire ", 0)
+	page, err := p.Search(context.Background(), SearchQuery{Keyword: " fire "})
 	want := []SearchResult{{ProviderID: "enchor", ProviderSongID: testID, Title: "Fire", Artist: "A",
 		Year: "2006", Charter: "Neversoft", DurationMS: 1000, Features: Features{VideoBackground: ptr(true)}}}
-	if err != nil || !reflect.DeepEqual(got, want) {
-		t.Fatalf("got %+v, %v", got, err)
+	if err != nil || !reflect.DeepEqual(page.Results, want) {
+		t.Fatalf("got %+v, %v", page, err)
 	}
 }
 
@@ -97,10 +97,10 @@ func TestSearchEmptyQueryAndUpstreamError(t *testing.T) {
 		calls++
 		w.WriteHeader(http.StatusInternalServerError)
 	})
-	if got, err := p.Search(context.Background(), "  ", 1); err != nil || len(got) != 0 || calls != 0 {
+	if got, err := p.Search(context.Background(), SearchQuery{Keyword: "  "}); err != nil || len(got.Results) != 0 || calls != 0 {
 		t.Errorf("empty query: %v, %v, %d calls", got, err, calls)
 	}
-	if _, err := p.Search(context.Background(), "x", 1); err == nil {
+	if _, err := p.Search(context.Background(), SearchQuery{Keyword: "x"}); err == nil {
 		t.Error("want error on HTTP 500")
 	}
 }

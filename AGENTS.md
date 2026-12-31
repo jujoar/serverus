@@ -1,7 +1,7 @@
 # AGENTS.md — Serverus
 
 ## Status
-**v1.1.0 complete** (v1.0: Phases 1–4 plus the downcharter from Phase 5; v1.1: see the Future Roadmap), pending a manual pass with a real screen reader and a physical Xbox pad. **v1.2 in progress** (CI and release workflows done; the version stays `1.1.0` until the final v1.2 phase). Planned work is in the Future Roadmap below. Build releases with `scripts/build.ps1` (which also writes `dist/SHA256SUMS.txt`); icons, installer images, the social preview and Windows metadata come from `scripts/genassets`.
+**v1.1.0 complete** (v1.0: Phases 1–4 plus the downcharter from Phase 5; v1.1: see the Future Roadmap), pending a manual pass with a real screen reader and a physical Xbox pad. **v1.2 in progress** (CI, release workflows and advanced `enchor.us` search done; the version stays `1.1.0` until the final v1.2 phase). Planned work is in the Future Roadmap below. Build releases with `scripts/build.ps1` (which also writes `dist/SHA256SUMS.txt`); icons, installer images, the social preview and Windows metadata come from `scripts/genassets`.
 
 ## Project Vision
 **Serverus** is a self-hosted, single-binary platform (*source of truth*) to manage, request, and synchronize rhythm game song libraries across multiple devices.
@@ -99,11 +99,12 @@
   - `.github/workflows/ci.yml` runs on Windows for pushes to `main` and `release/**` and pull requests to `main`: type check, `check:i18n`, web build, `go vet`, `go test` and a smoke build.
   - `.github/workflows/release.yml` runs on `v*.*.*` tags: the same checks, a tag/version match, the installer build and checksum verification, then a **draft** GitHub Release that is published by hand. A manual run is a dry run by default (files uploaded as an Actions artifact, no release). The optional `RELEASE_WEBHOOK_URL` secret sends an alert with the draft's link.
   - Not included: build attestations.
-- **`enchor.us` Advanced Search (collapsible panel):**
-  - Instrument and Difficulty selectors.
-  - `Search by` fields (Name, Artist, Album, Genre, Year, Charter), each with `Exact` and `Exclude` flags.
-  - Min/Max and metadata filters: Length (minutes), Intensity, Average NPS, Max NPS, Year, Modified After date, Hash, Track Hash.
-  - Tri-state feature toggles: Forced Notes, Open Notes, Tap Notes, Solo Sections, Lyrics, Vocals, Chart Issues, Video Background, Modchart, Roll Lanes, 2x Kick.
+- **`enchor.us` Advanced Search (done, v1.2 Phase 2):** A collapsible "Filters" panel beside the search box, with removable chips for the active filters and "Load more" paging (25 per page). Filters work with an empty search box.
+  - **Filters:** title, artist, album, genre and charter (each with Exact); instrument, difficulty and drum type; intensity, length (minutes) and year ranges; sort order; and the features Solo Sections, Lyrics, Forced Notes, Tap Notes, Open Notes, Video Background and Vocals.
+  - **Contract** (verified live; [API reference](https://docs.enchor.us/share/t5o47xcvg9/p/chorus-encore-api-mw9yIWymT0)): keyword, instrument, difficulty, drums and sort use `POST /v1/search`; text fields, features and ranges use `POST /v1/search/advanced`. Requests send `source: "api"`. Code in `internal/providers/search.go` and `enchor_search.go`, `internal/server/search.go`, `web/src/components/search/` and `web/src/hooks/useSearch.ts`.
+  - **Keyword with filters:** the advanced endpoint has no keyword. The search box then matches titles only, or is ignored if Title is filled in, and the UI says so.
+  - **Upstream rules:** vocals is a feature, not an instrument; drum searches send `drumsReviewed: false`, since the default hides most drum charts; intensity with no instrument matches any instrument; advanced searches are limited upstream (one at a time server-wide), reported as 429 or 504.
+  - **Supported upstream, not exposed:** the Exclude flag, average and maximum NPS, Modified After, hash and track hash, Roll Lanes, 2x Kick, Chart Issues, Modchart, "without this feature" toggles and a reviewed-drums switch.
 - **Audio Preview Player:** Embedded player for `enchor.us` result cards and local library songs (play/pause, volume, timeline scrubber).
 
 ### v1.3 — Shareable Score Cards & Leaderboards
@@ -120,6 +121,13 @@
     - High-resolution PNG drawn in the browser (Canvas/SVG), with one-tap **Download PNG**, **Copy Image** and mobile sharing (`navigator.share`).
     - Aspect ratios: Stories 9:16 (`1080×1920`), Square 1:1 (`1080×1080`) and Landscape 16:9 (`1200×675`).
     - Selectable art templates combining the Serverus and Clone Hero / Guitar Hero identity (5-fret palette, Serverus mark): *Arcade Neon Leaderboard*, *Stage Telemetry* (homage to the Clone Hero results screen), *Serverus Signature* and *Gig Ticket / Rock Poster*.
+
+- **Built-in Auto-Update (Zero-Dep, SHA-256 Verified):** Ships alongside Shareable Score Cards, with the Go standard library only.
+  - **Checking:** in the background at startup and every 24 hours against the GitHub Releases API (`jujoar/serverus/releases/latest`), cached with `ETag`; a "Check for updates" button and an opt-out toggle in Settings → About.
+  - **Verification:** the download must match its entry in the release's `SHA256SUMS.txt` (`crypto/sha256`) before anything is executed.
+  - **Safety:** only an admin can start an update, and it never interrupts an active download or sync.
+  - **Installed mode:** runs `Serverus-Setup-<ver>.exe /SILENT /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS`. To settle first: `scripts/installer.iss` sets `RestartApplications=no`, and Inno Setup only restarts applications that use the Windows `RegisterApplicationRestart` API, which Serverus does not yet call; test the relaunch, or add another way to do it.
+  - **Portable mode:** renames the running `Serverus.exe` to `Serverus.exe.old`, puts the new one in its place, relaunches it with the same flags (`--app`, `--kiosk`, `--no-browser`) and deletes the `.old` file at the next startup.
 
 ### v2.0 — Community Catalog & Clone Hero Customization Studio
 - **Spreadsheet-Backed Community Catalog (Zero Go Bloat):** Parse public community spreadsheets covering setlists, performance/music video packs, custom highways (static and animated), venues and fret color profiles. Extract real cell hyperlinks, pack names, notes and credits with pure Go `.xlsx`/HTML parsing, never plain CSV, which strips URLs.

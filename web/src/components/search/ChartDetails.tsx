@@ -2,9 +2,7 @@ import { useState } from 'react'
 import { formatNumber, t } from '../../i18n'
 import type { SearchResult } from '../../types'
 import Icon from '../Icon'
-import { difficultyName, formatDuration, formatNps, formatOffset, instrumentName } from './chart'
-
-const FEATURES = ['solo_sections', 'lyrics', 'forced_notes', 'tap_notes', 'open_notes', 'video_background'] as const
+import { difficultyName, FEATURES, formatDuration, formatNps, formatOffset, instrumentName } from './chart'
 
 interface PickProps {
   label: string

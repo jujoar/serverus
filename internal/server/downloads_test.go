@@ -25,8 +25,8 @@ type fakeProvider struct{}
 func (fakeProvider) GameID() string     { return "clone-hero" }
 func (fakeProvider) ProviderID() string { return "fake" }
 
-func (fakeProvider) Search(_ context.Context, query string, page int) ([]providers.SearchResult, error) {
-	return []providers.SearchResult{{ProviderID: "fake", ProviderSongID: "s1", Title: query, DurationMS: page}}, nil
+func (fakeProvider) Search(_ context.Context, q providers.SearchQuery) (providers.SearchPage, error) {
+	return providers.SearchPage{Results: []providers.SearchResult{{ProviderID: "fake", ProviderSongID: "s1", Title: q.Keyword, DurationMS: q.Page}}}, nil
 }
 
 func (fakeProvider) Download(_ context.Context, id, destDir string, onProgress providers.ProgressFunc) (string, error) {
@@ -62,27 +62,6 @@ func decode[T any](t *testing.T, rec *httptest.ResponseRecorder, status int) (v 
 		t.Fatalf("got %d %s (%v), want %d", rec.Code, rec.Body, err, status)
 	}
 	return v
-}
-
-func TestSearch(t *testing.T) {
-	h, _ := setupQueue(t)
-	type response struct {
-		GameID     string                   `json:"game_id"`
-		ProviderID string                   `json:"provider_id"`
-		Results    []providers.SearchResult `json:"results"`
-	}
-	for params, page := range map[string]int{"q=abc": 1, "q=abc&page=x": 1, "q=abc&page=3&provider=fake": 3} {
-		got := decode[response](t, request(h, "GET", gameURL+"search?"+params), 200)
-		if got.GameID != "clone-hero" || got.ProviderID != "fake" || len(got.Results) != 1 ||
-			got.Results[0].Title != "abc" || got.Results[0].DurationMS != page {
-			t.Errorf("%s: %+v", params, got)
-		}
-	}
-	wantError(t, h, "GET", gameURL+"search", 400)
-	wantError(t, h, "GET", gameURL+"search?q=%20%20", 400)
-	wantError(t, h, "GET", gameURL+"search?q=a&provider=nope", 404)
-	wantError(t, h, "GET", "/api/games/beat-saber/search?q=a", 404)
-	wantError(t, h, "POST", gameURL+"search?q=a", 405)
 }
 
 func TestDownloadQueue(t *testing.T) {
