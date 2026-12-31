@@ -1,7 +1,7 @@
 # AGENTS.md — Serverus
 
 ## Status
-**v1.0 complete** (Phases 1–4, plus the downcharter from Phase 5). Planned work is in the Future Roadmap below. Build releases with `scripts/build.ps1` (which also writes `dist/SHA256SUMS.txt`); icons, installer images, the social preview and Windows metadata come from `scripts/genassets`.
+**v1.1.0 complete** (v1.0: Phases 1–4 plus the downcharter from Phase 5; v1.1: see the Future Roadmap), pending a manual pass with a real screen reader and a physical Xbox pad. Planned work is in the Future Roadmap below. Build releases with `scripts/build.ps1` (which also writes `dist/SHA256SUMS.txt`); icons, installer images, the social preview and Windows metadata come from `scripts/genassets`.
 
 ## Project Vision
 **Serverus** is a self-hosted, single-binary platform (*source of truth*) to manage, request, and synchronize rhythm game song libraries across multiple devices.
@@ -81,17 +81,18 @@
 
 ## Future Roadmap
 
-### v1.1
+### v1.1 (complete, version 1.1.0)
 - **Rich `enchor.us` Result Cards (done, v1.1 Phase 3):** Collapsible cards with album art, metadata and instrument/difficulty/intensity badges; the details panel shows duration and offset, average NPS, maximum NPS and note count per instrument and difficulty, and chart feature chips. Metadata is parsed in `internal/providers/enchor_metadata.go`; enchor.us sends no average NPS, so it is derived as on their site (notes / first-to-last-note time). The card's action row holds the download status, speed and Cancel.
 - **UI Themes (done, v1.1 Phase 1):** Five themes (Studio Teal default, Light, Midnight Stage, Obsidian Amber, High Contrast), picked in Settings. Tokens live in `web/src/themes.css`; a new theme also needs its id in `web/src/hooks/useTheme.ts`, in the inline script of `web/index.html` and in `internal/server/preferences.go`.
 - **Settings View & Preference Sync (done, v1.1 Phase 1.5):** A full-width Settings view (header gear button or Account Menu) holds theme, UI scale, the difficulty preference, password change and node info. Theme and language are stored per user (`GET`/`PATCH /api/me/preferences`, also in `/api/auth/me` and login), writable on read-only nodes and not replicated between mesh nodes. UI scale stays in each browser.
-- **Multi-language Support (i18n) (web UI done, v1.1 Phase 2):** English, Spanish, Japanese, Portuguese and French, selectable in Settings and saved in the `language` preference (empty follows the browser locale). The typed module is `web/src/i18n/`: all UI copy goes through `t()`, with a key in `en/` and in every other dictionary; a new language also needs `Preferences['language']` in `web/src/types.ts` and `internal/server/preferences.go`. Still open: the Windows installer (final v1.1 packaging phase), and server-generated text (API errors, notifications, download notes, downchart warnings, sync errors), which is still English.
+- **Multi-language Support (i18n) (done, v1.1 Phases 2 and 6):** English, Spanish, Japanese, Portuguese and French, selectable in Settings and saved in the `language` preference (empty follows the browser locale). The typed module is `web/src/i18n/`: all UI copy goes through `t()`, with a key in `en/` and in every other dictionary; a new language also needs `Preferences['language']` in `web/src/types.ts` and `internal/server/preferences.go`. The Windows installer is localized too (below). Still open: server-generated text (API errors, notifications, download notes, downchart warnings, sync errors), which is still English.
 - **Accessibility & Gamepad (done, v1.1 Phases 1 and 5):** High-contrast theme, `prefers-reduced-motion`, a shared focus ring, ARIA on dialogs and live regions, a skip link, and row-aware D-pad navigation. Still open: a pass with a real screen reader and a physical Xbox pad.
   - `web/src/hooks/useFocusKeeper.ts` keeps focus off `<body>` when a control is removed or briefly disabled. Long-running or idle buttons use `aria-disabled` instead of `disabled`, with a guard in the handler.
   - A list row that may hold no control takes `data-row` and `tabIndex={-1}`, so that the D-pad can reach it.
 - **Downloads (done, v1.1 Phase 4):** Cancellation (`POST /api/games/{gameId}/downloads/{id}/cancel`) and live bytes and speed on the Downloads view and result cards. Admins cancel any download; a `user` only one queued for their own approved request. A cancelled job is stored as `failed` with the message `cancelled` and reported as `cancelled`; once the song is saved and being indexed it can no longer be cancelled.
 - **Network Diagnostics (done, v1.1 Phase 4):** Admins see each peer's round trip in the Network view, timed on the signed `/api/mesh/ping` in the background (every sync interval, after each cycle and on `POST /api/mesh/latency`). Measurements are kept in memory only.
 - **Launcher Modes (done, v1.1 Phase 5):** `--app` and `--kiosk` browser modes for dedicated living-room and handheld setups (such as Scarlett), with Serverus still running in the background. See Launch Modes above; code in `cmd/serverus/launchmode.go` and `browser*.go`.
+- **Packaging (done, v1.1 Phase 6):** `scripts/installer.iss` installs and uninstalls in the five UI languages (`/LANG=english|spanish|japanese|portuguese|french`; Portuguese is Brazilian). It must stay UTF-8 with BOM; new installer text needs a `[CustomMessages]` key in every language. Choosing to delete data on uninstall also removes `browser-profile`, closing an open `--app`/`--kiosk` window first. A release bumps the version in `scripts/genassets/main.go` (then run it), `scripts/build.ps1`, `scripts/installer.iss`, `web/src/views/settings/About.tsx` and `README.md`.
 
 ### v1.2
 - **`enchor.us` Advanced Search (collapsible panel):**

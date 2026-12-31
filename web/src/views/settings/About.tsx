@@ -18,7 +18,7 @@ export default function About({ user }: { user: User }) {
         <dt>{t('about.role')}</dt>
         <dd><span className={`badge ${user.role === 'admin' ? 'border-accent/50 text-accent' : ''}`}>{tValue('role', user.role)}</span></dd>
         <dt>{t('about.version')}</dt>
-        <dd className="font-mono">Serverus v1.1</dd>
+        <dd className="font-mono">Serverus v1.1.0</dd>
       </dl>
     </div>
   )

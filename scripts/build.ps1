@@ -1,9 +1,9 @@
 # Builds dist\Serverus.exe with the web UI, icon and version info embedded.
 # -Installer also builds dist\Serverus-Setup-<version>.exe (needs Inno Setup 6).
-# Both write dist\SHA256SUMS.txt for every exe in dist.
+# Both write dist\SHA256SUMS.txt for this version's exes.
 param(
     [switch]$Installer,
-    [string]$Version = '1.0.0'
+    [string]$Version = '1.1.0'
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -67,7 +67,10 @@ if ($Installer) {
 
 # sha256sum format with LF endings and no BOM, so `sha256sum -c` reads it anywhere.
 $dist = Join-Path $root 'dist'
-$sums = Get-ChildItem $dist -Filter *.exe | Sort-Object Name | ForEach-Object {
+# Installers of earlier versions left in dist are not part of this release.
+$sums = Get-ChildItem $dist -Filter *.exe |
+    Where-Object { $_.Name -in 'Serverus.exe', "Serverus-Setup-$Version.exe" } |
+    Sort-Object Name | ForEach-Object {
     '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant(), $_.Name
 }
 [System.IO.File]::WriteAllText((Join-Path $dist 'SHA256SUMS.txt'), (($sums -join "`n") + "`n"),
