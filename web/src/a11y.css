@@ -7,8 +7,9 @@
   box-shadow: 0 0 0 7px color-mix(in srgb, var(--focus-ring) 28%, transparent);
   scroll-margin-block: 6rem; /* clear of the bottom bar and button hints */
 }
-/* The step heading takes focus only to be read out. */
-h2[tabindex="-1"]:focus { box-shadow: none; outline: none; }
+/* The step heading takes focus only to be read out, and the content as the skip
+   link's target: neither is a control. */
+h2[tabindex="-1"]:focus, main[tabindex="-1"]:focus { box-shadow: none; outline: none; }
 
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after, ::backdrop { animation: none !important; transition: none !important; scroll-behavior: auto !important; }

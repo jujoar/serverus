@@ -76,7 +76,7 @@ export default function DownchartDialog({ song, onClose, onChanged }: { song: So
             {file.warnings?.map((w) => <p key={w} className="text-sm text-warning">{w}</p>)}
           </div>
         ))}
-        {done && <p role="status" className="text-success">{summary(done)}</p>}
+        <p role="status" className={done ? 'text-success' : 'sr-only'}>{done && summary(done)}</p>
         {!done && report?.supported && !missing && <p className="text-success">{t('downchart.full')}</p>}
         {!done && report?.read_only && <p className="text-warning">{t('downchart.readOnly')}</p>}
         {!done && missing && !report?.read_only && (

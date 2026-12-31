@@ -13,6 +13,7 @@ interface Props {
 
 export default function SyncStatusCard({ status, error, isAdmin, refresh }: Props) {
   const action = useAction(refresh)
+  const syncing = action.busy || !!status?.running
   return (
     <div className="card flex flex-col gap-2">
       <div className="flex items-center gap-2">
@@ -36,7 +37,8 @@ export default function SyncStatusCard({ status, error, isAdmin, refresh }: Prop
       )}
       {status?.last_error && <p className="text-sm break-words text-danger">{t('sync.lastError', { error: status.last_error })}</p>}
       {isAdmin && (
-        <button className="btn-primary" data-focusable disabled={action.busy || status?.running} onClick={() => void action.run(api.meshSync)}>
+        // aria-disabled rather than disabled, which would drop the focus.
+        <button className="btn-primary" data-focusable aria-disabled={syncing || undefined} onClick={() => !syncing && void action.run(api.meshSync)}>
           {t('sync.now')}
         </button>
       )}

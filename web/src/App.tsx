@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useState } from 'react'
 import ErrorBanner from './components/ErrorBanner'
 import GamepadFooter from './components/GamepadFooter'
 import { api, ApiError, errorText, setUnauthorizedHandler, type ConfigStatus, type User } from './api'
+import { useFocusKeeper } from './hooks/useFocusKeeper'
 import { adoptTheme } from './hooks/useTheme'
 import { setLanguage, t, useLocale } from './i18n'
 import Shell from './Shell'
@@ -11,6 +12,7 @@ import SetupView from './views/SetupView'
 export default function App() {
   // The one subscription that translates the whole tree again.
   useLocale()
+  useFocusKeeper()
   return (
     <>
       <Screen />

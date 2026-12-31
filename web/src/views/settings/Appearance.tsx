@@ -11,7 +11,7 @@ import { t } from '../../i18n'
 const SCALES = ['auto', 'desktop', 'tv'] as const
 
 export default function Appearance() {
-  const { theme, choose, error } = useThemePreference()
+  const { theme, choose, error, saved } = useThemePreference()
   const [scale, setScale] = useUiScale()
   const language = useLanguagePreference()
 
@@ -27,6 +27,7 @@ export default function Appearance() {
         <p className="text-sm text-muted">{t('settings.languageAutoHint')}</p>
         <LanguagePicker labelledBy="language-label" language={language.language} onChange={language.choose} />
         {language.error && <p role="alert" className="notice text-sm">{t('settings.languageNotSaved', { error: language.error })}</p>}
+        <p role="status" className="sr-only">{language.saved && t('settings.languageSaved')}</p>
       </div>
       <div className="card flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">
@@ -36,6 +37,7 @@ export default function Appearance() {
         <p className="text-sm text-muted">{t('settings.syncedHint')}</p>
         <ThemePicker labelledBy="theme-label" theme={theme} onChange={choose} />
         {error && <p role="alert" className="notice text-sm">{t('settings.themeNotSaved', { error })}</p>}
+        <p role="status" className="sr-only">{saved && t('settings.themeSaved')}</p>
       </div>
       <div className="card flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">

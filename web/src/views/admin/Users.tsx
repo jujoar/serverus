@@ -26,7 +26,7 @@ export default function Users({ selfId }: { selfId: number }) {
         {users?.map((u) => {
           const locked = busy || u.id === selfId
           return (
-            <li key={u.id} className="card flex flex-wrap items-center gap-2 py-3">
+            <li key={u.id} className="card flex flex-wrap items-center gap-2 py-3" data-row tabIndex={-1}>
               <p className="mr-auto min-w-0 truncate font-semibold">{u.username}{u.id === selfId && ` ${t('users.you')}`}</p>
               <span className={`badge ${u.role === 'admin' ? 'border-accent/50 text-accent' : ''}`}>{tValue('role', u.role)}</span>
               <span className={`badge ${u.active ? 'border-success/50 text-success' : 'border-warning/50 text-warning'}`}>{t(u.active ? 'users.active' : 'users.disabled')}</span>

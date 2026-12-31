@@ -17,6 +17,9 @@
   - Peers are found by LAN auto-discovery or added manually by address (VPN / NordVPN Meshnet). Joining works online, or offline by pre-linking so the node syncs when a peer becomes reachable.
   - Once configured, subsequent launches start directly in the saved mode.
 - **Background App (Windows):** Release builds use the GUI subsystem, so no terminal window ever opens; a system tray icon opens the app, opens the log or quits. Child processes must be started without a console (`noConsole` in `internal/server`). Logs go to a rotating `serverus.log` (`--log-stderr` also prints them).
+- **Launch Modes (Windows):** `--app` opens Serverus in a window without tabs or address bar, and `--kiosk` fullscreen (`--app=<url> --start-fullscreen`; F11 leaves it). `--kiosk` wins over `--app`, and `--no-browser` wins over both at startup. The tray's "Open Serverus" and a second launch use the mode of their own process's flags. The browser is the first of Edge, Chrome or Brave found (`ProgramFiles`, `ProgramFiles(x86)`, `LOCALAPPDATA`, then `PATH`), else the default browser with a warning in the log.
+  - Both modes use their own profile, `%LOCALAPPDATA%\Serverus\browser-profile`, so a running everyday browser cannot swallow the switches and the login persists (users sign in there once). Fullscreen belongs to the browser process: close the Serverus window before switching between `--app` and `--kiosk`.
+  - `--kiosk` is not Chromium's `--kiosk`, which leaves no way out without Alt+F4 and is documented as InPrivate in Edge.
 - **Data Directory (Windows):** An installed copy (marked by `installed.ini`) or one in a read-only folder uses `%LOCALAPPDATA%\Serverus`, per user; a portable copy uses the folder it is started from.
 - **Same-Machine Optimization:** A node running on the PC used to play points its `clone-hero` songs directory directly at the game's `Songs` folder, so no second copy of the library is needed.
 
@@ -83,10 +86,12 @@
 - **UI Themes (done, v1.1 Phase 1):** Five themes (Studio Teal default, Light, Midnight Stage, Obsidian Amber, High Contrast), picked in Settings. Tokens live in `web/src/themes.css`; a new theme also needs its id in `web/src/hooks/useTheme.ts`, in the inline script of `web/index.html` and in `internal/server/preferences.go`.
 - **Settings View & Preference Sync (done, v1.1 Phase 1.5):** A full-width Settings view (header gear button or Account Menu) holds theme, UI scale, the difficulty preference, password change and node info. Theme and language are stored per user (`GET`/`PATCH /api/me/preferences`, also in `/api/auth/me` and login), writable on read-only nodes and not replicated between mesh nodes. UI scale stays in each browser.
 - **Multi-language Support (i18n) (web UI done, v1.1 Phase 2):** English, Spanish, Japanese, Portuguese and French, selectable in Settings and saved in the `language` preference (empty follows the browser locale). The typed module is `web/src/i18n/`: all UI copy goes through `t()`, with a key in `en/` and in every other dictionary; a new language also needs `Preferences['language']` in `web/src/types.ts` and `internal/server/preferences.go`. Still open: the Windows installer (final v1.1 packaging phase), and server-generated text (API errors, notifications, download notes, downchart warnings, sync errors), which is still English.
-- **Accessibility (foundations done, v1.1 Phase 1):** High-contrast theme, `prefers-reduced-motion`, a shared focus ring, and ARIA/focus restore on dialogs, popovers and list actions. Still open: a pass with a real screen reader, and gamepad ergonomics beyond the focus ring.
+- **Accessibility & Gamepad (done, v1.1 Phases 1 and 5):** High-contrast theme, `prefers-reduced-motion`, a shared focus ring, ARIA on dialogs and live regions, a skip link, and row-aware D-pad navigation. Still open: a pass with a real screen reader and a physical Xbox pad.
+  - `web/src/hooks/useFocusKeeper.ts` keeps focus off `<body>` when a control is removed or briefly disabled. Long-running or idle buttons use `aria-disabled` instead of `disabled`, with a guard in the handler.
+  - A list row that may hold no control takes `data-row` and `tabIndex={-1}`, so that the D-pad can reach it.
 - **Downloads (done, v1.1 Phase 4):** Cancellation (`POST /api/games/{gameId}/downloads/{id}/cancel`) and live bytes and speed on the Downloads view and result cards. Admins cancel any download; a `user` only one queued for their own approved request. A cancelled job is stored as `failed` with the message `cancelled` and reported as `cancelled`; once the song is saved and being indexed it can no longer be cancelled.
 - **Network Diagnostics (done, v1.1 Phase 4):** Admins see each peer's round trip in the Network view, timed on the signed `/api/mesh/ping` in the background (every sync interval, after each cycle and on `POST /api/mesh/latency`). Measurements are kept in memory only.
-- **Launcher Modes:** `--app` and `--kiosk` browser modes for dedicated living-room and handheld setups (such as Scarlett), with Serverus still running in the background.
+- **Launcher Modes (done, v1.1 Phase 5):** `--app` and `--kiosk` browser modes for dedicated living-room and handheld setups (such as Scarlett), with Serverus still running in the background. See Launch Modes above; code in `cmd/serverus/launchmode.go` and `browser*.go`.
 
 ### v1.2
 - **`enchor.us` Advanced Search (collapsible panel):**
@@ -123,3 +128,15 @@
 - Optional external webhook alerts (Discord / ntfy.sh).
 - Optional Discord bot, letting members of a Discord server request songs without a Serverus account.
 - Optional OAuth/SMTP, if ever needed.
+
+### v2.0 — Community Catalog & Clone Hero Customization Studio
+- **Spreadsheet-Backed Community Catalog (Zero Go Bloat):** Parse public community spreadsheets covering setlists, performance/music video packs, custom highways (static and animated), venues and fret color profiles. Extract real cell hyperlinks, pack names, notes and credits with pure Go `.xlsx`/HTML parsing, never plain CSV, which strips URLs.
+  - **Credit-First UI (mandatory):** Every catalog card, install confirmation and download item prominently shows the exact pack/asset name, its category and notes (DLC coverage, offset notes, SD/HD), the developer/creator credit taken directly from the source, and a link back to the original community sheet.
+- **One-Click Download & Setup (role-aware, with fallback):**
+  - Admins get one-click **Download & Install**; users browse with full credits and submit pack/custom requests through the existing approval workflow.
+  - Download, extract, merge video backgrounds into matching song folders (setting `video_start_time` in `song.ini` when applicable), or install highways, venues and color profiles into Clone Hero's `Custom/` folders, showing "Matches X songs in your library".
+  - For quota-limited or captcha hosts (Google Drive, Mega): open the credited source link and offer a drop zone, where dragging the downloaded `.zip` runs the same install and folder merge.
+- **Clone Hero Customization Studio:**
+  - Per-song background manager (`video.mp4`/`webm`, `background.png` and `video_start_time` calibration).
+  - Visual gallery with live perspective preview for Custom Highways and global Venues/Backgrounds, plus a native 5-fret color profile (`.ini`) editor.
+  - Selective P2P mesh sync, so nodes can replicate highways and profiles while optionally excluding multi-GB video packs on low-storage devices.

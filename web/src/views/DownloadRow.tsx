@@ -21,8 +21,10 @@ export default function DownloadRow({ download: d, cancelling, retrying, onCance
   const name = jobName(d)
   const active = isActive(d)
   const retry = useHandOff(() => focusRow(d.id))
+  // The row itself may have focus when its job moves from one list to the other.
+  const row = useHandOff(() => focusRow(d.id))
   return (
-    <li className={`card flex flex-col gap-2 py-3 ${active ? 'border-accent/40' : ''}`} data-download={d.id} tabIndex={-1}>
+    <li ref={row} className={`card flex flex-col gap-2 py-3 ${active ? 'border-accent/40' : ''}`} data-row data-download={d.id} tabIndex={-1}>
       <div className="flex items-start gap-3">
         <div className="mr-auto min-w-0">
           <p className="truncate font-semibold" title={name}>{name}</p>

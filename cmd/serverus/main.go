@@ -26,8 +26,10 @@ func main() {
 	dbPath := flag.String("db", "serverus.db", "path to the SQLite database")
 	reset := flag.Bool("reset-password", false, "set a new password for -user, then exit")
 	username := flag.String("user", "", "username for -reset-password")
-	noBrowser := flag.Bool("no-browser", false, "do not open the browser on startup")
+	var launch launchFlags
+	launch.register(flag.CommandLine)
 	logStderr := flag.Bool("log-stderr", runtime.GOOS != "windows", "also log to stderr")
+	flag.CommandLine.SetOutput(consoleWriter{})
 	flag.Parse()
 
 	if *logStderr {
@@ -55,8 +57,9 @@ func main() {
 	if *reset {
 		os.Exit(recoverPassword(*dbPath, *username))
 	}
-	o := options{configPath: *configPath, dbPath: *dbPath, browse: openBrowser, tray: true}
-	if *noBrowser {
+	open := opener(launch.mode())
+	o := options{configPath: *configPath, dbPath: *dbPath, browse: open, trayOpen: open, tray: true, note: launch.note()}
+	if launch.noBrowser {
 		o.browse = nil
 	}
 	if *logStderr {
@@ -81,9 +84,11 @@ func recoverPassword(dbPath, username string) (code int) {
 // options is how run was launched.
 type options struct {
 	configPath, dbPath string
-	browse             func(string) // nil leaves the browser alone
+	browse             func(string) // nil leaves the browser alone at startup
+	trayOpen           func(string) // the tray's "Open Serverus"
 	console            io.Writer    // nil logs to the file only
 	tray               bool         // show the system tray icon
+	note               string       // logged once the log is open
 }
 
 // run serves until interrupted or quit from the tray.
@@ -112,6 +117,9 @@ func run(o options) (err error) {
 		}
 	}()
 	warnConfig(cfg)
+	if o.note != "" {
+		slog.Info(o.note)
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -126,7 +134,7 @@ func run(o options) (err error) {
 		}
 		url := displayURL(cfg.Server.Host, &net.TCPAddr{Port: cfg.Server.Port})
 		// Removed after the database has closed, which the end of the session waits for.
-		defer startTray(url, logPath, stop)()
+		defer startTray(url, logPath, o.trayOpen, stop)()
 	}
 
 	store, err := db.Open(o.dbPath)

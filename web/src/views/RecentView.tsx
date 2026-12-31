@@ -34,7 +34,7 @@ export default function RecentView({ isAdmin }: { isAdmin: boolean }) {
         {shown?.map((play, i) => {
           const last = i === 0
           return (
-            <li key={`${play.played_at}-${i}`} className={`card flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3 ${last ? 'mb-2 border-accent/60' : 'py-3'}`}>
+            <li key={`${play.played_at}-${i}`} className={`card flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3 ${last ? 'mb-2 border-accent/60' : 'py-3'}`} data-row tabIndex={-1}>
               <div className="min-w-0 sm:flex-1">
                 {last && <p className="eyebrow mb-1 text-accent">{t('recent.lastPlayed')}</p>}
                 <p className={`truncate font-semibold ${last ? 'text-xl' : ''}`} title={play.title}>{play.title}</p>

@@ -1,44 +1,46 @@
 // DOM actions behind the gamepad buttons.
-const FOCUSABLE = '[data-focusable], button:not(:disabled), input:not(:disabled), select:not(:disabled), a[href]'
-
-// The last one is on top when a dialog opens over another.
-const openDialog = () => {
-  const open = document.querySelectorAll<HTMLDialogElement>('dialog[open]')
-  return open[open.length - 1]
-}
+import { focus, openDialog, stops } from './focus'
 
 const focused = () => (document.activeElement instanceof HTMLElement ? document.activeElement : null)
 
-function focus(el: HTMLElement | undefined) {
-  el?.focus()
-  el?.scrollIntoView({ block: 'nearest' })
-}
+// The text field B left, so that the D-pad goes on from there.
+let left: HTMLElement | undefined
 
-const center = (el: Element) => {
-  const r = el.getBoundingClientRect()
-  return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
-}
+// How far apart the spans a..b and c..d are; 0 if they overlap.
+const gap = (a: number, b: number, c: number, d: number) => Math.max(0, c - b, a - d)
 
 /** Moves focus to the closest element in the direction (dx, dy). */
 export function move(dx: number, dy: number) {
-  const items = [...(openDialog() ?? document).querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.checkVisibility())
-  const current = focused()
-  // Focus may rest on something that is not a stop, such as a download's row:
-  // move on from there. From nowhere, or behind a dialog, start at the top.
   const dialog = openDialog()
+  const items = stops(dialog ?? document)
+  const current = focused() === document.body && left?.isConnected ? left : focused()
+  // From nowhere, or behind a dialog, start at the top.
   if (!current || current === document.body || (dialog && !dialog.contains(current))) return focus(items[0])
-  const from = center(current)
+  // The page's content as a whole, after the skip link: enter it at its top.
+  if (current.tagName === 'MAIN') return focus(items.find((el) => current.contains(el)))
+  const from = current.getBoundingClientRect()
   // A bar fixed to the bottom is the last stop on the way down, not a shortcut.
   const nav = document.querySelector('nav')
   const fixedNav = dy > 0 && nav && !nav.contains(current) && getComputedStyle(nav).position === 'fixed'
   let best: HTMLElement | undefined
   let bestScore = Infinity
   for (const el of items) {
-    const to = center(el)
-    const ahead = (to.x - from.x) * dx + (to.y - from.y) * dy
-    if (el === current || ahead <= 1) continue
-    const aside = Math.abs((to.x - from.x) * dy) + Math.abs((to.y - from.y) * dx)
-    const score = ahead + aside * 2 + (fixedNav && nav.contains(el) ? 1e6 : 0)
+    if (el === current) continue
+    const to = el.getBoundingClientRect()
+    // The spans along the way (a, b) and across it (c, d).
+    const [a0, a1, b0, b1, c0, c1, d0, d1] = dy
+      ? [from.top, from.bottom, to.top, to.bottom, from.left, from.right, to.left, to.right]
+      : [from.left, from.right, to.left, to.right, from.top, from.bottom, to.top, to.bottom]
+    const ahead = ((b0 + b1 - a0 - a1) / 2) * (dx + dy)
+    if (ahead <= 1) continue
+    // A neighbor a few pixels lower is not below: the two must mostly clear each
+    // other, unless one holds the other, as a row does its button.
+    const overlap = Math.min(a1, b1) - Math.max(a0, b0)
+    if (overlap > Math.min(a1 - a0, b1 - b0) / 2 && !current.contains(el) && !el.contains(current)) continue
+    // Measured edge to edge, so that a wide row and a button at its end are as
+    // close as they look. The centers only break ties.
+    const tie = (ahead + Math.abs(d0 + d1 - c0 - c1) / 2) / 1000
+    const score = gap(a0, a1, b0, b1) + gap(c0, c1, d0, d1) * 2 + tie + (fixedNav && nav.contains(el) ? 1e6 : 0)
     if (score < bestScore) [best, bestScore] = [el, score]
   }
   focus(best)
@@ -59,7 +61,11 @@ export function back() {
   const dialog = openDialog()
   if (dialog) return dialog.close()
   const el = focused()
-  if (el?.matches('input, select, textarea')) return el.blur()
+  // Dismisses an on-screen keyboard.
+  if (el?.matches('input, textarea')) {
+    left = el
+    return el.blur()
+  }
   // A view opened over the tabs, such as Settings.
   document.querySelector<HTMLButtonElement>('[data-back]')?.click()
 }

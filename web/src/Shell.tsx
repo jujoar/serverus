@@ -85,6 +85,8 @@ export default function Shell({ user, restartRequired, onLogout }: Props) {
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-3xl flex-col">
+      {/* Off screen until Tab reaches it, first on the page. LB/RB serve a gamepad. */}
+      <a href="#content" data-skip className="btn-primary fixed top-2 left-2 z-30 -translate-y-[200%] focus:translate-y-0">{t('nav.skip')}</a>
       <header className="flex items-center gap-1 border-b border-line p-3 min-[22.5rem]:gap-2 sm:px-4">
         <h1 className="mr-auto"><Brand /></h1>
         <button className="btn-secondary size-11 min-h-11 shrink-0 px-0 text-sm sm:w-auto sm:px-3" data-focusable aria-label={t('header.phone')} aria-haspopup="dialog" aria-expanded={connecting} aria-controls={connecting ? 'connect-dialog' : undefined} onClick={() => setConnecting(true)}>
@@ -123,7 +125,7 @@ export default function Shell({ user, restartRequired, onLogout }: Props) {
         ))}
       </nav>
 
-      <main className="flex flex-col gap-3 p-4 pb-28 sm:pb-4">
+      <main id="content" tabIndex={-1} className="flex flex-col gap-3 p-4 pb-28 sm:pb-4">
         {restartRequired && <RestartBanner />}
         <ErrorBanner message={error} onDismiss={() => setError('')} />
         {isAdmin && <BulkDeleteBanner batches={mesh.data?.pending_bulk_deletes ?? []} refresh={mesh.refresh} />}

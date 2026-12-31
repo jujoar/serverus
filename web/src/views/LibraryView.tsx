@@ -65,6 +65,7 @@ export default function LibraryView({ isAdmin }: { isAdmin: boolean }) {
     }
   }
 
+  const scanning = busy || rescanning || !!scan
   const needle = filter.trim().toLowerCase()
   const shown = songs?.filter((s) => [s.title, s.artist, s.charter].some((v) => v.toLowerCase().includes(needle)))
 
@@ -77,14 +78,16 @@ export default function LibraryView({ isAdmin }: { isAdmin: boolean }) {
           <input className="input pl-10" type="search" data-focusable aria-label={t('library.filter')} placeholder={t('library.filterPlaceholder')} value={filter} onChange={(e) => setFilter(e.target.value)} />
         </div>
         {isAdmin && (
-          <button className="btn-secondary shrink-0 px-3" data-focusable aria-label={t('library.rescan')} disabled={busy || rescanning || !!scan} onClick={() => void rescan()}>
+          // aria-disabled rather than disabled, which would drop the focus.
+          <button className="btn-secondary shrink-0 px-3" data-focusable aria-label={t('library.rescan')} aria-disabled={scanning || undefined} onClick={() => !scanning && void rescan()}>
             <Icon name="refresh" />
             <span className="hidden sm:inline">{t('library.rescan')}</span>
           </button>
         )}
       </div>
       {scan && <ScanProgress indexing={scan} />}
-      {notice && <p role="status" className="text-success">{notice.text()}</p>}
+      {/* Always there: a live region that appears with its text may go unread. */}
+      <p role="status" className={notice ? 'text-success' : 'sr-only'}>{notice?.text()}</p>
       {!songs && !error && <p>{t('common.loading')}</p>}
       {songs && shown && (
         <p className="eyebrow">
@@ -93,7 +96,7 @@ export default function LibraryView({ isAdmin }: { isAdmin: boolean }) {
       )}
       <ul className="flex flex-col gap-2" aria-label={t('library.songs')}>
         {shown?.map((song) => (
-          <li key={song.id} className="card grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-3 sm:flex">
+          <li key={song.id} className="card grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-3 sm:flex" data-row tabIndex={-1}>
             <div className="min-w-0 sm:flex-1">
               <p className="truncate font-semibold" title={song.title}>{song.title}</p>
               <p className="truncate text-sm">{song.artist}</p>

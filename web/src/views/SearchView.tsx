@@ -46,12 +46,11 @@ export default function SearchView({ isAdmin, visible }: { isAdmin: boolean; vis
           <div className="sm:flex-1"><DownchartSetting /></div>
         </div>
       )}
-      {busy && <p role="status" className="text-muted">{t('search.searchingProvider')}</p>}
-      {results && (
-        <p className={results.length ? 'eyebrow' : 'text-muted'}>
-          {results.length ? t('search.results', { count: results.length }) : t('search.noResults')}
-        </p>
-      )}
+      {/* One region for the search's progress and outcome, so that both are read. */}
+      <p role="status" className={results?.length ? 'eyebrow' : busy || results ? 'text-muted' : 'sr-only'}>
+        {busy && t('search.searchingProvider')}
+        {results && (results.length ? t('search.results', { count: results.length }) : t('search.noResults'))}
+      </p>
       <ul className="flex flex-col gap-2" aria-label={t('search.resultsList')}>
         {results?.map((r, i) => (
           <SearchCard key={`${r.provider_song_id}-${i}`} song={r} isAdmin={isAdmin} refresh={refresh}

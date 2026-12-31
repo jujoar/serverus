@@ -18,13 +18,17 @@ export default function CopyButton({ text }: { text: string }) {
   // A key rather than text, so that it follows a language change.
   const [result, setResult] = useState<'action.copy' | 'action.copied' | 'action.copyFailed'>('action.copy')
   return (
-    <button
-      type="button"
-      className="btn-secondary"
-      data-focusable
-      onClick={() => void copy(text).then(() => setResult('action.copied'), () => setResult('action.copyFailed'))}
-    >
-      {t(result)}
-    </button>
+    <>
+      <button
+        type="button"
+        className="btn-secondary"
+        data-focusable
+        onClick={() => void copy(text).then(() => setResult('action.copied'), () => setResult('action.copyFailed'))}
+      >
+        {t(result)}
+      </button>
+      {/* A button's new label is not reliably read out. */}
+      <span role="status" className="sr-only">{result !== 'action.copy' && t(result)}</span>
+    </>
   )
 }

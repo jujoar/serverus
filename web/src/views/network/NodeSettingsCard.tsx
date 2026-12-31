@@ -11,9 +11,11 @@ export default function NodeSettingsCard({ info, refresh }: { info: MeshInfo; re
   const [reveal, setReveal] = useState(false)
   const { busy, error, run, dismiss } = useAction(refresh)
   const name = draft ?? info.node_name
+  const unchanged = busy || name.trim() === info.node_name
 
   async function rename(e: FormEvent) {
     e.preventDefault()
+    if (unchanged) return
     if (await run(() => api.meshSettings({ node_name: name.trim() }))) setDraft(undefined)
   }
 
@@ -33,7 +35,7 @@ export default function NodeSettingsCard({ info, refresh }: { info: MeshInfo; re
           {t('setup.nodeName')}
           <input className="input" data-focusable required maxLength={64} value={name} onChange={(e) => setDraft(e.target.value)} />
         </label>
-        <button className="btn-secondary" data-focusable disabled={busy || name.trim() === info.node_name}>{t('node.rename')}</button>
+        <button className="btn-secondary" data-focusable aria-disabled={unchanged || undefined}>{t('node.rename')}</button>
       </form>
       <SyncModeCards value={info.sync_mode} disabled={busy} onChange={(sync_mode) => void run(() => api.meshSettings({ sync_mode }))} />
       <div className="flex flex-col gap-2">

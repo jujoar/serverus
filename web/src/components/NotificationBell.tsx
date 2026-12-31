@@ -58,7 +58,7 @@ export default function NotificationBell({ inbox, onNavigate }: { inbox: Inbox; 
           <div className="flex max-h-[inherit] flex-col">
             <div className="border-b border-line p-3">
               <ModalHeader id="notices-title" title={t('bell.title')} closeRef={closeRef} onClose={() => ref.current?.close()}>
-                <button type="button" className="btn-ghost min-h-11 px-2 text-sm" data-focusable disabled={busy || unread === 0} onClick={markAllRead}>{t('bell.markAllRead')}</button>
+                <button type="button" className="btn-ghost min-h-11 px-2 text-sm" data-focusable aria-disabled={busy || unread === 0 || undefined} onClick={() => !busy && unread > 0 && markAllRead()}>{t('bell.markAllRead')}</button>
               </ModalHeader>
             </div>
             <div className="flex min-h-0 flex-col gap-2 overflow-y-auto p-3">

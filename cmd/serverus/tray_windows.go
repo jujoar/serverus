@@ -13,6 +13,7 @@ import (
 
 type tray struct {
 	url, logPath   string
+	browse         func(string) // shows url the way this launch does
 	quit           func()
 	hwnd, icon     uintptr
 	taskbarCreated uintptr
@@ -27,8 +28,8 @@ var (
 
 // startTray shows the notification area icon. quit must make the app shut down,
 // after which the returned function removes the icon.
-func startTray(url, logPath string, quit func()) (stop func()) {
-	t := &tray{url: url, logPath: logPath, quit: quit, released: make(chan struct{})}
+func startTray(url, logPath string, browse func(string), quit func()) (stop func()) {
+	t := &tray{url: url, logPath: logPath, browse: browse, quit: quit, released: make(chan struct{})}
 	ready, done := make(chan error, 1), make(chan struct{})
 	go func() {
 		defer close(done)
