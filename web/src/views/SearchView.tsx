@@ -1,20 +1,31 @@
 import { useId, useRef, useState, type FormEvent } from 'react'
+import { codeText } from '../api'
 import DownchartSetting from '../components/DownchartSetting'
 import ErrorBanner from '../components/ErrorBanner'
 import Icon from '../components/Icon'
 import FilterChips from '../components/search/FilterChips'
 import FilterPanel from '../components/search/FilterPanel'
 import { chips, NO_FILTERS, type Filters } from '../components/search/filters'
+import BatchBar from '../components/search/BatchBar'
 import ResultsToolbar from '../components/search/ResultsToolbar'
+import SourceSelector from '../components/search/SourceSelector'
+import SpotifyImport from '../components/spotify/SpotifyImport'
+import DownchartPrompt from '../components/DownchartPrompt'
+import { chartKey, useBatch } from '../hooks/useBatch'
 import { useDownloads } from '../hooks/useDownloads'
 import { useStoredFlag } from '../hooks/useStoredFlag'
 import { useSearch } from '../hooks/useSearch'
+import { SOURCE_NAMES, useSources } from '../hooks/useSources'
 import { t } from '../i18n'
 import SearchCard from './SearchCard'
+import type { Source } from '../types'
 
 export default function SearchView({ isAdmin, visible }: { isAdmin: boolean; visible: boolean }) {
-  const search = useSearch()
+  const sources = useSources(visible)
+  const search = useSearch(sources.source)
   const { found, busy } = search
+  const sourceName = sources.source === 'all' ? `${SOURCE_NAMES.enchor} + ${SOURCE_NAMES.rhythmverse}` : SOURCE_NAMES[sources.source]
+  const [importing, setImporting] = useState(false)
   const [open, setOpen] = useState(false)
   const toggle = useRef<HTMLButtonElement>(null)
   const panel = useRef<HTMLDivElement>(null)
@@ -23,10 +34,20 @@ export default function SearchView({ isAdmin, visible }: { isAdmin: boolean; vis
   // Shows on each card how its download is doing.
   const { data: queue, refresh } = useDownloads(visible && !!found?.results.length)
   const [hideOwned, setHideOwned] = useStoredFlag('serverus.hideOwned')
-  // Numbered before filtering, so that hiding some keeps the others' cards.
-  const results = found?.results.map((song, i) => ({ song, key: `${song.provider_song_id}-${i}` })) ?? []
-  const shown = hideOwned ? results.filter(({ song }) => !song.owned) : results
-  const hidden = results.length - shown.length
+  const [directOnly, setDirectOnly] = useStoredFlag('serverus.directOnly')
+  // Numbered before filtering, so that hiding some keeps the others' cards, and
+  // by chart, so that one dropped as a duplicate does too.
+  const times = new Map<string, number>()
+  const results = found?.results.map((song) => {
+    const id = chartKey(song)
+    times.set(id, (times.get(id) ?? 0) + 1)
+    return { song, key: `${id}-${times.get(id)}` }
+  }) ?? []
+  const unowned = hideOwned ? results.filter(({ song }) => !song.owned) : results
+  const shown = directOnly ? unowned.filter(({ song }) => song.direct_download) : unowned
+  const hidden = results.length - unowned.length
+  const manual = unowned.length - shown.length
+  const batch = useBatch(shown.map(({ song }) => song), !!found, visible, refresh)
 
   function submit(e: FormEvent) {
     e.preventDefault()
@@ -34,6 +55,11 @@ export default function SearchView({ isAdmin, visible }: { isAdmin: boolean; vis
     // Gets out of the results' way, without dropping the focus.
     if (panel.current?.contains(document.activeElement)) toggle.current?.focus()
     setOpen(false)
+  }
+
+  function chooseSource(next: Source) {
+    sources.pick(next)
+    search.switchSource(next)
   }
 
   function narrow(next: Filters) {
@@ -54,7 +80,7 @@ export default function SearchView({ isAdmin, visible }: { isAdmin: boolean; vis
       <ErrorBanner message={search.error} onDismiss={search.dismiss} />
       <form onSubmit={submit} className="flex flex-col gap-3">
         <div className="flex gap-2">
-          <input className="input flex-1" type="search" data-focusable aria-label={t('search.label')} placeholder={t('search.label')} value={search.query} onChange={(e) => search.setQuery(e.target.value)} />
+          <input className="input flex-1" type="search" data-focusable aria-label={t('search.label', { source: sourceName })} placeholder={t('search.label', { source: sourceName })} value={search.query} onChange={(e) => search.setQuery(e.target.value)} />
           <button ref={toggle} type="button" className="btn-secondary shrink-0 px-3" data-focusable aria-expanded={open} aria-controls={panelId}
             aria-label={active.length ? t('search.filters.count', { count: active.length }) : t('search.filters.title')} onClick={() => setOpen(!open)}>
             <Icon name="filter" />
@@ -75,6 +101,14 @@ export default function SearchView({ isAdmin, visible }: { isAdmin: boolean; vis
           </div>
         </div>
       </form>
+      {sources.optional && <SourceSelector value={sources.source} onChange={chooseSource} />}
+      {isAdmin && (
+        <button type="button" className="btn-secondary" data-focusable aria-haspopup="dialog" onClick={() => setImporting(true)}>
+          <Icon name="note" />
+          {t('spotify.title')}
+        </button>
+      )}
+      {importing && <SpotifyImport onClose={() => setImporting(false)} refresh={refresh} />}
       {!open && active.length > 0 && <FilterChips chips={active} onRemove={(chip) => narrow(chip.without)} onClear={() => narrow(NO_FILTERS)} />}
       {isAdmin && (
         <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
@@ -86,19 +120,31 @@ export default function SearchView({ isAdmin, visible }: { isAdmin: boolean; vis
       <div role="status" className={found || busy ? 'flex flex-col gap-2' : 'sr-only'}>
         <p className={found?.results.length ? 'eyebrow' : 'text-muted'}>
           {search.cleared && <span className="sr-only">{t('search.filters.cleared')} </span>}
-          {busy === 'search' && t('search.searchingProvider')}
-          {busy !== 'search' && found && (found.results.length ? t('search.results', { count: shown.length }) : t('search.noResults'))}
+          {busy === 'search' && t('search.searchingProvider', { source: sourceName })}
+          {busy !== 'search' && found && (found.results.length ? t('search.results', { count: shown.length }) : t(found.has_more ? 'search.noneYet' : 'search.noResults'))}
           {busy !== 'search' && hidden > 0 && ` · ${t('search.hidden', { count: hidden })}`}
+          {busy !== 'search' && manual > 0 && ` · ${t('search.hiddenManual', { count: manual })}`}
         </p>
-        {hidden > 0 && shown.length === 0 && <p className="text-muted">{t('search.allOwned')}</p>}
+        {hidden > 0 && unowned.length === 0 && <p className="text-muted">{t('search.allOwned')}</p>}
+        {manual > 0 && shown.length === 0 && <p className="text-muted">{t('search.allManual')}</p>}
         {found?.keyword && <p className="notice text-sm">{t(`search.keyword.${found.keyword}`)}</p>}
+        {found?.warnings?.map((w) => <p key={w.code} className="notice text-sm">{codeText(w.code) ?? w.code}</p>)}
       </div>
       {found && found.results.length > 0 && (
-        <ResultsToolbar hideOwned={hideOwned} onHideOwned={setHideOwned} sort={search.filters.sort} onSort={search.sortBy} />
+        <ResultsToolbar hideOwned={hideOwned} onHideOwned={setHideOwned} directOnly={directOnly} onDirectOnly={setDirectOnly} sort={search.filters.sort} onSort={search.sortBy}
+          select={isAdmin ? { all: batch.all, disabled: !batch.canSelect, onClick: batch.toggleAll } : undefined} />
+      )}
+      {isAdmin && (
+        <>
+          <ErrorBanner message={batch.error} onDismiss={batch.dismissError} />
+          <BatchBar count={batch.selected.length} busy={batch.busy} outcome={batch.outcome} onDownload={() => void batch.submit()} onClear={batch.clear} />
+          {batch.downchart.pending && <DownchartPrompt onAnswer={batch.downchart.answer} />}
+        </>
       )}
       <ul className="flex flex-col gap-2" aria-label={t('search.resultsList')} aria-busy={busy === 'search'}>
         {shown.map(({ song, key }) => (
           <SearchCard key={key} song={song} isAdmin={isAdmin} refresh={refresh} onBrowse={browse}
+            picked={batch.picked.has(chartKey(song))} onPick={(el) => batch.toggle(song, el)}
             job={queue?.find((d) => d.provider_id === song.provider_id && d.provider_song_id === song.provider_song_id)} />
         ))}
       </ul>

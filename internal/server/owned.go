@@ -2,11 +2,7 @@ package server
 
 import (
 	"context"
-	"strings"
-	"unicode"
-
 	"serverus/internal/providers"
-	"serverus/internal/sngmeta"
 )
 
 // How a search result relates to the library.
@@ -18,28 +14,15 @@ const (
 type searchResult struct {
 	providers.SearchResult
 	Owned string `json:"owned"` // ownedExact, ownedSong or ""
+	// LocalSongID is a library song to play instead of a preview; 0 if not owned.
+	LocalSongID int64 `json:"local_song_id,omitempty"`
 }
 
-var apostrophes = strings.NewReplacer("'", "", "’", "", "`", "")
-
-// fold reduces a name to its lowercased words. Marks in brackets stay words, so
-// that a "2x Bass" chart is not taken for the plain one.
-func fold(name string) string {
-	name = strings.ToLower(strings.TrimSpace(sngmeta.StripTags(name)))
-	words := strings.FieldsFunc(apostrophes.Replace(name), func(r rune) bool {
-		return !unicode.IsLetter(r) && !unicode.IsNumber(r) && !unicode.IsMark(r)
-	})
-	if len(words) == 0 { // a title such as "?" is all there is
-		return name
-	}
-	return strings.Join(words, " ")
-}
-
-func songKey(title, artist string) string { return fold(title) + "\x00" + fold(artist) }
+func songKey(title, artist string) string { return providers.Fold(title) + "\x00" + providers.Fold(artist) }
 
 // markOwned compares results with the library, and with what was downloaded
-// from this provider.
-func (s *server) markOwned(ctx context.Context, gameID, providerID string, results []providers.SearchResult) ([]searchResult, error) {
+// from their providers.
+func (s *server) markOwned(ctx context.Context, gameID string, results []providers.SearchResult) ([]searchResult, error) {
 	out := make([]searchResult, len(results))
 	for i, r := range results {
 		out[i].SearchResult = r
@@ -51,27 +34,33 @@ func (s *server) markOwned(ctx context.Context, gameID, providerID string, resul
 	if err != nil {
 		return nil, err
 	}
-	inLibrary := make(map[string]bool, len(songs))
+	inLibrary := make(map[string]int64, len(songs))
 	for _, song := range songs {
-		inLibrary[songKey(song.Title, song.Artist)] = true
+		inLibrary[songKey(song.Title, song.Artist)] = song.ID
 	}
-	downloads, err := s.store.CompletedDownloads(ctx, gameID, providerID)
-	if err != nil {
-		return nil, err
-	}
-	// A download whose song has since been deleted no longer counts.
-	downloaded := map[string]bool{}
-	for _, d := range downloads {
-		if inLibrary[songKey(d.Title, d.Artist)] {
-			downloaded[d.ProviderSongID] = true
-		}
-	}
+	// By provider, its downloaded song IDs and the library song each became.
+	downloaded := map[string]map[string]int64{}
 	for i := range out {
-		switch {
-		case downloaded[out[i].ProviderSongID]:
-			out[i].Owned = ownedExact
-		case inLibrary[songKey(out[i].Title, out[i].Artist)]:
-			out[i].Owned = ownedSong
+		providerID := out[i].ProviderID
+		ids := downloaded[providerID]
+		if ids == nil {
+			downloads, err := s.store.CompletedDownloads(ctx, gameID, providerID)
+			if err != nil {
+				return nil, err
+			}
+			ids = map[string]int64{}
+			for _, d := range downloads {
+				// A download whose song has since been deleted no longer counts.
+				if id := inLibrary[songKey(d.Title, d.Artist)]; id != 0 {
+					ids[d.ProviderSongID] = id
+				}
+			}
+			downloaded[providerID] = ids
+		}
+		if id := ids[out[i].ProviderSongID]; id != 0 {
+			out[i].Owned, out[i].LocalSongID = ownedExact, id
+		} else if id := inLibrary[songKey(out[i].Title, out[i].Artist)]; id != 0 {
+			out[i].Owned, out[i].LocalSongID = ownedSong, id
 		}
 	}
 	return out, nil

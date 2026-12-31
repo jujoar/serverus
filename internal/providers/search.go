@@ -47,7 +47,23 @@ type SearchPage struct {
 var (
 	ErrSearchBusy    = errors.New("the provider is busy")
 	ErrSearchTimeout = errors.New("the search took too long")
+	// A provider that cannot run a query as asked, rather than a failure.
+	ErrNeedsKeyword       = errors.New("this provider needs a search word of 3 characters or more")
+	ErrUnsupportedFilters = errors.New("this provider cannot filter by drum type or chart features")
 )
+
+// Why a song cannot be downloaded, told by a Checker.
+var (
+	ErrManualDownload = errors.New("this chart has to be downloaded by hand")
+	ErrStaleSong      = errors.New("the search result has expired, search again")
+)
+
+// Checker is a provider that can tell from an ID alone whether it can download
+// it: ErrStaleSong for one it did not issue, ErrManualDownload for one that only
+// a person can fetch.
+type Checker interface {
+	Check(providerSongID string) error
+}
 
 const (
 	maxKeywordLength = 1000

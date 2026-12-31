@@ -4,7 +4,7 @@
 ; Keep this file UTF-8 with BOM.
 
 #ifndef AppVersion
-  #define AppVersion "1.2.0"
+  #define AppVersion "1.3.0"
 #endif
 
 [Setup]
@@ -116,6 +116,9 @@ Name: "{commonstartup}\Serverus"; Filename: "{app}\Serverus.exe"; Parameters: "-
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Serverus"""; Flags: runhidden
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""Serverus"" dir=in action=allow program=""{app}\Serverus.exe"" profile=private enable=yes"; Flags: runhidden; StatusMsg: "{cm:AddingFirewallRule}"
 Filename: "{app}\Serverus.exe"; WorkingDir: "{app}"; Description: "{cm:LaunchProgram,Serverus}"; Flags: postinstall nowait skipifsilent
+; An update from Serverus itself starts the new version again, with the flags the
+; old one ran with, as the user who ran it rather than elevated.
+Filename: "{app}\Serverus.exe"; Parameters: "{code:RelaunchParams}"; WorkingDir: "{app}"; Flags: nowait runasoriginaluser; Check: RelaunchRequested
 
 [UninstallRun]
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Serverus"""; Flags: runhidden; RunOnceId: "FirewallRule"
@@ -126,6 +129,29 @@ var
   // clipped at high display scaling. TasksList still holds the selection, in
   // the order of [Tasks].
   TaskBoxes: array[0..1] of TNewCheckBox;
+  // The files are in place, so [Run] does the relaunch.
+  Updated: Boolean;
+
+// Serverus updates itself by running this setup silently, passing each of its
+// flags as /SERVERUSARG=<flag>. See internal/updater.
+function RelaunchParams(Param: String): String;
+var
+  I: Integer;
+  Arg: String;
+begin
+  Result := '';
+  for I := 1 to ParamCount do
+  begin
+    Arg := ParamStr(I);
+    if CompareText(Copy(Arg, 1, 13), '/SERVERUSARG=') = 0 then
+      Result := Result + AddQuotes(Copy(Arg, 14, Length(Arg))) + ' ';
+  end;
+end;
+
+function RelaunchRequested: Boolean;
+begin
+  Result := RelaunchParams('') <> '';
+end;
 
 procedure TaskBoxClick(Sender: TObject);
 var
@@ -173,7 +199,9 @@ end;
 
 function NextButtonClick(CurPageID: Integer): Boolean;
 begin
-  if CurPageID = wpSelectTasks then
+  // Silent installs click Next too, with checkboxes nobody filled in: writing
+  // them back would untick the tasks chosen last time.
+  if (CurPageID = wpSelectTasks) and not WizardSilent then
     TaskBoxClick(nil);
   Result := True;
 end;
@@ -213,6 +241,26 @@ begin
   // In case Restart Manager could not close it.
   if CurStep = ssInstall then
     StopServerus;
+  if CurStep = ssPostInstall then
+    Updated := True;
+end;
+
+// An update that fails after closing Serverus must not leave it stopped.
+procedure DeinitializeSetup;
+var
+  Path: String;
+  Code: Integer;
+begin
+  if Updated or not RelaunchRequested then
+    exit;
+  try
+    Path := ExpandConstant('{app}\Serverus.exe');
+    if (FindWindowByWindowName(Path) = 0) and FileExists(Path) then
+      ExecAsOriginalUser(Path, RelaunchParams(''), ExtractFileDir(Path), SW_SHOWNORMAL, ewNoWait, Code);
+  except
+    // {app} is unknown if setup ended before choosing it, and nothing closed.
+    Log(GetExceptionMessage);
+  end;
 end;
 
 // Closes a --app or --kiosk window left open, which would keep its profile

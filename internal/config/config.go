@@ -46,6 +46,12 @@ const (
 // LaunchModes lists the known launch modes.
 var LaunchModes = []string{LaunchBrowser, LaunchApp, LaunchKiosk}
 
+// Delete modes: what deleting a song does with its files on this computer.
+const (
+	DeleteRecycle   = "recycle" // to the Windows Recycle Bin
+	DeletePermanent = "permanent"
+)
+
 // Config holds Serverus configuration.
 type Config struct {
 	Version string        `json:"version"`
@@ -66,6 +72,13 @@ type Config struct {
 
 	// LaunchMode is how Serverus opens its UI on this computer; empty: browser.
 	LaunchMode string `json:"launch_mode,omitempty"`
+
+	// DeleteMode is what deleting a song does here; empty: recycle.
+	DeleteMode string `json:"delete_mode,omitempty"`
+	// DisableUpdateCheck stops the automatic check for new releases.
+	DisableUpdateCheck bool `json:"disable_update_check,omitempty"`
+	// RhythmVerse offers searching rhythmverse.co, whose endpoints are unofficial.
+	RhythmVerse bool `json:"rhythmverse_search,omitempty"`
 
 	LogLevel string  `json:"log_level,omitempty"` // debug, info, warn or error
 	LogFile  *string `json:"log_file,omitempty"`  // nil: default; "": no file

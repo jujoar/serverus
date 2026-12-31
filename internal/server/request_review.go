@@ -53,7 +53,8 @@ func (s *server) approveRequest(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusForbidden, readOnlyDownchart)
 		return
 	}
-	if _, ok := s.provider(w, req.GameID, req.ProviderID); !ok {
+	p, ok := s.provider(w, req.GameID, req.ProviderID)
+	if !ok || !downloadable(w, p, req.ProviderSongID) {
 		return
 	}
 	// A disconnecting client must not leave a queued download on an unapproved request.

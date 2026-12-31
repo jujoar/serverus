@@ -57,7 +57,7 @@ export interface ScanStatus {
 
 export interface ChartTrack {
   difficulty: string
-  notes: number
+  notes?: number // absent if the provider does not tell
   avg_nps?: number
   max_nps?: number
 }
@@ -97,6 +97,25 @@ export interface SearchResult {
   preview_start_ms?: number // where the charter put the preview
   modified_at?: string
   owned: '' | 'exact' | 'song' // this chart was downloaded here, or the library has the song
+  direct_download: boolean // it can be fetched without a person
+  download_host?: string // where it is, such as MEGA
+  manual_format?: string // why it is manual even from a direct host, such as .rar
+  external_url?: string // where a person can get a manual one
+  match_key?: string // equal charts of two sources share it; only in merged results
+  local_song_id?: number // the library song of an owned one, to play
+}
+
+/** What became of each song of a batch download. */
+export interface BatchReply {
+  results: { status: 'queued' | 'skipped' | 'failed'; reason?: 'duplicate' | 'already_queued' | 'in_library' | 'manual' | 'stale' | 'provider_disabled' | 'invalid' | 'unknown_provider' | 'error' }[]
+}
+
+/** What became of one imported file. */
+export interface ImportResult {
+  name: string
+  status: 'imported' | 'duplicate' | 'failed'
+  code?: string // why it failed
+  songs?: number // charts added
 }
 
 export interface LibraryPage {
@@ -120,8 +139,41 @@ export interface LaunchSetting {
   supported: boolean
 }
 
+/** Where a search looks: enchor.us, RhythmVerse or both. */
+export type Source = 'enchor' | 'rhythmverse' | 'all'
+
+/** The optional sources an admin turned on for this node. */
+export interface Sources {
+  rhythmverse: boolean
+}
+
+/** Why a source's results are missing; the search itself worked. */
+export interface SourceWarning {
+  provider_id: string
+  code: string
+}
+
+export interface SpotifyTrack {
+  title: string
+  artist: string
+  artists: string[]
+  duration_ms?: number
+  in_library: boolean
+}
+
+export interface SpotifyPlaylist {
+  title: string
+  tracks: SpotifyTrack[]
+}
+
+export interface SpotifyMatch {
+  candidates: SearchResult[]
+  warnings: SourceWarning[]
+}
+
 export interface SearchResponse {
   results: SearchResult[]
+  warnings?: SourceWarning[]
   page: number
   has_more: boolean
   keyword: '' | 'title' | 'ignored' // what the keyword matched, if filters limit it
@@ -338,4 +390,85 @@ export interface Notice {
   action_status: ReviewStatus | ''
   read: boolean
   created_at: string
+}
+
+export type DeleteMode = 'recycle' | 'permanent'
+
+export interface Release {
+  version: string
+  notes: string // Markdown from GitHub: show as text only
+  url: string // '' if not a page of the project
+  published_at: string
+}
+
+export type UpdateState = 'idle' | 'downloading' | 'installing' | 'restarting' | 'failed'
+
+export interface UpdateStatus {
+  current: string
+  installed: boolean // by the installer, rather than portable
+  supported: boolean
+  checked_at?: string
+  check_error?: string // a code
+  latest?: Release
+  available: boolean
+  state: UpdateState
+  progress: number // percent downloaded
+  error?: string // a code
+  auto_check: boolean
+}
+
+export interface DoctorTrack {
+  instrument: string
+  difficulties: string[] // hardest first; empty if unknown
+}
+
+/** A song folder or .sng as the Library Doctor found it on disk. */
+export interface DoctorSong {
+  path: string
+  song_id?: number // absent if it is not in the catalog
+  format: 'folder' | 'sng'
+  title: string
+  artist: string
+  charter: string
+  tracks: DoctorTrack[]
+  stems: number
+  art: boolean
+  video: boolean
+  lyrics: boolean
+  size: number
+  reasons: string[] // why it is broken
+  protected: boolean // holds other songs, so it must not be deleted
+  recommended: boolean // the copy of its group to keep
+  notes_id: string // equal for identical charts
+}
+
+export interface DuplicateGroup {
+  reasons: ('same_notes' | 'same_name')[]
+  copies: DoctorSong[]
+}
+
+export interface DoctorReport {
+  checked: number
+  duplicates: DuplicateGroup[]
+  broken: DoctorSong[]
+  read_only: boolean
+  in_network: boolean
+}
+
+export interface Removal {
+  path: string
+  status: 'deleted' | 'failed'
+  code?: string
+}
+
+export type IniField = 'name' | 'artist' | 'album' | 'genre' | 'year' | 'charter' | 'song_length' | 'preview_start_time' | 'delay' | 'loading_phrase'
+
+export interface SongIni {
+  song_id: number
+  file_type: string
+  file_path: string
+  file_hash: string
+  editable: boolean
+  reason: '' | 'sng' | 'read_only'
+  fields: Record<IniField, string>
 }

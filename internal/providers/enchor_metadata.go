@@ -7,6 +7,7 @@ import (
 	"slices"
 	"time"
 
+	"serverus/internal/downloader/resolve"
 	"serverus/internal/sngmeta"
 )
 
@@ -81,7 +82,9 @@ var (
 
 func (e *EnchorProvider) result(s enchorSong) SearchResult {
 	n := s.NotesData
+	link := resolve.Classify(e.fileURL(s.MD5))
 	return SearchResult{
+		DirectDownload: link.Direct, DownloadHost: link.Host,
 		ProviderID: e.ProviderID(), ProviderSongID: s.MD5,
 		Title: sngmeta.StripTags(s.Name), Artist: sngmeta.StripTags(s.Artist), Album: sngmeta.StripTags(s.Album),
 		Genre: sngmeta.StripTags(s.Genre), Year: s.Year, Charter: sngmeta.StripTags(s.Charter),

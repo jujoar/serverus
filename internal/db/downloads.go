@@ -86,13 +86,18 @@ func (d *DB) GetDownload(ctx context.Context, id string) (Download, bool, error)
 }
 
 // ListDownloadsByGame returns up to limit downloads for gameID, newest first.
+// A limit of 0 means the default one, which also keeps every download still
+// queued or running, however old: a large batch must not hide its own jobs.
 func (d *DB) ListDownloadsByGame(ctx context.Context, gameID string, limit int) ([]Download, error) {
-	if limit <= 0 {
-		limit = defaultDownloadLimit
-	}
 	// rowid breaks ties: CURRENT_TIMESTAMP only has one-second resolution.
-	rows, err := d.db.QueryContext(ctx, `SELECT `+downloadColumns+` FROM downloads
-		WHERE game_id = ? ORDER BY created_at DESC, rowid DESC LIMIT ?`, gameID, limit)
+	const newest = ` ORDER BY created_at DESC, rowid DESC`
+	query, args := ` WHERE game_id = ?`+newest+` LIMIT ?`, []any{gameID, limit}
+	if limit <= 0 {
+		query = ` WHERE game_id = ? AND (status IN (?, ?) OR rowid IN
+			(SELECT rowid FROM downloads WHERE game_id = ?` + newest + ` LIMIT ?))` + newest
+		args = []any{gameID, StatusPending, StatusDownloading, gameID, defaultDownloadLimit}
+	}
+	rows, err := d.db.QueryContext(ctx, `SELECT `+downloadColumns+` FROM downloads`+query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list downloads for %q: %w", gameID, err)
 	}

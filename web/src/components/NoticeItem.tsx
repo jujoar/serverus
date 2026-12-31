@@ -48,6 +48,8 @@ interface Props {
 }
 
 export default function NoticeItem({ notice: n, busy, onSelect, onReview }: Props) {
+  // This one the UI can say itself; the others come from the backend in English.
+  const local = n.kind === 'recycle_unavailable'
   return (
     <div className={`flex flex-col gap-2 rounded-md border p-1.5 ${n.read ? 'border-line' : 'border-line-strong bg-surface-hover/50'}`}>
       <button className="flex min-h-12 cursor-pointer flex-col gap-1 rounded p-1.5 text-left hover:bg-surface-hover" data-focusable onClick={() => onSelect(n)}>
@@ -58,9 +60,9 @@ export default function NoticeItem({ notice: n, busy, onSelect, onReview }: Prop
               <span className="sr-only">{t('bell.new')} </span>
             </>
           )}
-          <strong className="min-w-0 text-sm break-words">{n.title}</strong>
+          <strong className="min-w-0 text-sm break-words">{local ? t('bell.keptTitle') : n.title}</strong>
         </span>
-        <span className="text-sm break-words text-muted">{n.body}</span>
+        <span className="text-sm break-words text-muted">{local ? t('bell.keptBody') : n.body}</span>
         <span className="font-mono text-xs text-muted">{ago(n.created_at)}</span>
       </button>
       {/* join_request has no ref_id: its code must be checked under Network. */}

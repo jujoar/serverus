@@ -50,7 +50,8 @@ func (s *Syncer) resolveItem(ctx context.Context, batch db.BulkDelete, item db.B
 	i := slices.IndexFunc(songs, func(song db.Song) bool { return song.FilePath == item.Path })
 	switch {
 	case batch.Source == db.SourceLocal:
-		if !confirm || i >= 0 { // a song put back by hand stays
+		// A song put back by hand stays, scanned again or not.
+		if !confirm || i >= 0 || scanner.IsSong(s.dirs()[item.GameID], item.Path) {
 			return nil
 		}
 		gone := db.Song{GameID: item.GameID, FilePath: item.Path, FileHash: item.Hash}

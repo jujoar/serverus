@@ -3,6 +3,16 @@ import { focus, openDialog, stops } from './focus'
 
 const focused = () => (document.activeElement instanceof HTMLElement ? document.activeElement : null)
 
+// What floats over the page: the player, the import notices, and the batch bar
+// once it has stuck to the top.
+const LAYERS = '[data-player], [data-toasts], [data-sticky]'
+
+function layerOf(el: Element) {
+  const layer = el.closest<HTMLElement>(LAYERS)
+  if (!layer?.matches('[data-sticky]')) return layer
+  return layer.getBoundingClientRect().top <= (parseFloat(getComputedStyle(layer).top) || 0) + 1 ? layer : null
+}
+
 // The text field B left, so that the D-pad goes on from there.
 let left: HTMLElement | undefined
 
@@ -29,7 +39,7 @@ export function move(dx: number, dy: number) {
   // A bar fixed to the bottom is the last stop on the way down, not a shortcut.
   const nav = document.querySelector('nav')
   const fixedNav = dy > 0 && nav && !nav.contains(current) && getComputedStyle(nav).position === 'fixed'
-  const inPlayer = !!current.closest('[data-player]')
+  const inLayer = layerOf(current)
   let best: HTMLElement | undefined
   let bestScore = Infinity
   for (const el of items) {
@@ -48,11 +58,11 @@ export function move(dx: number, dy: number) {
     // Measured edge to edge, so that a wide row and a button at its end are as
     // close as they look. The centers only break ties.
     const tie = (ahead + Math.abs(d0 + d1 - c0 - c1) / 2) / 1000
-    // The player floats over the page, so distance says nothing across its edge:
-    // it is entered or left only when nothing on this side lies that way.
-    const floating = !!el.closest('[data-player]') !== inPlayer
-    // Beside, in the player, is on the same row: the volume below is not beside Pause.
-    if (inPlayer && !floating && dx && gap(c0, c1, d0, d1) > 0) continue
+    // A layer floats over the page, so distance says nothing across its edge: it
+    // is entered or left only when nothing on this side lies that way.
+    const floating = layerOf(el) !== inLayer
+    // Beside, in a layer, is on the same row: the volume below is not beside Pause.
+    if (inLayer && !floating && dx && gap(c0, c1, d0, d1) > 0) continue
     const score = gap(a0, a1, b0, b1) + gap(c0, c1, d0, d1) * 2 + tie + (fixedNav && nav.contains(el) ? 1e6 : 0) + (floating ? 5e5 : 0)
     if (score < bestScore) [best, bestScore] = [el, score]
   }
@@ -90,22 +100,26 @@ export function quickDelete() {
 }
 
 // Where Y came from, to go back there.
-let beforePlayer: HTMLElement | null = null
+let beforeLayer: HTMLElement | null = null
 
-/** Before the player closes under the focus: back to where Y came from. */
-export function leavePlayer() {
-  if (focused()?.closest('[data-player]') && beforePlayer?.isConnected) focus(beforePlayer)
-  beforePlayer = null
+/** Before a layer closes under the focus: back to where Y came from. */
+export function leaveLayer() {
+  if (focused()?.closest(LAYERS) && beforeLayer?.isConnected) focus(beforeLayer)
+  beforeLayer = null
 }
 
-/** Jumps to the player's controls, and back. */
-export function visitPlayer() {
-  const player = document.querySelector('[data-player]')
-  if (openDialog() || !player) return
+/** Goes through the floating layers' controls, and then back. */
+export function visitLayers() {
+  if (openDialog()) return
+  const layers = [...document.querySelectorAll(LAYERS)].filter((layer) => stops(layer).length)
   const current = focused()
-  if (current && player.contains(current)) return focus(beforePlayer?.isConnected ? beforePlayer : stops(document)[0])
-  beforePlayer = current
-  focus(stops(player)[0])
+  const at = layers.findIndex((layer) => layer.contains(current))
+  if (at < 0) {
+    if (!layers.length) return
+    beforeLayer = current
+  }
+  const next = layers[at + 1]
+  focus(next ? stops(next)[0] : beforeLayer?.isConnected ? beforeLayer : stops(document)[0])
 }
 
 export function switchTab(step: number) {

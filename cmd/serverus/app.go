@@ -15,6 +15,7 @@ import (
 	"serverus/internal/providers"
 	"serverus/internal/server"
 	"serverus/internal/syncer"
+	"serverus/internal/updater"
 	"serverus/web"
 )
 
@@ -24,7 +25,10 @@ type app struct {
 	store      *db.DB
 	logger     *slog.Logger
 	registry   *providers.Registry
-	browse     func(string) // cleared once used, so a reload opens no new tab
+	browse     func(string)     // cleared once used, so a reload opens no new tab
+	updater    *updater.Service // nil if unavailable
+	// rhythmverse signs its song IDs with the network's key; see SetSecret.
+	rhythmverse *providers.RhythmVerseProvider
 }
 
 // runNode serves cfg until ctx is canceled, or until setup asks for a reload of
@@ -63,6 +67,11 @@ func (a *app) runNode(ctx context.Context, cfg *config.Config) (reload bool, err
 	scanned, stopScan := startScan(nodeCtx, a.store, cfg.Server.SongsDirs)
 	defer stopScan()
 
+	// Before the worker, which reads queued song IDs with it.
+	if a.rhythmverse != nil {
+		a.rhythmverse.SetSecret(cfg.NetworkKey)
+	}
+
 	var worker *downloader.Worker
 	if cfg.Mode.IsActiveNode() {
 		worker = downloader.New(a.store, a.registry, cfg.Server.SongsDirs)
@@ -71,6 +80,9 @@ func (a *app) runNode(ctx context.Context, cfg *config.Config) (reload bool, err
 		defer startWorker(nodeCtx, worker)()
 		defer startLocalPlay(nodeCtx, a.store, cfg.Server.LocalPlay)()
 		defer startSync(nodeCtx, sy, scanned)()
+		if a.updater != nil {
+			go a.updater.Run(nodeCtx, func() bool { return !cfg.Live().DisableUpdateCheck })
+		}
 	}
 
 	slog.Info("listening", "url", displayURL(cfg.Server.Host, ln.Addr()))
@@ -83,7 +95,7 @@ func (a *app) runNode(ctx context.Context, cfg *config.Config) (reload bool, err
 		server.WithDownloads(a.registry, worker), server.WithLogger(a.logger),
 		server.WithConfigPath(a.configPath), server.WithSyncer(sy),
 		server.WithDiscovery(lan), server.WithReload(requestReload),
-		server.WithAccess(port, port80), server.WithUI(web.Dist())))
+		server.WithAccess(port, port80), server.WithUI(web.Dist()), server.WithUpdater(a.updater)))
 	return reloading.Load() && ctx.Err() == nil, err
 }
 

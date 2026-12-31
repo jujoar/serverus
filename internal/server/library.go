@@ -14,10 +14,66 @@ import (
 	"serverus/internal/auth"
 	"serverus/internal/db"
 	"serverus/internal/media"
+	"serverus/internal/recycle"
 	"serverus/internal/scanner"
 )
 
-// deleteSong removes a song from disk, then from the catalog. Play history stays.
+// errSongChanged means the disk no longer holds what the catalog lists.
+var errSongChanged = errors.New("song changed on disk, rescan first")
+
+// writeRecycleError reports a song that stayed on disk because it could not go
+// to the Recycle Bin.
+func writeRecycleError(w http.ResponseWriter, err error) {
+	writeErrorCode(w, http.StatusConflict, recycleCode(err), err.Error())
+}
+
+func recycleCode(err error) string {
+	if errors.Is(err, recycle.ErrUnavailable) {
+		return "recycle_unavailable"
+	}
+	return "recycle_failed"
+}
+
+// discard removes a file or folder of the library as this node is set to.
+func (s *server) discard(full string) error {
+	// Waits for a player reading the song, which Windows would not delete.
+	release := media.Exclusive()
+	defer release()
+	return recycle.Remove(full, s.permanentDelete())
+}
+
+// removeSong deletes a song from disk, then from the catalog, and publishes the
+// deletion. Play history stays. The caller holds scanner.Lock.
+func (s *server) removeSong(ctx context.Context, root string, song db.Song) error {
+	full, info, err := resolve(root, song.FilePath)
+	switch {
+	case errors.Is(err, fs.ErrNotExist): // already gone
+	case err != nil:
+		return err
+	case info.IsDir() != (song.FileType == "folder"):
+		return errSongChanged
+	default:
+		// Peers need the hash to delete copies stored under another name.
+		if song.KnownHash() == "" && scanner.IsSong(root, song.FilePath) {
+			scanned, err := scanner.ScanOne(song.GameID, os.DirFS(root), song.FilePath, info.IsDir())
+			if err != nil {
+				return err
+			}
+			song.FileHash = scanned.FileHash
+		}
+		if err := s.discard(full); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("remove song: %w", err)
+		}
+	}
+	ctx = context.WithoutCancel(ctx)
+	if _, _, err := s.store.DeleteSong(ctx, song.GameID, song.ID); err != nil {
+		return err
+	}
+	return s.store.RecordSongDeletion(ctx, song, time.Now())
+}
+
+// deleteSong removes a song. Its files go to the Recycle Bin unless this node
+// deletes for good.
 func (s *server) deleteSong(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.queueGame(w, r); !ok {
 		return
@@ -45,46 +101,17 @@ func (s *server) deleteSong(w http.ResponseWriter, r *http.Request) {
 		internalError(w, fmt.Errorf("songs dir unavailable: %w", err))
 		return
 	}
-	full, info, err := resolve(root, song.FilePath)
-	switch {
+	switch err := s.removeSong(r.Context(), root, song); {
 	case errors.Is(err, errUnsafePath):
 		writeError(w, http.StatusBadRequest, "unsafe song path")
 		return
-	case errors.Is(err, fs.ErrNotExist): // already gone
+	case errors.Is(err, errSongChanged):
+		writeError(w, http.StatusConflict, err.Error())
+		return
+	case errors.Is(err, recycle.ErrUnavailable) || errors.Is(err, recycle.ErrFailed):
+		writeRecycleError(w, err)
+		return
 	case err != nil:
-		internalError(w, err)
-		return
-	case info.IsDir() != (song.FileType == "folder"):
-		writeError(w, http.StatusConflict, "song changed on disk, rescan first")
-		return
-	default:
-		// Peers need the hash to delete copies stored under another name.
-		if song.KnownHash() == "" {
-			scanned, err := scanner.ScanOne(gameID, os.DirFS(root), song.FilePath, info.IsDir())
-			if err != nil {
-				internalError(w, err)
-				return
-			}
-			song.FileHash = scanned.FileHash
-		}
-		remove := os.Remove
-		if info.IsDir() {
-			remove = os.RemoveAll // removes links inside without following them
-		}
-		// Waits for a player reading the song, which Windows would not delete.
-		release := media.Exclusive()
-		err := remove(full)
-		release()
-		if err != nil && !errors.Is(err, fs.ErrNotExist) {
-			internalError(w, fmt.Errorf("remove song: %w", err))
-			return
-		}
-	}
-	if _, _, err := s.store.DeleteSong(context.WithoutCancel(r.Context()), gameID, id); err != nil {
-		internalError(w, err)
-		return
-	}
-	if err := s.store.RecordSongDeletion(context.WithoutCancel(r.Context()), song, time.Now()); err != nil {
 		internalError(w, err)
 		return
 	}

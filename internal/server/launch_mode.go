@@ -37,24 +37,8 @@ func (s *server) setLaunchMode(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "mode must be browser, app or kiosk")
 		return
 	}
-	s.setupMu.Lock()
-	defer s.setupMu.Unlock()
-	if s.configPath == "" {
-		writeError(w, http.StatusServiceUnavailable, "settings cannot be saved")
-		return
+	if s.saveSetting(w, func(c *config.Config) { c.LaunchMode = req.Mode },
+		func(l *config.Live) { l.LaunchMode = req.Mode }) {
+		writeJSON(w, http.StatusOK, viewLaunchMode(req.Mode))
 	}
-	// Saved over the file, not the running config, which has env overrides applied.
-	file, err := config.Load(s.configPath)
-	if err == nil {
-		file.LaunchMode = req.Mode
-		err = config.Save(s.configPath, *file)
-	}
-	if err != nil {
-		internalError(w, err)
-		return
-	}
-	live := s.cfg.Live()
-	live.LaunchMode = req.Mode
-	s.cfg.SetLive(live)
-	writeJSON(w, http.StatusOK, viewLaunchMode(req.Mode))
 }

@@ -1,9 +1,11 @@
 // Typed client for the Go API (internal/server).
-import { t, type Key } from './i18n'
+import { t, tValue, type Key } from './i18n'
 import type {
   AccessUrls, AccountRequest,ConfigStatus, CreateNetworkBody, Download, JoinNetworkBody, LanNode, MeshInfo, MeshStatus,
   JoinRequest, JoinStatus, Notice, PendingJoin, PendingTabs, Play, RequestJoinBody, ReviewStatus, Role, ScanStatus, SearchResponse, SetupDefaults, SongRef, SongRequest,
   SyncMode, User, DownchartReport, DownchartResult, Preferences, AudioInfo, LaunchMode, LaunchSetting, LibraryPage,
+  DeleteMode, UpdateStatus, BatchReply, ImportResult, Sources, SpotifyPlaylist, SpotifyMatch,
+  DoctorReport, Removal, SongIni, IniField,
 } from './types'
 
 export type * from './types'
@@ -33,6 +35,12 @@ export class ApiError extends Error {
 
 export const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
+/** What an error code of the backend means; undefined for an unknown one. */
+export function codeText(code: string) {
+  const text = tValue('code', code)
+  return text === code ? undefined : text
+}
+
 let onUnauthorized = () => {}
 /** Called when a request other than login or me finds the session gone. */
 export const setUnauthorizedHandler = (fn: () => void) => {
@@ -51,15 +59,48 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
   } catch {
     throw new ApiError(0, t('error.unreachable'))
   }
-  const data = await res.json().catch(() => null)
-  if (!res.ok) {
-    if (res.status === 401 && !path.startsWith('/api/auth/')) onUnauthorized()
-    const known = EXPLANATIONS[res.status]
-    const message = data?.error || (known ? t(known) : t('error.http', { status: res.status }))
-    throw new ApiError(res.status, message)
+  return answer<T>(res.status, await res.json().catch(() => null), path)
+}
+
+/** The body of a response, or the error it stands for. */
+function answer<T>(status: number, data: any, path: string): T {
+  if (status < 200 || status > 299) {
+    if (status === 401 && !path.startsWith('/api/auth/')) onUnauthorized()
+    const known = EXPLANATIONS[status]
+    // A code has its own words in every language; other server text is English.
+    const coded = data?.code ? codeText(data.code) : undefined
+    const message = coded || data?.error || (known ? t(known) : t('error.http', { status }))
+    throw new ApiError(status, message)
   }
-  if (data === null) throw new ApiError(res.status, t('error.invalidResponse'))
+  if (data === null) throw new ApiError(status, t('error.invalidResponse'))
   return data as T
+}
+
+/** Uploads one chart file. share is the part sent so far, 0 to 1. */
+function importChart(file: File, onProgress: (share: number) => void, signal: AbortSignal) {
+  const path = `${GAME}/library/import`
+  return new Promise<ImportResult>((resolve, reject) => {
+    const form = new FormData()
+    form.append('files', file, file.name)
+    // XMLHttpRequest, as fetch does not tell how much of an upload has gone.
+    const request = new XMLHttpRequest()
+    request.open('POST', path)
+    request.withCredentials = true
+    request.responseType = 'json'
+    request.setRequestHeader('X-Serverus-Upload', '1')
+    request.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total)
+    request.upload.onload = () => onProgress(1)
+    request.onload = () => {
+      try {
+        resolve(answer<{ results: ImportResult[] }>(request.status, request.response, path).results[0])
+      } catch (e) {
+        reject(e)
+      }
+    }
+    request.onerror = request.onabort = () => reject(new ApiError(0, t('error.unreachable')))
+    signal.addEventListener('abort', () => request.abort())
+    request.send(form)
+  })
 }
 
 const statusQuery = (status: ReviewStatus) => `?status=${status}`
@@ -117,17 +158,36 @@ export const api = {
     call<LibraryPage>('GET', `${GAME}/manifest?${new URLSearchParams({ page: String(page), page_size: String(pageSize), q })}`),
   launchMode: () => call<LaunchSetting>('GET', '/api/node/launch-mode'),
   setLaunchMode: (mode: LaunchMode) => call<LaunchSetting>('PATCH', '/api/node/launch-mode', { mode }),
+  deleteMode: () => call<{ mode: DeleteMode }>('GET', '/api/node/delete-mode'),
+  setDeleteMode: (mode: DeleteMode) => call<{ mode: DeleteMode }>('PATCH', '/api/node/delete-mode', { mode }),
+  sources: () => call<Sources>('GET', '/api/node/sources'),
+  setSources: (change: Sources) => call<Sources>('PATCH', '/api/node/sources', change),
+  spotifyPlaylist: (url: string) => call<SpotifyPlaylist>('POST', `${GAME}/spotify/playlist`, { url }),
+  spotifyMatch: (title: string, artists: string[]) => call<SpotifyMatch>('POST', `${GAME}/spotify/match`, { title, artists }),
+  version: () => call<{ version: string }>('GET', '/api/node/version'),
+  update: () => call<UpdateStatus>('GET', '/api/node/update'),
+  checkUpdate: () => call<UpdateStatus>('POST', '/api/node/update/check'),
+  installUpdate: () => call<UpdateStatus>('POST', '/api/node/update/install'),
+  setAutoUpdateCheck: (auto_check: boolean) => call<UpdateStatus>('PATCH', '/api/node/update', { auto_check }),
   getScanStatus: (gameId: string) => call<ScanStatus>('GET', `/api/games/${gameId}/scan-status`),
   search: (params: URLSearchParams) => call<SearchResponse>('GET', `${GAME}/search?${params}`),
   downloads: () => call<{ downloads: Download[] }>('GET', `${GAME}/downloads`),
   enqueueDownload: (song: SongRef, downchart: boolean) =>
     call<Download>('POST', `${GAME}/downloads`, { ...song, downchart }),
+  enqueueBatch: (items: SongRef[], downchart: boolean) => call<BatchReply>('POST', `${GAME}/batch-downloads`, { items, downchart }),
+  importChart,
   cancelDownload: (id: string) => call<Download>('POST', `${GAME}/downloads/${id}/cancel`),
   inspectDownchart: (id: number) => call<DownchartReport>('GET', `/api/songs/${id}/downchart`),
   generateDownchart: (id: number, file_hash: string) =>
     call<DownchartResult>('POST', `/api/songs/${id}/downchart`, { file_hash }),
   deleteSong: (id: number) => call<{ song_id: number }>('DELETE', `${GAME}/songs/${id}`),
   rescan: () => call<{ synced: number }>('POST', `${GAME}/rescan`),
+  doctorScan: () => call<DoctorReport>('GET', `${GAME}/doctor`),
+  doctorDelete: (paths: string[], mode: DeleteMode) => call<{ results: Removal[] }>('POST', `${GAME}/doctor/delete`, { paths, mode }),
+  songIni: (id: number) => call<SongIni>('GET', `${GAME}/songs/${id}/ini`),
+  saveSongIni: (id: number, fields: Partial<Record<IniField, string>>, file_hash: string) =>
+    call<SongIni>('PATCH', `${GAME}/songs/${id}/ini`, { fields, file_hash }),
+  moveSong: (id: number, folder: string) => call<{ file_path: string }>('POST', `${GAME}/songs/${id}/move`, { folder }),
   plays: () => call<{ plays: Play[] }>('GET', `${GAME}/plays`),
 
   requestSong: (song: SongRef) => call<SongRequest>('POST', `${GAME}/requests`, song),

@@ -64,7 +64,7 @@ export default function ChartDetails({ song }: { song: SearchResult }) {
           note={song.offset_ms ? t('chart.offset', { value: formatOffset(song.offset_ms) }) : undefined} />
         <Metric label={t('chart.avgNps')} value={track?.avg_nps === undefined ? undefined : formatNps(track.avg_nps)} />
         <Metric label={t('chart.maxNps')} value={track?.max_nps === undefined ? undefined : formatNps(track.max_nps)} />
-        <Metric label={t('chart.notes')} value={track && formatNumber(track.notes)} />
+        <Metric label={t('chart.notes')} value={track?.notes ? formatNumber(track.notes) : undefined} />
       </dl>
       {present.length > 0 ? (
         <ul className="flex flex-wrap gap-1.5" aria-label={t('chart.features')}>

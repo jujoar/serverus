@@ -18,6 +18,13 @@ func Exclusive() (release func()) {
 	return open.Unlock
 }
 
+// Shared holds Exclusive back until release is called. Hold it while reading a
+// song's files by other means than this package, and do not nest it.
+func Shared() (release func()) {
+	open.RLock()
+	return open.RUnlock
+}
+
 var errChanged = errors.New("the file changed while it was being read")
 
 // file is an io.ReaderAt that opens its file for each read. Windows refuses to

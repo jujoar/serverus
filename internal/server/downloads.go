@@ -32,7 +32,8 @@ func (s *server) queueGame(w http.ResponseWriter, r *http.Request) (string, bool
 }
 
 // provider returns the requested provider, or the first one for the game when
-// providerID is empty, writing the error response on failure.
+// providerID is empty, writing the error response on failure, such as for one
+// that is turned off.
 func (s *server) provider(w http.ResponseWriter, gameID, providerID string) (providers.SongProvider, bool) {
 	if s.registry == nil {
 		writeError(w, http.StatusServiceUnavailable, "providers unavailable")
@@ -43,6 +44,10 @@ func (s *server) provider(w http.ResponseWriter, gameID, providerID string) (pro
 			return list[0], true
 		}
 	} else if p, ok := s.registry.Get(gameID, providerID); ok {
+		if !s.enabled(p) {
+			writeErrorCode(w, http.StatusForbidden, codeDisabled, providerID+" search is turned off on this computer")
+			return nil, false
+		}
 		return p, true
 	}
 	writeError(w, http.StatusNotFound, "unknown provider")
@@ -78,7 +83,7 @@ func (s *server) enqueueDownload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p, ok := s.provider(w, gameID, req.ProviderID)
-	if !ok {
+	if !ok || !downloadable(w, p, req.ProviderSongID) {
 		return
 	}
 	if err := checkSpace(s.cfg.Server.SongsDirs[gameID], 0); diskspace.IsDiskFull(err) {

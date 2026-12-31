@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"serverus/internal/db"
+	"serverus/internal/songini"
 )
 
 // findSongIni returns the path of the song.ini directly inside dir, or "" if there is none.
@@ -129,17 +130,7 @@ func scanSong(fsys fs.FS, c candidate) (db.Song, error) {
 
 // parseIni returns the key/value pairs of a song.ini, with lowercased keys.
 func parseIni(content string) map[string]string {
-	props := map[string]string{}
-	for _, line := range strings.Split(strings.TrimPrefix(content, "\ufeff"), "\n") {
-		line = strings.TrimSpace(line)
-		if line == "" || strings.ContainsRune(";#[", rune(line[0])) {
-			continue
-		}
-		if key, val, ok := strings.Cut(line, "="); ok {
-			props[strings.ToLower(strings.TrimSpace(key))] = strings.TrimSpace(val)
-		}
-	}
-	return props
+	return songini.Parse([]byte(content)).Values()
 }
 
 func hashInto(w io.Writer, fsys fs.FS, name string) error {

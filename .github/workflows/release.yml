@@ -1,6 +1,7 @@
 name: Release
 
-# A v*.*.* tag builds a DRAFT release, to be reviewed and published by hand.
+# A v*.*.* tag builds a release and publishes it as Latest. It stays a draft
+# until every file is uploaded, so a half-made release is never seen.
 on:
   push:
     tags: ['v*.*.*']
@@ -29,6 +30,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          # The release notes need the history and the tags.
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
@@ -89,6 +92,13 @@ jobs:
           "VERSION=$version" >> $env:GITHUB_ENV
           "TAG=$tag" >> $env:GITHUB_ENV
 
+      # The app shows these notes too. Printed, so that a dry run previews them.
+      - name: Write the release notes
+        run: |
+          $notes = "$env:RUNNER_TEMP\release-notes.md"
+          .\scripts\release-notes.ps1 -Version $env:VERSION -OutFile $notes
+          Get-Content $notes -Encoding utf8
+
       - name: Find Inno Setup 6 and its language files
         run: |
           $needed = 'ISCC.exe', 'Default.isl', 'Languages\Spanish.isl', 'Languages\Japanese.isl',
@@ -132,16 +142,52 @@ jobs:
           }
 
       - name: Create the draft release
-        id: release
+        id: draft
         if: env.DRY_RUN != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           $files = 'dist\Serverus.exe', "dist\Serverus-Setup-$env:VERSION.exe", 'dist\SHA256SUMS.txt'
           $target = @(if ($env:GITHUB_REF_TYPE -eq 'tag') { '--verify-tag' } else { '--target'; $env:GITHUB_SHA })
-          $output = gh release create $env:TAG $files --draft --generate-notes --title "Serverus $env:TAG" @target
+          $notes = "$env:RUNNER_TEMP\release-notes.md"
+          $output = gh release create $env:TAG $files --draft --notes-file $notes --title "Serverus $env:TAG" @target
           if ($LASTEXITCODE -ne 0) { throw "gh release create failed (exit code $LASTEXITCODE)" }
           "url=$(@($output)[-1])" >> $env:GITHUB_OUTPUT
+
+      # Installed copies are offered the latest release, so this comes last. A
+      # manual run from a branch is not a tagged release and stays a draft.
+      - name: Publish the release
+        id: publish
+        if: env.DRY_RUN != 'true' && github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $release = gh release view $env:TAG --json 'assets' | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0) { throw 'Could not read the draft release' }
+          foreach ($name in 'Serverus.exe', "Serverus-Setup-$env:VERSION.exe", 'SHA256SUMS.txt') {
+            $asset = $release.assets | Where-Object name -eq $name
+            if ($asset.state -ne 'uploaded' -or $asset.size -ne (Get-Item "dist\$name").Length) {
+              throw "$name is missing or incomplete in the draft"
+            }
+          }
+          $output = gh release edit $env:TAG --draft=false --latest
+          if ($LASTEXITCODE -ne 0) { throw "gh release edit failed (exit code $LASTEXITCODE)" }
+          "url=$(@($output)[-1])" >> $env:GITHUB_OUTPUT
+
+      # A leftover draft would stop the next run. The tag is kept.
+      - name: Delete the unfinished draft
+        if: >-
+          (failure() || cancelled()) &&
+          (steps.draft.outcome == 'failure' || steps.draft.outcome == 'cancelled' ||
+          steps.publish.outcome == 'failure' || steps.publish.outcome == 'cancelled')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $release = gh release view $env:TAG --json 'isDraft' | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0) { Write-Host 'There is no release to delete.'; exit 0 }
+          if (-not $release.isDraft) { Write-Host "::warning::$env:TAG is already published; keeping it."; exit 0 }
+          gh release delete $env:TAG --yes
+          if ($LASTEXITCODE -ne 0) { throw 'Could not delete the draft' }
 
       - name: Upload the dry run files
         id: artifact
@@ -158,11 +204,14 @@ jobs:
 
       - name: Write the job summary
         env:
-          DRAFT_URL: ${{ steps.release.outputs.url }}
+          DRAFT_URL: ${{ steps.draft.outputs.url }}
+          PUBLISHED_URL: ${{ steps.publish.outputs.url }}
           ARTIFACT_URL: ${{ steps.artifact.outputs.artifact-url }}
         run: |
           $summary = @("## Serverus $env:VERSION", '')
-          if ($env:DRAFT_URL) {
+          if ($env:PUBLISHED_URL) {
+            $summary += "**[Published as the latest release]($env:PUBLISHED_URL)**"
+          } elseif ($env:DRAFT_URL) {
             $edit = $env:DRAFT_URL -replace '/releases/tag/', '/releases/edit/'
             $summary += "**[Review and publish the draft release]($edit)** ([preview]($env:DRAFT_URL))"
           } else {
@@ -182,10 +231,12 @@ jobs:
         if: env.DRY_RUN != 'true'
         env:
           WEBHOOK_URL: ${{ secrets.RELEASE_WEBHOOK_URL }}
-          DRAFT_URL: ${{ steps.release.outputs.url }}
+          DRAFT_URL: ${{ steps.draft.outputs.url }}
+          PUBLISHED_URL: ${{ steps.publish.outputs.url }}
         run: |
           if (-not $env:WEBHOOK_URL) { Write-Host 'RELEASE_WEBHOOK_URL is not set; skipping.'; return }
-          $message = "Serverus $env:TAG draft release is ready to review: $env:DRAFT_URL"
+          $message = if ($env:PUBLISHED_URL) { "Serverus $env:TAG is published: $env:PUBLISHED_URL" }
+            else { "Serverus $env:TAG draft release is ready to review: $env:DRAFT_URL" }
           # The release already exists, so a failed alert only warns.
           try {
             if (([uri]$env:WEBHOOK_URL).Host -like '*ntfy*') {

@@ -29,6 +29,17 @@ type SearchResult struct {
 	// MissingDifficulties says whether 5-fret Guitar or Bass lacks a level that
 	// could be generated; nil if the provider does not tell.
 	MissingDifficulties *bool `json:"missing_difficulties,omitempty"`
+	// DirectDownload says the chart can be fetched without a person; see
+	// package resolve. DownloadHost names where it is, such as "MEGA".
+	DirectDownload bool   `json:"direct_download"`
+	DownloadHost   string `json:"download_host,omitempty"`
+	// ManualFormat is why a person has to fetch it even from a direct host, such
+	// as ".rar". ExternalURL is where they can.
+	ManualFormat string `json:"manual_format,omitempty"`
+	ExternalURL  string `json:"external_url,omitempty"`
+	// MatchKey tells equal charts of different providers apart from others; only
+	// merged results have it. See MatchKey.
+	MatchKey string `json:"match_key,omitempty"`
 }
 
 // Instrument is one charted part of a song.
@@ -42,7 +53,7 @@ type Instrument struct {
 // Track is one difficulty of an instrument.
 type Track struct {
 	Difficulty string   `json:"difficulty"`
-	Notes      int      `json:"notes"`
+	Notes      int      `json:"notes,omitempty"` // 0 if the provider does not tell
 	AvgNPS     *float64 `json:"avg_nps,omitempty"`
 	MaxNPS     *float64 `json:"max_nps,omitempty"`
 }

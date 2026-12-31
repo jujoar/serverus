@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
-import { activate, back, move, quickDelete, switchTab, visitPlayer } from './gamepadActions'
+import { activate, back, move, quickDelete, switchTab, visitLayers } from './gamepadActions'
 
 const REPEAT_DELAY = 400
 const REPEAT_EVERY = 150
 
 // Standard mapping button indexes. Only directions repeat while held.
 const BUTTONS: Record<number, () => void> = {
-  0: activate, 1: back, 2: quickDelete, 3: visitPlayer, 4: () => switchTab(-1), 5: () => switchTab(1),
+  0: activate, 1: back, 2: quickDelete, 3: visitLayers, 4: () => switchTab(-1), 5: () => switchTab(1),
 }
 const DIRECTIONS = [
   { button: 12, axis: 1, sign: -1, x: 0, y: -1 },

@@ -12,7 +12,10 @@ import (
 	"strings"
 	"time"
 
+	"serverus/internal/config"
 	"serverus/internal/db"
+	"serverus/internal/media"
+	"serverus/internal/recycle"
 	"serverus/internal/scanner"
 )
 
@@ -70,6 +73,7 @@ func (s *Syncer) applyDeletions(ctx context.Context, state State) error {
 	}
 	var items []db.BulkItem
 	var songs []db.Song
+	newest := map[string]time.Time{} // when the local copies last changed, by tombstone key
 	for _, gameID := range slices.Sorted(maps.Keys(s.dirs())) {
 		if !available(s.dirs()[gameID]) {
 			continue
@@ -78,12 +82,33 @@ func (s *Syncer) applyDeletions(ctx context.Context, state State) error {
 		if err != nil {
 			return err
 		}
+		paths := make(map[string]bool, len(local))
 		for _, song := range local {
+			paths[song.FilePath] = true
+		}
+		for _, song := range local {
+			for _, key := range []string{tombKey(db.EntitySong, gameID, song.FilePath), tombKey(db.EntitySongHash, gameID, song.FileHash)} {
+				if song.ModifiedAt.After(newest[key]) {
+					newest[key] = song.ModifiedAt
+				}
+			}
 			found := incoming.covering(gameID, song.FilePath, song.FileHash, song.ModifiedAt)
 			if song.FileHash == "" || len(found) == 0 || blocked[tombKey(db.EntitySong, gameID, song.FilePath)] ||
 				blocked[tombKey(db.EntitySongHash, gameID, song.FileHash)] ||
 				restored(state.Songs, song, found) {
 				continue
+			}
+			// A renamed song is moved rather than deleted, and does not count.
+			if to, ok := movedTo(state, incoming, paths, song, found); ok {
+				moved, err := s.moveSong(ctx, song, to)
+				if err != nil {
+					return fmt.Errorf("move %q: %w", song.FilePath, err)
+				}
+				if moved {
+					delete(paths, song.FilePath)
+					paths[to.Path] = true
+					continue
+				}
 			}
 			items = append(items, db.BulkItem{GameID: gameID, Path: song.FilePath, Hash: song.FileHash, Tombstones: found})
 			songs = append(songs, song)
@@ -98,14 +123,20 @@ func (s *Syncer) applyDeletions(ctx context.Context, state State) error {
 		}
 	} else {
 		for _, song := range songs {
-			if err := s.removeSong(ctx, song); err != nil {
+			err := s.removeSong(ctx, song)
+			// The song stays, and is tried again in case the setting changes.
+			if errors.Is(err, recycle.ErrUnavailable) {
+				err = s.keptSong(ctx, song, err)
+			}
+			if err != nil {
 				return fmt.Errorf("delete %q: %w", song.FilePath, err)
 			}
 		}
 	}
-	// Kept to pass on, and so that no other peer brings the songs back.
+	// Kept to pass on, and so that no other peer brings the songs back, unless a
+	// song here has been restored or changed since.
 	for key, t := range incoming {
-		if !blocked[key] {
+		if !blocked[key] && !newest[key].After(t.DeletedAt) {
 			if err := s.store.UpsertTombstone(ctx, t); err != nil {
 				return err
 			}
@@ -122,7 +153,22 @@ func restored(remote []Song, song db.Song, found []db.Tombstone) bool {
 	})
 }
 
-// removeSong deletes a song from disk and catalog. Call it holding scanner.Lock.
+// keptSong tells the admins, once per run, that a peer's deletion could not be
+// applied here.
+func (s *Syncer) keptSong(ctx context.Context, song db.Song, cause error) error {
+	s.logger.Warn("song kept: it cannot go to the Recycle Bin", "game_id", song.GameID, "file_path", song.FilePath, "err", cause)
+	if s.toldNoBin {
+		return nil
+	}
+	err := s.store.CreateNotification(ctx, db.Notification{TargetRole: db.RoleAdmin, Kind: db.KindRecycleUnavailable,
+		Title: "A deletion was not applied here",
+		Body:  "This computer cannot move a song deleted on another device to the Recycle Bin, so it was kept."})
+	s.toldNoBin = err == nil
+	return err
+}
+
+// removeSong deletes a song from disk and catalog, to the Recycle Bin unless
+// this node's settings say otherwise. Call it holding scanner.Lock.
 func (s *Syncer) removeSong(ctx context.Context, song db.Song) error {
 	full, err := safePath(s.dirs()[song.GameID], song.FilePath)
 	if err != nil {
@@ -136,7 +182,11 @@ func (s *Syncer) removeSong(ctx context.Context, song db.Song) error {
 	case info.IsDir() != (song.FileType == "folder"):
 		return errors.New("song changed on disk, rescan first")
 	default:
-		if err := os.RemoveAll(full); err != nil {
+		// Waits for a player reading the song, which Windows would not delete.
+		release := media.Exclusive()
+		err := recycle.Remove(full, s.cfg.Live().DeleteMode == config.DeletePermanent)
+		release()
+		if err != nil {
 			return err
 		}
 	}

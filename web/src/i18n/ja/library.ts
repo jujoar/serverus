@@ -24,10 +24,10 @@ const ja: Record<keyof typeof en, string> = {
   'scan.reading': 'ライブラリを読み込み中…',
   'scan.progress': '索引作成の進行状況',
 
-  'search.label': 'enchor.usを検索',
+  'search.label': '{source} を検索',
   'search.button': '検索',
   'search.searching': '検索中…',
-  'search.searchingProvider': 'enchor.usを検索中…',
+  'search.searchingProvider': '{source} を検索中…',
   'search.results': '{count}件',
   'search.results_one': '{count}件',
   'search.noResults': '見つかりませんでした。',
@@ -178,7 +178,7 @@ const ja: Record<keyof typeof en, string> = {
   'search.keyword.ignored': '検索欄は使われませんでした。これらのフィルターでは曲名だけが対象で、曲名はすでに指定されています。',
   'search.loadMore': 'さらに読み込む',
   'search.loadingMore': '読み込み中…',
-  'search.error.busy': 'enchor.usが混み合っています。数秒待ってからもう一度お試しください。',
+  'search.error.busy': '{source} が混み合っています。数秒待ってからやり直してください。',
   'search.error.timeout': '検索に時間がかかりすぎました。フィルターを絞ってもう一度お試しください。',
   'search.error.range': '{field}: 最小値が最大値を超えています。',
 

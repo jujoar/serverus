@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react'
-import { api, errorText, type Song } from '../api'
+import { useEffect, useRef, useState } from 'react'
+import { api, errorText, type DeleteMode, type Song } from '../api'
 import ErrorBanner from '../components/ErrorBanner'
+import ImportButton from '../components/imports/ImportButton'
 import Icon from '../components/Icon'
 import Pagination from '../components/Pagination'
 import ScanProgress from '../components/ScanProgress'
+import { useImports } from '../hooks/imports'
 import { songKey, stopItem } from '../hooks/player'
 import { PAGE_SIZES, useLibrary } from '../hooks/useLibrary'
 import { useScanStatus } from '../hooks/useScanStatus'
@@ -11,6 +13,7 @@ import { t } from '../i18n'
 import ConfirmDialog from './ConfirmDialog'
 import DownchartDialog from './DownchartDialog'
 import LibraryRow from './library/LibraryRow'
+import SongEditor from './SongEditor'
 
 export default function LibraryView({ isAdmin }: { isAdmin: boolean }) {
   const [error, setError] = useState('')
@@ -18,15 +21,25 @@ export default function LibraryView({ isAdmin }: { isAdmin: boolean }) {
   // A function, so that the message follows a language change.
   const [notice, setNotice] = useState<{ text: () => string }>()
   const [busy, setBusy] = useState(false)
-  const [doomed, setDoomed] = useState<Song>()
+  const [doomed, setDoomed] = useState<{ song: Song; mode: DeleteMode }>()
   const [rescanning, setRescanning] = useState(false)
   const [charting, setCharting] = useState<Song>()
+  const [editing, setEditing] = useState<Song>()
   const [writable, setWritable] = useState(false)
 
   useEffect(() => {
     if (isAdmin) api.configStatus().then((s) => setWritable(!s.read_only), (e) => setError(errorText(e)))
   }, [isAdmin])
   const scan = useScanStatus(rescanning, load)
+
+  // Lists what an import has added, as it lands.
+  const { revision } = useImports()
+  const listed = useRef(revision)
+  useEffect(() => {
+    if (listed.current === revision) return
+    listed.current = revision
+    void load()
+  }, [revision, load])
 
   async function run(action: () => Promise<() => string>) {
     setBusy(true)
@@ -41,6 +54,12 @@ export default function LibraryView({ isAdmin }: { isAdmin: boolean }) {
       setBusy(false)
       setDoomed(undefined)
     }
+  }
+
+  // Read each time, as Settings may have changed it. Unknown: the stronger warning.
+  async function askDelete(song: Song) {
+    const mode = await api.deleteMode().then((d) => d.mode, () => 'permanent' as const)
+    setDoomed({ song, mode })
   }
 
   async function rescan() {
@@ -76,6 +95,7 @@ export default function LibraryView({ isAdmin }: { isAdmin: boolean }) {
             <span className="hidden sm:inline">{t('library.rescan')}</span>
           </button>
         )}
+        {isAdmin && <ImportButton compact />}
       </div>
       {scan && <ScanProgress indexing={scan} />}
       {/* Always there: a live region that appears with its text may go unread. */}
@@ -96,7 +116,7 @@ export default function LibraryView({ isAdmin }: { isAdmin: boolean }) {
       )}
       <ul className="flex flex-col gap-2" aria-label={t('library.songs')}>
         {data?.songs.map((song) => (
-          <LibraryRow key={song.id} song={song} isAdmin={isAdmin} writable={writable} busy={busy} onGenerate={() => setCharting(song)} onDelete={() => setDoomed(song)} />
+          <LibraryRow key={song.id} song={song} isAdmin={isAdmin} writable={writable} busy={busy} onGenerate={() => setCharting(song)} onEdit={() => setEditing(song)} onDelete={() => void askDelete(song)} />
         ))}
       </ul>
       {data && data.total > 0 && (
@@ -106,16 +126,17 @@ export default function LibraryView({ isAdmin }: { isAdmin: boolean }) {
         </div>
       )}
       {charting && <DownchartDialog song={charting} onClose={() => setCharting(undefined)} onChanged={() => void load()} />}
+      {editing && <SongEditor songId={editing.id} title={editing.title} onClose={() => setEditing(undefined)} onSaved={() => void load()} />}
       {doomed && (
         <ConfirmDialog
           title={t('song.deleteTitle')}
-          message={t('song.deleteMessage', { title: doomed.title, artist: doomed.artist })}
+          message={t(doomed.mode === 'recycle' ? 'song.recycleMessage' : 'song.deleteMessage', { title: doomed.song.title, artist: doomed.song.artist })}
           busy={busy}
           onCancel={() => setDoomed(undefined)}
           onConfirm={() => void run(async () => {
-            stopItem(songKey(doomed.id))
-            await api.deleteSong(doomed.id)
-            return () => t('library.deleted', { title: doomed.title })
+            stopItem(songKey(doomed.song.id))
+            await api.deleteSong(doomed.song.id)
+            return () => t(doomed.mode === 'recycle' ? 'library.recycled' : 'library.deleted', { title: doomed.song.title })
           })}
         />
       )}
