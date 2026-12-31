@@ -1,4 +1,5 @@
 import type { Peer } from '../../api'
+import Latency from '../../components/Latency'
 import StatusBadge from '../../components/StatusBadge'
 import { formatDate, t } from '../../i18n'
 
@@ -26,6 +27,8 @@ export default function PeerRow({ peer, syncing, busy, onRemove }: Props) {
         <dl className="mr-auto grid min-w-0 grid-cols-[auto_1fr] gap-x-3 font-mono text-xs text-muted tabular-nums">
           <dt>{t('peers.mode')}</dt>
           <dd>{t(peer.sync_mode === 'read_only' ? 'common.readOnly' : 'peers.readWrite')}</dd>
+          <dt>{t('peers.latency')}</dt>
+          <dd><Latency peer={peer} /></dd>
           <dt>{t('peers.lastSeen')}</dt>
           <dd>{when(peer.last_seen_at)}</dd>
           <dt>{t('peers.lastSync')}</dt>

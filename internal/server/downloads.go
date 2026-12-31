@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
-	"time"
 
 	"serverus/internal/db"
 	"serverus/internal/diskspace"
@@ -17,24 +16,6 @@ const maxRequestBody = 64 << 10
 
 // checkSpace is replaced in tests.
 var checkSpace = diskspace.CheckSpace
-
-// downloadView is db.Download with JSON names; the fields must stay identical.
-type downloadView struct {
-	ID             string    `json:"id"`
-	GameID         string    `json:"game_id"`
-	ProviderID     string    `json:"provider_id"`
-	ProviderSongID string    `json:"provider_song_id"`
-	Title          string    `json:"title"`
-	Artist         string    `json:"artist"`
-	Charter        string    `json:"charter"`
-	Status         string    `json:"status"`
-	Progress       int       `json:"progress"`
-	ErrorMessage   string    `json:"error_message"`
-	Downchart      bool      `json:"downchart"`
-	Note           string    `json:"note"`
-	CreatedAt      time.Time `json:"created_at"`
-	UpdatedAt      time.Time `json:"updated_at"`
-}
 
 // queueGame resolves {gameId} for the provider and queue endpoints, writing the
 // error response on failure.
@@ -152,7 +133,7 @@ func (s *server) enqueueDownload(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		internalError(w, err)
 	default:
-		writeJSON(w, http.StatusAccepted, downloadView(d))
+		s.writeDownload(w, r.Context(), http.StatusAccepted, d)
 	}
 }
 
@@ -166,9 +147,14 @@ func (s *server) listDownloads(w http.ResponseWriter, r *http.Request) {
 		internalError(w, err)
 		return
 	}
+	view, _, err := s.downloadViewer(r.Context())
+	if err != nil {
+		internalError(w, err)
+		return
+	}
 	out := make([]downloadView, 0, len(downloads))
 	for _, d := range downloads {
-		out = append(out, downloadView(d))
+		out = append(out, view(d))
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"game_id": gameID, "downloads": out})
 }
@@ -185,6 +171,6 @@ func (s *server) getDownload(w http.ResponseWriter, r *http.Request) {
 	case !found || d.GameID != gameID:
 		writeError(w, http.StatusNotFound, "download not found")
 	default:
-		writeJSON(w, http.StatusOK, downloadView(d))
+		s.writeDownload(w, r.Context(), http.StatusOK, d)
 	}
 }

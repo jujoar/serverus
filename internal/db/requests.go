@@ -117,6 +117,26 @@ func (d *DB) CountPendingSongRequests(ctx context.Context) (int, error) {
 	return n, nil
 }
 
+// RequestedDownloadIDs are the downloads queued for the requests of userID.
+func (d *DB) RequestedDownloadIDs(ctx context.Context, userID int64) (map[string]bool, error) {
+	rows, err := d.db.QueryContext(ctx, `SELECT download_id FROM song_requests
+		WHERE requested_by = ? AND download_id IS NOT NULL`, userID)
+	if err != nil {
+		return nil, fmt.Errorf("list requested downloads: %w", err)
+	}
+	defer rows.Close()
+
+	ids := map[string]bool{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("scan requested download: %w", err)
+		}
+		ids[id] = true
+	}
+	return ids, rows.Err()
+}
+
 // ReviewSongRequest approves a pending or denied request, or denies a pending
 // one. It returns ErrAlreadyReviewed for any other status, and an error
 // wrapping sql.ErrNoRows if the request does not exist.

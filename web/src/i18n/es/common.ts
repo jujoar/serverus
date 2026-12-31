@@ -43,6 +43,7 @@ const es: Record<keyof typeof en, string> = {
   'status.unknown': 'desconocido',
   'status.idle': 'en espera',
   'status.failed': 'fallida',
+  'status.cancelled': 'cancelada',
   'status.error': 'error',
 
   'role.user': 'usuario',

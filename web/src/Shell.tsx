@@ -132,7 +132,7 @@ export default function Shell({ user, restartRequired, onLogout }: Props) {
           {tab === 'Library' && <LibraryView isAdmin={isAdmin} />}
           {/* stays mounted so that results survive a tab switch */}
           <div hidden={tab !== 'Search'}>
-            <SearchView isAdmin={isAdmin} />
+            <SearchView isAdmin={isAdmin} visible={tab === 'Search' && !settings} />
           </div>
           {tab === 'Downloads' && <DownloadsView isAdmin={isAdmin} />}
           {tab === 'Recent' && <RecentView isAdmin={isAdmin} />}

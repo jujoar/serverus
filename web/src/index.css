@@ -59,7 +59,7 @@ body { @apply bg-page text-fg antialiased; }
 
 /* Controls: at least 48px high for touch and TV. */
 @utility btn {
-  @apply inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-md border border-transparent px-4 text-center font-semibold active:translate-y-px disabled:cursor-default disabled:opacity-(--disabled-opacity) disabled:active:translate-y-0;
+  @apply inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-md border border-transparent px-4 text-center font-semibold active:translate-y-px disabled:cursor-default disabled:opacity-(--disabled-opacity) disabled:active:translate-y-0 aria-disabled:cursor-default aria-disabled:opacity-(--disabled-opacity) aria-disabled:active:translate-y-0;
 }
 @utility btn-primary { @apply btn bg-accent text-accent-ink hover:bg-accent-hover; }
 @utility btn-secondary { @apply btn border-line-strong bg-surface-hover hover:border-muted; box-shadow: var(--edge); }

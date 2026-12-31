@@ -54,8 +54,9 @@ type Features struct {
 	VideoBackground *bool `json:"video_background,omitempty"`
 }
 
-// ProgressFunc receives download progress from 0 to 100.
-type ProgressFunc func(percent int)
+// ProgressFunc receives the bytes downloaded so far and the size of the whole,
+// which is 0 or less if the source does not tell.
+type ProgressFunc func(done, total int64)
 
 // SongProvider is an external song source for a single game.
 type SongProvider interface {

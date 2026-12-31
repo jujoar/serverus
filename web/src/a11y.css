@@ -38,5 +38,5 @@ h2[tabindex="-1"]:focus { box-shadow: none; outline: none; }
   & .seg { border: 2px solid transparent; }
   & :is(.seg[aria-pressed="true"], [data-tab][aria-current="page"], .icon-btn[aria-current="page"], .btn-toggle[aria-pressed="true"], .btn-toggle[aria-checked="true"]) { border: 2px solid var(--accent-primary); }
 
-  & :is(button, input, select):disabled { background: var(--bg-canvas); color: var(--text-muted); border: 2px dashed var(--text-muted); }
+  & :is(button, input, select):disabled, & button[aria-disabled="true"] { background: var(--bg-canvas); color: var(--text-muted); border: 2px dashed var(--text-muted); }
 }

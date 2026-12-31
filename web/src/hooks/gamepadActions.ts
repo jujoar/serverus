@@ -23,7 +23,10 @@ const center = (el: Element) => {
 export function move(dx: number, dy: number) {
   const items = [...(openDialog() ?? document).querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.checkVisibility())
   const current = focused()
-  if (!current || !items.includes(current)) return focus(items[0])
+  // Focus may rest on something that is not a stop, such as a download's row:
+  // move on from there. From nowhere, or behind a dialog, start at the top.
+  const dialog = openDialog()
+  if (!current || current === document.body || (dialog && !dialog.contains(current))) return focus(items[0])
   const from = center(current)
   // A bar fixed to the bottom is the last stop on the way down, not a shortcut.
   const nav = document.querySelector('nav')

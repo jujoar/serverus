@@ -101,6 +101,19 @@ export function tValue(prefix: 'status' | 'role' | 'phase' | 'instrument' | 'dif
 
 export const formatNumber = (value: number, options?: Intl.NumberFormatOptions) => new Intl.NumberFormat(active, options).format(value)
 
+// Decimal units, largest first: size, unit and fraction digits.
+const UNITS = [[1e9, 'gigabyte', 1], [1e6, 'megabyte', 1], [1e3, 'kilobyte', 0], [1, 'byte', 0]] as const
+
+function formatSize(bytes: number, per: '' | '-per-second') {
+  const [size, unit, digits] = UNITS.find(([size]) => bytes >= size) ?? UNITS[UNITS.length - 1]
+  return formatNumber(bytes / size, { style: 'unit', unit: unit + per, minimumFractionDigits: digits, maximumFractionDigits: digits })
+}
+
+export const formatBytes = (bytes: number) => formatSize(bytes, '')
+export const formatSpeed = (bytesPerSecond: number) => formatSize(bytesPerSecond, '-per-second')
+export const formatMillis = (ms: number) =>
+  (ms < 1 ? '<' : '') + formatNumber(Math.max(ms, 1), { style: 'unit', unit: 'millisecond' })
+
 /** A date and time, keeping the browser's region when it shares the language. */
 export function formatDate(time: string) {
   return new Date(time).toLocaleString(browserTags().find((tag) => baseOf(tag) === active) ?? active)

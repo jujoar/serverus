@@ -104,13 +104,19 @@ export interface Download {
   title: string
   artist: string
   charter: string
-  status: 'pending' | 'downloading' | 'completed' | 'failed'
+  status: 'pending' | 'downloading' | 'completed' | 'failed' | 'cancelled'
   progress: number
   error_message: string
   downchart: boolean
   note: string
   created_at: string
   updated_at: string
+  // Live values of the running job; zero otherwise.
+  bytes_downloaded: number
+  total_bytes: number // 0 if unknown
+  speed_bps: number
+  finishing: boolean // downloaded, being added to the library
+  can_cancel: boolean
 }
 
 export interface SongRequest {
@@ -265,6 +271,8 @@ export interface Peer {
   status: 'online' | 'offline' | 'error' | 'unknown'
   last_seen_at: string // year 1: never
   last_sync_at: string
+  latency_ms?: number // absent: unreachable or not measured
+  latency_checked_at?: string // absent: not measured
 }
 
 export interface MeshInfo {
@@ -276,6 +284,7 @@ export interface MeshInfo {
   join_code: string // empty: this node is not in a network
   static_peers: string[]
   peers: Peer[]
+  latency_probing: boolean
   discovered_lan: LanNode[]
 }
 

@@ -3,14 +3,17 @@ import { api, errorText, type SearchResult } from '../api'
 import DownchartSetting from '../components/DownchartSetting'
 import ErrorBanner from '../components/ErrorBanner'
 import Icon from '../components/Icon'
+import { useDownloads } from '../hooks/useDownloads'
 import { t } from '../i18n'
 import SearchCard from './SearchCard'
 
-export default function SearchView({ isAdmin }: { isAdmin: boolean }) {
+export default function SearchView({ isAdmin, visible }: { isAdmin: boolean; visible: boolean }) {
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<SearchResult[]>()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  // Shows on each card how its download is doing.
+  const { data: queue, refresh } = useDownloads(visible && !!results?.length)
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -51,7 +54,8 @@ export default function SearchView({ isAdmin }: { isAdmin: boolean }) {
       )}
       <ul className="flex flex-col gap-2" aria-label={t('search.resultsList')}>
         {results?.map((r, i) => (
-          <SearchCard key={`${r.provider_song_id}-${i}`} song={r} isAdmin={isAdmin} />
+          <SearchCard key={`${r.provider_song_id}-${i}`} song={r} isAdmin={isAdmin} refresh={refresh}
+            job={queue?.find((d) => d.provider_id === r.provider_id && d.provider_song_id === r.provider_song_id)} />
         ))}
       </ul>
     </section>

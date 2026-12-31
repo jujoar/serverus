@@ -92,7 +92,8 @@ func (s *server) revokeRequest(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := context.WithoutCancel(r.Context())
 	if s.worker != nil && req.DownloadID != "" {
-		if err := s.worker.Cancel(ctx, req.DownloadID); err != nil {
+		// One that is already finishing completes: the song stays in the library.
+		if _, err := s.worker.Cancel(ctx, req.DownloadID); err != nil && !errors.Is(err, downloader.ErrFinishing) {
 			internalError(w, err)
 			return
 		}

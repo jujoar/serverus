@@ -21,6 +21,8 @@ type meshSyncer interface {
 	Progress() syncer.Progress
 	Trigger()
 	Resolve(ctx context.Context, batchID int64, confirm bool) error
+	Latencies() (map[string]syncer.Latency, bool)
+	Ping()
 }
 
 // WithSyncer enables the mesh status, sync and bulk delete endpoints.
@@ -151,6 +153,17 @@ func (s *server) meshSync(w http.ResponseWriter, r *http.Request) {
 	}
 	s.syncer.Trigger()
 	writeJSON(w, http.StatusAccepted, map[string]string{"status": "sync scheduled"})
+}
+
+// meshLatency asks for new latency measurements, which meshInfo then reports.
+// It does not wait for them.
+func (s *server) meshLatency(w http.ResponseWriter, _ *http.Request) {
+	if s.syncer == nil || !s.cfg.HasNetwork() {
+		writeError(w, http.StatusServiceUnavailable, "sync is unavailable")
+		return
+	}
+	s.syncer.Ping()
+	writeJSON(w, http.StatusAccepted, map[string]string{"status": "measuring"})
 }
 
 func (s *server) resolveBulkDelete(confirm bool) http.HandlerFunc {

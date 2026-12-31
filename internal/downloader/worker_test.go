@@ -31,7 +31,7 @@ func (f fakeProvider) Download(ctx context.Context, id, dir string, p providers.
 }
 
 func writeSNG(_ context.Context, id, dir string, progress providers.ProgressFunc) (string, error) {
-	progress(100)
+	progress(100, 100)
 	path := filepath.Join(dir, id+".sng")
 	return path, os.WriteFile(path, []byte("SNGPKG"+id), 0o600)
 }
@@ -111,7 +111,7 @@ func TestHappyPathAndProgressThrottle(t *testing.T) {
 	w, store, dir := setup(t, fakeProvider{func(ctx context.Context, id, dir string, progress providers.ProgressFunc) (string, error) {
 		for _, percents := range [][]int{{4}, {50}, {53, 20}} {
 			for _, p := range percents {
-				progress(p)
+				progress(int64(p), 100)
 			}
 			step <- struct{}{}
 			<-resume

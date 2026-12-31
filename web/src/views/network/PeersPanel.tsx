@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { api, type MeshInfo, type Peer } from '../../api'
 import ErrorBanner from '../../components/ErrorBanner'
+import Icon from '../../components/Icon'
+import { useLatency } from '../../hooks/useLatency'
 import { useAction } from '../../hooks/usePolled'
 import { t } from '../../i18n'
 import PeerRow from './PeerRow'
@@ -11,6 +13,7 @@ const host = (address: string) => address.replace(/^https?:\/\//i, '').replace(/
 export default function PeersPanel({ info, syncing, refresh }: { info: MeshInfo; syncing?: string; refresh: () => void }) {
   const [address, setAddress] = useState('')
   const { busy, error, run, dismiss } = useAction(refresh)
+  const latency = useLatency(info, refresh)
 
   const known = new Set(info.peers.map((p) => host(p.address)))
   const ids = new Set(info.peers.map((p) => p.node_id))
@@ -29,8 +32,18 @@ export default function PeersPanel({ info, syncing, refresh }: { info: MeshInfo;
 
   return (
     <div className="card flex flex-col gap-3">
-      <h2 className="text-lg font-semibold">{t('peers.title')}</h2>
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="mr-auto text-lg font-semibold">{t('peers.title')}</h2>
+        {info.peers.length > 0 && (
+          <button type="button" className="btn-secondary text-sm" data-focusable aria-disabled={latency.measuring || undefined} onClick={() => void latency.measure()}>
+            <Icon name="refresh" className={`size-4 ${latency.measuring ? 'animate-spin' : ''}`} />
+            {t(latency.measuring ? 'latency.measuring' : 'peers.refreshLatency')}
+          </button>
+        )}
+        <p role="status" className="sr-only">{latency.asked && t(latency.measuring ? 'latency.measuring' : 'latency.updated')}</p>
+      </div>
       <ErrorBanner message={error} onDismiss={dismiss} />
+      <ErrorBanner message={latency.error} onDismiss={latency.dismiss} />
       {!info.peers.length && !pending.length && <p className="text-muted">{t('peers.empty')}</p>}
       <ul className="flex flex-col gap-2">
         {info.peers.map((p: Peer) => <PeerRow key={p.node_id} peer={p} syncing={!!syncing && (syncing === p.node_name || syncing === p.address)} busy={busy} onRemove={() => remove(p.address)} />)}

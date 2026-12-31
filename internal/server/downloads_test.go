@@ -31,7 +31,7 @@ func (fakeProvider) Search(_ context.Context, query string, page int) ([]provide
 
 func (fakeProvider) Download(_ context.Context, id, destDir string, onProgress providers.ProgressFunc) (string, error) {
 	path := filepath.Join(destDir, id+".sng")
-	onProgress(100)
+	onProgress(int64(len(sngData)), int64(len(sngData)))
 	return path, os.WriteFile(path, []byte(sngData), 0o644)
 }
 

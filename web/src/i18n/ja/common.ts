@@ -43,6 +43,7 @@ const ja: Record<keyof typeof en, string> = {
   'status.unknown': '不明',
   'status.idle': '待機中',
   'status.failed': '失敗',
+  'status.cancelled': 'キャンセル済み',
   'status.error': 'エラー',
 
   'role.user': 'ユーザー',

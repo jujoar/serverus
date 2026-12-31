@@ -43,6 +43,7 @@ const pt: Record<keyof typeof en, string> = {
   'status.unknown': 'desconhecido',
   'status.idle': 'ocioso',
   'status.failed': 'falhou',
+  'status.cancelled': 'cancelado',
   'status.error': 'erro',
 
   'role.user': 'usuário',

@@ -1,12 +1,28 @@
 import type { Download } from '../api'
-import { t } from '../i18n'
+import CancelButton from '../components/CancelButton'
 import StatusBadge from '../components/StatusBadge'
+import TransferStatus from '../components/TransferStatus'
+import { isActive, jobName } from '../hooks/useDownloads'
+import { useHandOff } from '../hooks/useHandOff'
+import { t } from '../i18n'
 
-export default function DownloadRow({ download: d, onRetry }: { download: Download; onRetry?: () => void }) {
-  const name = d.title || d.provider_song_id
-  const active = d.status === 'pending' || d.status === 'downloading'
+interface Props {
+  download: Download
+  cancelling: boolean
+  retrying: boolean
+  onCancel: () => void
+  onRetry?: () => void
+}
+
+// The row is drawn anew in History when its job ends, so focus looks it up.
+const focusRow = (id: string) => document.querySelector<HTMLElement>(`[data-download="${id}"]`)?.focus()
+
+export default function DownloadRow({ download: d, cancelling, retrying, onCancel, onRetry }: Props) {
+  const name = jobName(d)
+  const active = isActive(d)
+  const retry = useHandOff(() => focusRow(d.id))
   return (
-    <li className={`card flex flex-col gap-2 py-3 ${active ? 'border-accent/40' : ''}`}>
+    <li className={`card flex flex-col gap-2 py-3 ${active ? 'border-accent/40' : ''}`} data-download={d.id} tabIndex={-1}>
       <div className="flex items-start gap-3">
         <div className="mr-auto min-w-0">
           <p className="truncate font-semibold" title={name}>{name}</p>
@@ -15,17 +31,17 @@ export default function DownloadRow({ download: d, onRetry }: { download: Downlo
         </div>
         <StatusBadge status={d.status} />
       </div>
-      {active && (
-        <div className="flex items-center gap-3">
-          <progress className="meter flex-1" max={100} value={d.progress} aria-label={t('downloads.progress', { name })} />
-          <span className="w-12 text-right font-mono text-sm tabular-nums">{d.progress}%</span>
-        </div>
-      )}
+      {active && <TransferStatus job={d} name={name} />}
       {d.note && <p className="border-l-2 border-line-strong pl-2 text-sm break-words text-muted">{d.note}</p>}
       {d.downchart && !d.note && active && <p className="text-sm text-muted">{t('downloads.willGenerate')}</p>}
       {d.status === 'failed' && <p className="text-sm break-words text-danger">{d.error_message}</p>}
+      {d.can_cancel && (
+        <div className="flex justify-end">
+          <CancelButton name={name} busy={cancelling} onCancel={onCancel} onLost={() => focusRow(d.id)} />
+        </div>
+      )}
       {onRetry && (
-        <button type="button" className="btn-secondary self-end text-sm" data-focusable aria-label={t('action.retryNamed', { name })} onClick={onRetry}>{t('action.retry')}</button>
+        <button ref={retry} type="button" className="btn-secondary self-end text-sm" data-focusable aria-label={t('action.retryNamed', { name })} aria-disabled={retrying || undefined} onClick={() => !retrying && onRetry()}>{t('action.retry')}</button>
       )}
     </li>
   )

@@ -129,8 +129,8 @@ func (e *EnchorProvider) Download(ctx context.Context, providerSongID, destDir s
 	defer tmp.Close()
 
 	src := io.Reader(res.Body)
-	if res.ContentLength > 0 && onProgress != nil {
-		src = &progressReader{r: res.Body, total: res.ContentLength, report: onProgress, last: -1}
+	if onProgress != nil {
+		src = &progressReader{r: res.Body, total: res.ContentLength, report: onProgress}
 	}
 	// A body shorter than Content-Length surfaces here as ErrUnexpectedEOF.
 	if _, err := io.Copy(tmp, src); err != nil {

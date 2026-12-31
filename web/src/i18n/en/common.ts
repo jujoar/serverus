@@ -42,6 +42,7 @@ export default {
   'status.unknown': 'unknown',
   'status.idle': 'idle',
   'status.failed': 'failed',
+  'status.cancelled': 'cancelled',
   'status.error': 'error',
 
   'role.user': 'user',

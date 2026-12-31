@@ -36,6 +36,7 @@ type Syncer struct {
 
 	mu       sync.Mutex // guards progress
 	progress Progress
+	ping     pinger
 
 	discover func() []string // LAN peer addresses; nil: none
 }
@@ -66,13 +67,30 @@ func newSyncer(cfg *config.Config, store *db.DB, logger *slog.Logger) *Syncer {
 		progress: Progress{Phase: PhaseIdle}}
 }
 
-// Run syncs now, every interval and on Trigger, until ctx is canceled.
+// Run syncs now, every interval and on Trigger, until ctx is canceled. It
+// measures the latency of peers as often.
 func (s *Syncer) Run(ctx context.Context, interval time.Duration) {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
+	// On its own clock, so that a long transfer does not hold it up.
+	go func() {
+		pings := time.NewTicker(interval)
+		defer pings.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-pings.C:
+				s.Ping()
+			}
+		}
+	}()
 	for {
 		if err := s.SyncNow(ctx); err != nil && ctx.Err() == nil {
 			s.logger.Warn("sync failed", "err", err)
+		}
+		if ctx.Err() == nil {
+			s.Ping() // peers found by this cycle are measured at once
 		}
 		select {
 		case <-ctx.Done():

@@ -93,6 +93,7 @@ export const api = {
   downloads: () => call<{ downloads: Download[] }>('GET', `${GAME}/downloads`),
   enqueueDownload: (song: SongRef, downchart: boolean) =>
     call<Download>('POST', `${GAME}/downloads`, { ...song, downchart }),
+  cancelDownload: (id: string) => call<Download>('POST', `${GAME}/downloads/${id}/cancel`),
   inspectDownchart: (id: number) => call<DownchartReport>('GET', `/api/songs/${id}/downchart`),
   generateDownchart: (id: number, file_hash: string) =>
     call<DownchartResult>('POST', `/api/songs/${id}/downchart`, { file_hash }),
@@ -127,6 +128,7 @@ export const api = {
   meshStatus: () => call<MeshStatus>('GET', '/api/mesh/status'),
   meshInfo: () => call<MeshInfo>('GET', '/api/mesh/info'),
   meshSync: () => call<{ status: string }>('POST', '/api/mesh/sync'),
+  measureLatency: () => call<{ status: string }>('POST', '/api/mesh/latency'),
   meshSettings: (change: { node_name?: string; sync_mode?: SyncMode }) =>
     call<{ node_name: string; sync_mode: SyncMode }>('PATCH', '/api/mesh/settings', change),
   addPeer: (address: string) => call<{ peers: string[] }>('POST', '/api/mesh/peers', { address }),
