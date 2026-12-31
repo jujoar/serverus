@@ -55,6 +55,30 @@ export interface ScanStatus {
   indexing: Indexing
 }
 
+export interface ChartTrack {
+  difficulty: string
+  notes: number
+  avg_nps?: number
+  max_nps?: number
+}
+
+export interface ChartInstrument {
+  name: string
+  intensity?: number
+  drums?: 'pro' | 'five_lane'
+  tracks?: ChartTrack[] // hardest first; none for vocals
+}
+
+/** Absent: the provider does not tell. */
+export interface ChartFeatures {
+  solo_sections?: boolean
+  lyrics?: boolean
+  forced_notes?: boolean
+  tap_notes?: boolean
+  open_notes?: boolean
+  video_background?: boolean
+}
+
 export interface SearchResult {
   provider_id: string
   provider_song_id: string
@@ -64,8 +88,11 @@ export interface SearchResult {
   genre: string
   year: string
   charter: string
-  has_video: boolean
-  duration_ms: number
+  album_art_url?: string
+  duration_ms?: number
+  offset_ms?: number
+  instruments?: ChartInstrument[]
+  features: ChartFeatures
   missing_difficulties?: boolean // absent if the provider does not tell
 }
 

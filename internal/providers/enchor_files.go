@@ -69,13 +69,6 @@ func freePath(dir, name string) string {
 	}
 }
 
-// noteCount is one charted difficulty in enchor's metadata.
-type noteCount struct {
-	Instrument string `json:"instrument"`
-	Difficulty string `json:"difficulty"`
-	Count      int    `json:"count"`
-}
-
 // missingDifficulties applies the downcharter's rule to 5-fret Guitar and Bass:
 // generate below Expert, else below Hard. It returns nil without any counts.
 func missingDifficulties(counts []noteCount) *bool {

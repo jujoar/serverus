@@ -17,11 +17,41 @@ type SearchResult struct {
 	Genre          string `json:"genre"`
 	Year           string `json:"year"` // free text upstream
 	Charter        string `json:"charter"`
-	HasVideo       bool   `json:"has_video"`
-	DurationMS     int    `json:"duration_ms"`
+	AlbumArtURL    string `json:"album_art_url,omitempty"`
+	DurationMS     int    `json:"duration_ms,omitempty"` // audio length
+	OffsetMS       int    `json:"offset_ms,omitempty"`
+	// Instruments is empty if the provider does not tell what is charted.
+	Instruments []Instrument `json:"instruments,omitempty"`
+	Features    Features     `json:"features"`
 	// MissingDifficulties says whether 5-fret Guitar or Bass lacks a level that
 	// could be generated; nil if the provider does not tell.
 	MissingDifficulties *bool `json:"missing_difficulties,omitempty"`
+}
+
+// Instrument is one charted part of a song.
+type Instrument struct {
+	Name      string  `json:"name"`                // e.g. "guitar", "drums", "vocals"
+	Intensity *int    `json:"intensity,omitempty"` // the charter's rating, from 0
+	Drums     string  `json:"drums,omitempty"`     // "pro" or "five_lane"
+	Tracks    []Track `json:"tracks,omitempty"`    // hardest first; none for vocals
+}
+
+// Track is one difficulty of an instrument.
+type Track struct {
+	Difficulty string   `json:"difficulty"`
+	Notes      int      `json:"notes"`
+	AvgNPS     *float64 `json:"avg_nps,omitempty"`
+	MaxNPS     *float64 `json:"max_nps,omitempty"`
+}
+
+// Features are chart traits; nil means the provider does not tell.
+type Features struct {
+	SoloSections    *bool `json:"solo_sections,omitempty"`
+	Lyrics          *bool `json:"lyrics,omitempty"`
+	ForcedNotes     *bool `json:"forced_notes,omitempty"`
+	TapNotes        *bool `json:"tap_notes,omitempty"`
+	OpenNotes       *bool `json:"open_notes,omitempty"`
+	VideoBackground *bool `json:"video_background,omitempty"`
 }
 
 // ProgressFunc receives download progress from 0 to 100.

@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strconv"
 	"testing"
@@ -84,8 +85,8 @@ func TestSearch(t *testing.T) {
 	})
 	got, err := p.Search(context.Background(), " fire ", 0)
 	want := []SearchResult{{ProviderID: "enchor", ProviderSongID: testID, Title: "Fire", Artist: "A",
-		Year: "2006", Charter: "Neversoft", HasVideo: true, DurationMS: 1000}}
-	if err != nil || !slices.Equal(got, want) {
+		Year: "2006", Charter: "Neversoft", DurationMS: 1000, Features: Features{VideoBackground: ptr(true)}}}
+	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %+v, %v", got, err)
 	}
 }

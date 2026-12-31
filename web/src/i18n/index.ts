@@ -94,10 +94,12 @@ export function tNode(key: Key, params: Record<string, ReactNode>): ReactNode[] 
 }
 
 /** Translates a value sent by the backend; one without a key shows as it is. */
-export function tValue(prefix: 'status' | 'role' | 'phase' | 'instrument', value: string): string {
+export function tValue(prefix: 'status' | 'role' | 'phase' | 'instrument' | 'difficulty', value: string): string {
   const key = `${prefix}.${value}`
   return key in en ? t(key as Key) : value
 }
+
+export const formatNumber = (value: number, options?: Intl.NumberFormatOptions) => new Intl.NumberFormat(active, options).format(value)
 
 /** A date and time, keeping the browser's region when it shares the language. */
 export function formatDate(time: string) {

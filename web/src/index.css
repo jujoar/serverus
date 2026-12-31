@@ -83,6 +83,16 @@ body { @apply bg-page text-fg antialiased; }
 @utility input { @apply min-h-12 w-full min-w-0 rounded-md border border-line-strong bg-page px-3 text-base font-normal hover:border-muted focus:border-accent; }
 @utility field { @apply flex flex-col gap-1.5 text-sm font-semibold; }
 
+/* A panel that slides open while it has data-open; hidden from all input when closed. */
+@utility collapsible {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 0.2s ease, display 0.2s allow-discrete;
+  & > * { min-height: 0; overflow: hidden; }
+  &:not([data-open]) { display: none; grid-template-rows: 0fr; }
+  @starting-style { grid-template-rows: 0fr; }
+}
+
 /* Status */
 @utility badge { @apply rounded border border-line-strong bg-page px-1.5 py-0.5 font-mono text-[0.6875rem] font-semibold tracking-wider text-muted uppercase; }
 @utility meter {

@@ -79,9 +79,7 @@
 ## Future Roadmap
 
 ### v1.1
-- **Rich `enchor.us` Result Cards (Collapsed & Expandable):**
-  - Collapsed card: album art thumbnail, Title/Artist, Album, Genre, Year, Charter, instrument + difficulty + intensity rating badges, Download and overflow actions.
-  - Expandable details drawer: song length (with intro/silence offset), Average NPS, Maximum NPS, Note Count, and chart feature flags (Solo Sections, Lyrics, Forced Notes, Tap Notes, Open Notes, Video Background).
+- **Rich `enchor.us` Result Cards (done, v1.1 Phase 3):** Collapsible cards with album art, metadata and instrument/difficulty/intensity badges; the details panel shows duration and offset, average NPS, maximum NPS and note count per instrument and difficulty, and chart feature chips. Metadata is parsed in `internal/providers/enchor_metadata.go`; enchor.us sends no average NPS, so it is derived as on their site (notes / first-to-last-note time). The card's action row is where the Downloads item below adds cancel and speed.
 - **UI Themes (done, v1.1 Phase 1):** Five themes (Studio Teal default, Light, Midnight Stage, Obsidian Amber, High Contrast), picked in Settings. Tokens live in `web/src/themes.css`; a new theme also needs its id in `web/src/hooks/useTheme.ts`, in the inline script of `web/index.html` and in `internal/server/preferences.go`.
 - **Settings View & Preference Sync (done, v1.1 Phase 1.5):** A full-width Settings view (header gear button or Account Menu) holds theme, UI scale, the difficulty preference, password change and node info. Theme and language are stored per user (`GET`/`PATCH /api/me/preferences`, also in `/api/auth/me` and login), writable on read-only nodes and not replicated between mesh nodes. UI scale stays in each browser.
 - **Multi-language Support (i18n) (web UI done, v1.1 Phase 2):** English, Spanish, Japanese, Portuguese and French, selectable in Settings and saved in the `language` preference (empty follows the browser locale). The typed module is `web/src/i18n/`: all UI copy goes through `t()`, with a key in `en/` and in every other dictionary; a new language also needs `Preferences['language']` in `web/src/types.ts` and `internal/server/preferences.go`. Still open: the Windows installer (final v1.1 packaging phase), and server-generated text (API errors, notifications, download notes, downchart warnings, sync errors), which is still English.
@@ -89,10 +87,6 @@
 - **Downloads:** Download cancellation and live download speed metrics.
 - **Network Diagnostics:** Peer latency display in the Network view.
 - **Launcher Modes:** `--app` and `--kiosk` browser modes for dedicated living-room and handheld setups (such as Scarlett), with Serverus still running in the background.
-- **Clone Hero Auto-Scan Companion Mod:** An optional, decoupled BepInEx mod that starts a Clone Hero song scan whenever Serverus finishes a download, downchart or mesh sync.
-  - Inspired by [LucasBouet/chorus-mod](https://github.com/LucasBouet/chorus-mod). Before implementing, verify its license and compatibility with Clone Hero's runtime (Mono or IL2CPP).
-  - Scans only in safe menu states, never mid-song; a pending scan waits until the player is back in the menus.
-  - Serverus core gains no dependency: only a lightweight opt-in trigger/revision hook, and a toggle with a status indicator in Settings.
 
 ### v1.2
 - **`enchor.us` Advanced Search (collapsible panel):**
@@ -109,7 +103,11 @@
   - Card contents: album art, song title/artist/charter, instrument and difficulty badge, score, accuracy %, stars / Full Combo (FC) badge, max streak, player name, and subtle Serverus 5-fret branding.
   - One-click **Download PNG**, **Copy Image**, and mobile native share (`navigator.share`) directly from the Recent / Library views.
 
-### Later (unscheduled)
+### v1.4+ / Later (unscheduled)
+- **Clone Hero Auto-Scan Companion Mod:** An optional, decoupled BepInEx mod that starts a Clone Hero song scan whenever Serverus finishes a download, downchart or mesh sync.
+  - Inspired by [LucasBouet/chorus-mod](https://github.com/LucasBouet/chorus-mod). Before implementing, verify its license and compatibility with Clone Hero's runtime (Mono or IL2CPP).
+  - Scans only in safe menu states, never mid-song; a pending scan waits until the player is back in the menus.
+  - Serverus core gains no dependency: only a lightweight opt-in trigger/revision hook, and a toggle with a status indicator in Settings.
 - Remote access guide (NordVPN Meshnet / Cloudflare Tunnel).
 - `beat-saber` provider (BeatSaver).
 - Custom backgrounds manager: direct URLs/uploads plus an optional `yt-dlp` adapter for YouTube, placing assets into Clone Hero's `Custom\Video Backgrounds` and `Custom\Image Backgrounds` and syncing `Custom\`.
