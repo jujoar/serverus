@@ -1,6 +1,7 @@
 import ErrorBanner from '../components/ErrorBanner'
 import type { MeshStatus } from '../api'
 import { useMeshInfo } from '../hooks/useMeshStatus'
+import { t } from '../i18n'
 import JoinRequestsPanel from './network/JoinRequestsPanel'
 import NodeSettingsCard from './network/NodeSettingsCard'
 import PeersPanel from './network/PeersPanel'
@@ -24,7 +25,7 @@ export default function NetworkView({ isAdmin, status, statusError, refreshStatu
       <SyncStatusCard status={status} error={statusError} isAdmin={isAdmin} refresh={refreshStatus} />
       <ErrorBanner message={error} onRetry={refresh} />
       {info && !info.join_code && (
-        <p className="card text-muted">This server was set up before mesh networks, so it has no Join Code or peers.</p>
+        <p className="card text-muted">{t('network.legacy')}</p>
       )}
       {info?.join_code && (
         <>

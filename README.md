@@ -101,7 +101,7 @@ Select **Phone / QR** and scan the code from a device on the same Wi-Fi. To inst
 
 ### Downcharter
 
-- **Generate missing difficulties** (in the account menu and in Search): **Ask**, **Always** or **Off** for new downloads.
+- **Generate missing difficulties** (in Settings and in Search): **Ask**, **Always** or **Off** for new downloads.
 - **Generate Difficulties** on a song in the Library runs it for that song and shows what will be created first.
 
 Generating changes the chart file, so existing Clone Hero high scores for that song may not carry over. Rescan songs in Clone Hero afterwards.

@@ -1,10 +1,11 @@
 import type { User } from '../api'
 import Segmented from '../components/Segmented'
+import { t } from '../i18n'
 import AccessRequests from './admin/AccessRequests'
 import SongRequests from './admin/SongRequests'
 import Users from './admin/Users'
 
-const SECTIONS = [['songs', 'Song Requests'], ['access', 'Access Requests'], ['users', 'Users']] as const
+const SECTIONS = [['songs', 'admin.songRequests'], ['access', 'admin.accessRequests'], ['users', 'admin.users']] as const
 export type AdminSection = (typeof SECTIONS)[number][0]
 
 interface Props {
@@ -20,7 +21,7 @@ export default function AdminView({ user, section, onSection, adminSongsPending,
   const pending: Partial<Record<AdminSection, number>> = { songs: adminSongsPending, access: adminAccessPending }
   return (
     <section className="flex flex-col gap-3">
-      <Segmented label="Admin section" options={SECTIONS} value={section} alerts={pending} onChange={onSection} />
+      <Segmented label={t('admin.section')} options={SECTIONS.map(([id, key]) => [id, t(key)] as const)} value={section} alerts={pending} onChange={onSection} />
       {section === 'songs' && <SongRequests pending={adminSongsPending} onReviewed={refreshInbox} />}
       {section === 'access' && <AccessRequests pending={adminAccessPending} onReviewed={refreshInbox} />}
       {section === 'users' && <Users selfId={user.id} />}

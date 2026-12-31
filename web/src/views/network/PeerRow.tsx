@@ -1,8 +1,9 @@
 import type { Peer } from '../../api'
 import StatusBadge from '../../components/StatusBadge'
+import { formatDate, t } from '../../i18n'
 
 // Go sends a zero time as year 1.
-const when = (time: string) => (time.startsWith('0001') ? 'never' : new Date(time).toLocaleString())
+const when = (time: string) => (time.startsWith('0001') ? t('peers.never') : formatDate(time))
 
 interface Props {
   peer: Peer
@@ -23,14 +24,14 @@ export default function PeerRow({ peer, syncing, busy, onRemove }: Props) {
       </div>
       <div className="flex flex-wrap items-end gap-2">
         <dl className="mr-auto grid min-w-0 grid-cols-[auto_1fr] gap-x-3 font-mono text-xs text-muted tabular-nums">
-          <dt>Mode</dt>
-          <dd>{peer.sync_mode === 'read_only' ? 'Read-only' : 'Read & write'}</dd>
-          <dt>Last seen</dt>
+          <dt>{t('peers.mode')}</dt>
+          <dd>{t(peer.sync_mode === 'read_only' ? 'common.readOnly' : 'peers.readWrite')}</dd>
+          <dt>{t('peers.lastSeen')}</dt>
           <dd>{when(peer.last_seen_at)}</dd>
-          <dt>Last sync</dt>
+          <dt>{t('peers.lastSync')}</dt>
           <dd>{when(peer.last_sync_at)}</dd>
         </dl>
-        <button className="btn-secondary text-sm text-danger" data-focusable aria-label={`Remove ${peer.node_name || peer.address}`} disabled={busy} onClick={onRemove}>Remove</button>
+        <button className="btn-secondary text-sm text-danger" data-focusable aria-label={t('action.removeNamed', { name: peer.node_name || peer.address })} disabled={busy} onClick={onRemove}>{t('action.remove')}</button>
       </div>
     </li>
   )

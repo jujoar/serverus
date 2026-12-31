@@ -1,3 +1,5 @@
+import { t } from '../i18n'
+
 interface Props<T extends string> {
   label: string
   options: readonly (readonly [T, string])[]
@@ -18,7 +20,7 @@ export default function Segmented<T extends string>({ label, options, value, dis
           {(alerts?.[id] ?? 0) > 0 && (
             <>
               <span className="alert-dot" aria-hidden />
-              <span className="sr-only"> (action needed)</span>
+              <span className="sr-only"> {t('common.actionNeeded')}</span>
             </>
           )}
         </button>

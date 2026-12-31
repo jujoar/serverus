@@ -1,6 +1,7 @@
 import { useRef } from 'react'
 import Icon from '../components/Icon'
 import { useModal } from '../hooks/useModal'
+import { t } from '../i18n'
 
 interface Props {
   title: string
@@ -12,7 +13,7 @@ interface Props {
 }
 
 /** Confirms a destructive action; Cancel holds the initial focus. */
-export default function ConfirmDialog({ title, message, busy, confirmLabel = 'Delete', onCancel, onConfirm }: Props) {
+export default function ConfirmDialog({ title, message, busy, confirmLabel = t('action.delete'), onCancel, onConfirm }: Props) {
   const cancel = useRef<HTMLButtonElement>(null)
   const ref = useModal(cancel)
 
@@ -28,7 +29,7 @@ export default function ConfirmDialog({ title, message, busy, confirmLabel = 'De
         </div>
       </div>
       <div className="mt-5 grid grid-cols-2 gap-2">
-        <button ref={cancel} className="btn-secondary" data-focusable onClick={onCancel}>Cancel</button>
+        <button ref={cancel} className="btn-secondary" data-focusable onClick={onCancel}>{t('action.cancel')}</button>
         <button className="btn-destroy" data-focusable disabled={busy} onClick={onConfirm}>{confirmLabel}</button>
       </div>
     </dialog>

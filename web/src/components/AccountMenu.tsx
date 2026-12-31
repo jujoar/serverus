@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { User } from '../api'
 import { useModal } from '../hooks/useModal'
 import { useNodeInfo } from '../hooks/useNodeInfo'
+import { t, tValue } from '../i18n'
 import Icon from './Icon'
 import ModalHeader from './ModalHeader'
 
@@ -16,7 +17,7 @@ export default function AccountMenu(props: Props) {
 
   return (
     <>
-      <button className="icon-btn" data-focusable aria-label="Account menu" title="Account menu" aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? 'account-menu' : undefined} onClick={() => setOpen(true)}>
+      <button className="icon-btn" data-focusable aria-label={t('header.accountMenu')} title={t('header.accountMenu')} aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? 'account-menu' : undefined} onClick={() => setOpen(true)}>
         <Icon name="menu" />
       </button>
       {open && <Menu {...props} onClose={() => setOpen(false)} />}
@@ -33,24 +34,24 @@ function Menu({ user, onSettings, onSignOut, onClose }: Props & { onClose: () =>
   const close = () => ref.current?.close()
 
   return (
-    <dialog ref={ref} id="account-menu" className="popover" aria-modal="true" aria-label="Account menu" onClose={onClose} onClick={(e) => e.target === e.currentTarget && close()}>
+    <dialog ref={ref} id="account-menu" className="popover" aria-modal="true" aria-label={t('header.accountMenu')} onClose={onClose} onClick={(e) => e.target === e.currentTarget && close()}>
       <div className="border-b border-line p-3">
         <ModalHeader id="menu-title" title={user.username} onClose={close}>
-          <span className={`badge ${user.role === 'admin' ? 'border-accent/50 text-accent' : ''}`}>{user.role}</span>
+          <span className={`badge ${user.role === 'admin' ? 'border-accent/50 text-accent' : ''}`}>{tValue('role', user.role)}</span>
         </ModalHeader>
         {node && (
           <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted">
-            <span className="min-w-0 font-mono break-all">{node.name || 'This node'}</span>
-            <span className={`badge ${node.readOnly ? 'text-warning' : 'text-success'}`}>{node.readOnly ? 'Read-only' : 'Writable'}</span>
+            <span className="min-w-0 font-mono break-all">{node.name || t('common.thisNode')}</span>
+            <span className={`badge ${node.readOnly ? 'text-warning' : 'text-success'}`}>{t(node.readOnly ? 'common.readOnly' : 'common.writable')}</span>
           </p>
         )}
       </div>
       <div className="flex flex-col gap-2 p-3">
         <button type="button" className="btn-secondary justify-start" data-focusable onClick={() => { close(); onSettings() }}>
-          <Icon name="settings" /> Settings
+          <Icon name="settings" /> {t('header.settings')}
         </button>
         <button type="button" className="btn-secondary justify-start text-danger" data-focusable onClick={() => { close(); onSignOut() }}>
-          <Icon name="logout" /> Sign out
+          <Icon name="logout" /> {t('header.signOut')}
         </button>
       </div>
     </dialog>

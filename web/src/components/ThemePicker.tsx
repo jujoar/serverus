@@ -1,5 +1,6 @@
 import { arrowKeys } from '../hooks/arrowKeys'
 import { THEMES, type Theme } from '../hooks/useTheme'
+import { t } from '../i18n'
 import Icon from './Icon'
 
 interface Props {
@@ -15,7 +16,7 @@ interface Props {
 export default function ThemePicker({ labelledBy, theme, onChange }: Props) {
   return (
     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" role="radiogroup" aria-labelledby={labelledBy} onKeyDown={arrowKeys}>
-      {THEMES.map(([id, name]) => (
+      {THEMES.map(([id, label]) => (
         <button
           key={id}
           type="button"
@@ -32,7 +33,7 @@ export default function ThemePicker({ labelledBy, theme, onChange }: Props) {
             <span className="size-3 rounded-full bg-fg" />
             <span className="size-3 rounded-full bg-accent" />
           </span>
-          <span className="mr-auto min-w-0">{name}</span>
+          <span className="mr-auto min-w-0">{'key' in label ? t(label.key) : label.name}</span>
           {theme === id && <Icon name="check" className="size-5 text-accent" />}
         </button>
       ))}

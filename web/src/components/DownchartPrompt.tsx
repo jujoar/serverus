@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { useModal } from '../hooks/useModal'
+import { t } from '../i18n'
 import ModalHeader from './ModalHeader'
 
 export default function DownchartPrompt({ onAnswer }: { onAnswer: (choice: boolean | null, remember?: boolean) => void }) {
@@ -10,16 +11,16 @@ export default function DownchartPrompt({ onAnswer }: { onAnswer: (choice: boole
   return (
     <dialog ref={ref} aria-modal="true" onClose={() => onAnswer(null)} aria-labelledby="prompt-title" className="modal">
       <div className="flex flex-col gap-3">
-        <ModalHeader id="prompt-title" title="Missing difficulties" onClose={() => ref.current?.close()} />
-        <p>Generate missing 5-fret difficulties (Hard / Medium / Easy) after download?</p>
-        <p className="text-sm text-muted">Guitar and Bass only. Authored difficulties are never changed.</p>
+        <ModalHeader id="prompt-title" title={t('downchart.missing')} onClose={() => ref.current?.close()} />
+        <p>{t('downchart.question')}</p>
+        <p className="text-sm text-muted">{t('downchart.scope')}</p>
         <label className="flex min-h-12 items-center gap-3 rounded-md border border-line px-3 text-sm">
           <input type="checkbox" data-focusable className="size-5 accent-accent" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
-          Remember my choice
+          {t('downchart.remember')}
         </label>
-        <button ref={primary} type="button" data-focusable className="btn-primary" onClick={() => onAnswer(true, remember)}>Download + Generate</button>
-        <button type="button" data-focusable className="btn-secondary" onClick={() => onAnswer(false, remember)}>Download Original Only</button>
-        <button type="button" data-focusable className="btn-ghost" onClick={() => ref.current?.close()}>Cancel</button>
+        <button ref={primary} type="button" data-focusable className="btn-primary" onClick={() => onAnswer(true, remember)}>{t('downchart.downloadGenerate')}</button>
+        <button type="button" data-focusable className="btn-secondary" onClick={() => onAnswer(false, remember)}>{t('downchart.downloadOnly')}</button>
+        <button type="button" data-focusable className="btn-ghost" onClick={() => ref.current?.close()}>{t('action.cancel')}</button>
       </div>
     </dialog>
   )

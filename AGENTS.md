@@ -82,12 +82,17 @@
 - **Rich `enchor.us` Result Cards (Collapsed & Expandable):**
   - Collapsed card: album art thumbnail, Title/Artist, Album, Genre, Year, Charter, instrument + difficulty + intensity rating badges, Download and overflow actions.
   - Expandable details drawer: song length (with intro/silence offset), Average NPS, Maximum NPS, Note Count, and chart feature flags (Solo Sections, Lyrics, Forced Notes, Tap Notes, Open Notes, Video Background).
-- **UI Themes:** User-selectable themes (Light, Dark / Studio Teal, and additional dark studio variants) in the Account Menu.
-- **Multi-language Support (i18n):** Extensible localization architecture supporting multiple languages across both the web UI (selectable in the Account Menu, defaulting to the browser locale) and the Windows installer.
-- **Accessibility:** High-contrast theme option, `prefers-reduced-motion` support, full ARIA/screen-reader polish across modals, popovers and lists, and better keyboard/gamepad focus ergonomics.
+- **UI Themes (done, v1.1 Phase 1):** Five themes (Studio Teal default, Light, Midnight Stage, Obsidian Amber, High Contrast), picked in Settings. Tokens live in `web/src/themes.css`; a new theme also needs its id in `web/src/hooks/useTheme.ts`, in the inline script of `web/index.html` and in `internal/server/preferences.go`.
+- **Settings View & Preference Sync (done, v1.1 Phase 1.5):** A full-width Settings view (header gear button or Account Menu) holds theme, UI scale, the difficulty preference, password change and node info. Theme and language are stored per user (`GET`/`PATCH /api/me/preferences`, also in `/api/auth/me` and login), writable on read-only nodes and not replicated between mesh nodes. UI scale stays in each browser.
+- **Multi-language Support (i18n) (web UI done, v1.1 Phase 2):** English, Spanish, Japanese, Portuguese and French, selectable in Settings and saved in the `language` preference (empty follows the browser locale). The typed module is `web/src/i18n/`: all UI copy goes through `t()`, with a key in `en/` and in every other dictionary; a new language also needs `Preferences['language']` in `web/src/types.ts` and `internal/server/preferences.go`. Still open: the Windows installer (final v1.1 packaging phase), and server-generated text (API errors, notifications, download notes, downchart warnings, sync errors), which is still English.
+- **Accessibility (foundations done, v1.1 Phase 1):** High-contrast theme, `prefers-reduced-motion`, a shared focus ring, and ARIA/focus restore on dialogs, popovers and list actions. Still open: a pass with a real screen reader, and gamepad ergonomics beyond the focus ring.
 - **Downloads:** Download cancellation and live download speed metrics.
 - **Network Diagnostics:** Peer latency display in the Network view.
 - **Launcher Modes:** `--app` and `--kiosk` browser modes for dedicated living-room and handheld setups (such as Scarlett), with Serverus still running in the background.
+- **Clone Hero Auto-Scan Companion Mod:** An optional, decoupled BepInEx mod that starts a Clone Hero song scan whenever Serverus finishes a download, downchart or mesh sync.
+  - Inspired by [LucasBouet/chorus-mod](https://github.com/LucasBouet/chorus-mod). Before implementing, verify its license and compatibility with Clone Hero's runtime (Mono or IL2CPP).
+  - Scans only in safe menu states, never mid-song; a pending scan waits until the player is back in the menus.
+  - Serverus core gains no dependency: only a lightweight opt-in trigger/revision hook, and a toggle with a status indicator in Settings.
 
 ### v1.2
 - **`enchor.us` Advanced Search (collapsible panel):**

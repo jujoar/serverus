@@ -1,0 +1,108 @@
+// A small typed i18n layer. App subscribes with useLocale, which re-renders the
+// whole tree on a language change: nothing below it is memoized.
+//
+// To add a language: its dictionary here, LANGUAGES, Preferences['language'] in
+// types.ts and `languages` in internal/server/preferences.go.
+import { createElement, Fragment, useSyncExternalStore, type ReactNode } from 'react'
+import type { Preferences } from '../types'
+import en, { type Dictionary, type Key } from './en'
+import es from './es'
+import fr from './fr'
+import ja from './ja'
+import pt from './pt'
+
+export type { Key }
+
+/** Each in its own language, so that it can always be found. */
+export const LANGUAGES = [
+  ['en', 'English'],
+  ['es', 'Español'],
+  ['ja', '日本語'],
+  ['pt', 'Português'],
+  ['fr', 'Français'],
+] as const
+export type Locale = (typeof LANGUAGES)[number][0]
+/** The account preference: '' follows the browser. */
+export type Language = Preferences['language']
+
+const DICTIONARIES: Record<Locale, Dictionary> = { en, es, ja, pt, fr }
+// The last preference applied, so that the first paint is already translated.
+const KEY = 'serverus.language'
+const listeners = new Set<() => void>()
+
+const asLocale = (code?: string | null) => LANGUAGES.find(([id]) => id === code)?.[0]
+const baseOf = (tag: string) => tag.toLowerCase().split('-')[0]
+const browserTags = () => (navigator.languages?.length ? navigator.languages : [navigator.language])
+
+/** The first browser language there is a dictionary for, else English. */
+export function browserLocale(): Locale {
+  for (const tag of browserTags()) {
+    const found = asLocale(baseOf(tag))
+    if (found) return found
+  }
+  return 'en'
+}
+
+let preference: Language = ''
+let active: Locale = 'en'
+
+function apply() {
+  preference = asLocale(localStorage.getItem(KEY)) ?? ''
+  active = preference || browserLocale()
+  document.documentElement.lang = active
+  listeners.forEach((notify) => notify())
+}
+
+/** Applies the language, then follows other tabs and the browser's setting. */
+export function initLocale() {
+  apply()
+  window.addEventListener('languagechange', apply)
+  window.addEventListener('storage', apply)
+}
+
+export function setLanguage(next: Language) {
+  if (next) localStorage.setItem(KEY, next)
+  else localStorage.removeItem(KEY)
+  apply()
+}
+
+function subscribe(notify: () => void) {
+  listeners.add(notify)
+  return () => void listeners.delete(notify)
+}
+
+export const useLocale = () => useSyncExternalStore(subscribe, () => active)
+export const useLanguage = () => useSyncExternalStore(subscribe, () => preference)
+
+type Params = Record<string, string | number>
+
+function template(key: Key, count?: string | number): string {
+  const one = `${key}_one`
+  if (typeof count === 'number' && one in en && new Intl.PluralRules(active).select(count) === 'one') key = one as Key
+  return DICTIONARIES[active][key] ?? en[key] ?? key
+}
+
+/** The text for key, with each {name} replaced by params.name. */
+export function t(key: Key, params?: Params): string {
+  return template(key, params?.count).replace(/\{(\w+)\}/g, (match, name: string) => String(params?.[name] ?? match))
+}
+
+/** Like t, for a {name} that is replaced by markup. */
+export function tNode(key: Key, params: Record<string, ReactNode>): ReactNode[] {
+  // Splitting on a capture group puts the names at the odd positions.
+  return template(key).split(/\{(\w+)\}/).map((part, i) => (i % 2 ? createElement(Fragment, { key: i }, params[part]) : part))
+}
+
+/** Translates a value sent by the backend; one without a key shows as it is. */
+export function tValue(prefix: 'status' | 'role' | 'phase' | 'instrument', value: string): string {
+  const key = `${prefix}.${value}`
+  return key in en ? t(key as Key) : value
+}
+
+/** A date and time, keeping the browser's region when it shares the language. */
+export function formatDate(time: string) {
+  return new Date(time).toLocaleString(browserTags().find((tag) => baseOf(tag) === active) ?? active)
+}
+
+export const formatRelative = (value: number, unit: Intl.RelativeTimeFormatUnit) =>
+  new Intl.RelativeTimeFormat(active, { numeric: 'auto' }).format(value, unit)

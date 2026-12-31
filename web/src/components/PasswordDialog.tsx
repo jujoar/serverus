@@ -1,13 +1,14 @@
 import { useState, type FormEvent } from 'react'
 import { api, errorText } from '../api'
 import { useModal } from '../hooks/useModal'
+import { t } from '../i18n'
 import ErrorBanner from './ErrorBanner'
 import ModalHeader from './ModalHeader'
 
 const FIELDS = [
-  ['current', 'Current password', 'current-password'],
-  ['next', 'New password', 'new-password'],
-  ['confirm', 'Confirm new password', 'new-password'],
+  ['current', 'password.current', 'current-password'],
+  ['next', 'password.new', 'new-password'],
+  ['confirm', 'password.confirm', 'new-password'],
 ] as const
 
 export default function PasswordDialog({ username, onClose }: { username: string; onClose: () => void }) {
@@ -38,11 +39,11 @@ export default function PasswordDialog({ username, onClose }: { username: string
   return (
     <dialog ref={ref} className="modal" aria-modal="true" aria-labelledby="password-title" onClose={onClose}>
       <form onSubmit={submit} className="flex flex-col gap-3">
-        <ModalHeader id="password-title" title="Change password" onClose={() => ref.current?.close()} />
+        <ModalHeader id="password-title" title={t('account.changePassword')} onClose={() => ref.current?.close()} />
         {done ? (
           <>
-            <p role="status" className="text-success">Password changed. Your other sessions were signed out.</p>
-            <button type="button" className="btn-primary" data-focusable autoFocus onClick={() => ref.current?.close()}>Done</button>
+            <p role="status" className="text-success">{t('password.changed')}</p>
+            <button type="button" className="btn-primary" data-focusable autoFocus onClick={() => ref.current?.close()}>{t('action.done')}</button>
           </>
         ) : (
           <>
@@ -50,15 +51,15 @@ export default function PasswordDialog({ username, onClose }: { username: string
             <input hidden readOnly autoComplete="username" value={username} />
             {FIELDS.map(([id, label, autoComplete]) => (
               <label key={id} className="field">
-                {label}
+                {t(label)}
                 <input className="input" data-focusable type="password" required maxLength={128} autoComplete={autoComplete} value={values[id]} onChange={(e) => setValues({ ...values, [id]: e.target.value })} />
               </label>
             ))}
-            {short && <p className="text-sm text-warning">Use at least 8 characters.</p>}
-            {mismatch && <p className="text-sm text-warning">The new passwords do not match.</p>}
+            {short && <p className="text-sm text-warning">{t('password.short')}</p>}
+            {mismatch && <p className="text-sm text-warning">{t('password.mismatch')}</p>}
             <div className="grid grid-cols-2 gap-2">
-              <button type="button" className="btn-secondary" data-focusable onClick={() => ref.current?.close()}>Cancel</button>
-              <button className="btn-primary" data-focusable disabled={busy || short || mismatch}>{busy ? 'Saving…' : 'Save'}</button>
+              <button type="button" className="btn-secondary" data-focusable onClick={() => ref.current?.close()}>{t('action.cancel')}</button>
+              <button className="btn-primary" data-focusable disabled={busy || short || mismatch}>{t(busy ? 'common.saving' : 'action.save')}</button>
             </div>
           </>
         )}

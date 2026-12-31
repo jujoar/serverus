@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Notice } from '../api'
 import type { Inbox } from '../hooks/useNotifications'
 import { useDownchartChoice } from '../hooks/useDownchart'
+import { t } from '../i18n'
 import DownchartPrompt from './DownchartPrompt'
 import ErrorBanner from './ErrorBanner'
 import Icon from './Icon'
@@ -40,7 +41,7 @@ export default function NotificationBell({ inbox, onNavigate }: { inbox: Inbox; 
       <button
         className="icon-btn"
         data-focusable
-        aria-label={`Notifications, ${unread} unread`}
+        aria-label={t('bell.label', { count: unread })}
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={open ? 'notices-dialog' : undefined}
@@ -56,13 +57,13 @@ export default function NotificationBell({ inbox, onNavigate }: { inbox: Inbox; 
         <dialog ref={ref} id="notices-dialog" aria-modal="true" className="popover" aria-labelledby="notices-title" onClose={() => setOpen(false)} onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}>
           <div className="flex max-h-[inherit] flex-col">
             <div className="border-b border-line p-3">
-              <ModalHeader id="notices-title" title="Notifications" closeRef={closeRef} onClose={() => ref.current?.close()}>
-                <button type="button" className="btn-ghost min-h-11 px-2 text-sm" data-focusable disabled={busy || unread === 0} onClick={markAllRead}>Mark all read</button>
+              <ModalHeader id="notices-title" title={t('bell.title')} closeRef={closeRef} onClose={() => ref.current?.close()}>
+                <button type="button" className="btn-ghost min-h-11 px-2 text-sm" data-focusable disabled={busy || unread === 0} onClick={markAllRead}>{t('bell.markAllRead')}</button>
               </ModalHeader>
             </div>
             <div className="flex min-h-0 flex-col gap-2 overflow-y-auto p-3">
               <ErrorBanner message={error} />
-              {notices?.length === 0 && <p className="py-6 text-center text-muted">No notifications.</p>}
+              {notices?.length === 0 && <p className="py-6 text-center text-muted">{t('bell.empty')}</p>}
               {notices?.map((n) => (
                 <NoticeItem key={n.id} notice={n} busy={busy} onSelect={select} onReview={(notice, verdict) => void decide(notice, verdict)} />
               ))}

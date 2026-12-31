@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react'
 import { api, ApiError } from '../../api'
 import type { SetupForm, SetupResult } from '../../hooks/useSetupForm'
+import { t, type Key } from '../../i18n'
 import AdminStep from './AdminStep'
 import ConnectStep from './ConnectStep'
 import FolderStep from './FolderStep'
@@ -16,48 +17,48 @@ export interface StepProps {
 
 export interface SetupStep {
   id: string
-  title: string
+  title: Key
   Body: ComponentType<StepProps>
   validate?: (form: SetupForm) => string // empty: the user may advance
   submit?: (form: SetupForm) => Promise<SetupResult | void> // a result: the setup is saved
   waits?: boolean // the step advances by itself, so it has no Next button
-  action?: string // label of the button instead of Next
+  action?: Key // label of the button instead of Next
   rejects?: RegExp // server errors that are fixed in this step
 }
 
 const validAdmin = (form: SetupForm) => {
-  if (!form.username.trim()) return 'Enter an admin username.'
-  return form.password.length < 8 ? 'The password needs at least 8 characters.' : ''
+  if (!form.username.trim()) return t('validate.username')
+  return form.password.length < 8 ? t('validate.password') : ''
 }
 
 const network: SetupStep = {
   id: 'network',
-  title: 'Network & Node',
+  title: 'step.network',
   Body: NetworkStep,
   rejects: /node_name|network_name|sync_mode|join code|address must|too many peers|could not reach|that device/,
   validate: (form) => {
-    if (form.choice === 'create') return form.networkName.trim() ? '' : 'Enter a network name.'
+    if (form.choice === 'create') return form.networkName.trim() ? '' : t('validate.networkName')
     if (form.joinMethod === 'request') {
-      return /^https?:\/\/./i.test(form.address.trim()) ? '' : 'Pick a network, or enter its address starting with http://'
+      return /^https?:\/\/./i.test(form.address.trim()) ? '' : t('validate.address')
     }
-    return form.joinCode.trim().startsWith('svrs1_') ? '' : 'Paste the Join Code; it starts with svrs1_.'
+    return form.joinCode.trim().startsWith('svrs1_') ? '' : t('validate.joinCode')
   },
 }
 
 const folder: SetupStep = {
   id: 'folder',
-  title: 'Clone Hero Folder',
+  title: 'step.folder',
   Body: FolderStep,
   rejects: /songs_dir/,
   validate: (form) =>
-    /^([a-z]:[\\/]|\\\\|\/)/i.test(form.node.songsDir.trim()) ? '' : 'Enter the full path of your songs folder.',
+    /^([a-z]:[\\/]|\\\\|\/)/i.test(form.node.songsDir.trim()) ? '' : t('validate.folder'),
 }
 
 const admin: SetupStep = {
   id: 'admin',
-  title: 'Admin Account',
+  title: 'step.admin',
   Body: AdminStep,
-  action: 'Create Network',
+  action: 'setup.create',
   validate: validAdmin,
   submit: async (form) => {
     const { join_code } = await api.createNetwork({
@@ -68,13 +69,13 @@ const admin: SetupStep = {
   },
 }
 
-const joinCode: SetupStep = { id: 'join-code', title: 'Your Join Code', Body: JoinCodeStep }
+const joinCode: SetupStep = { id: 'join-code', title: 'step.joinCode', Body: JoinCodeStep }
 
 const connect: SetupStep = {
   id: 'connect',
-  title: 'Connect & Admin',
+  title: 'step.connect',
   Body: ConnectStep,
-  action: 'Join Network',
+  action: 'setup.join',
   validate: (form) => (form.adminRequired || form.username || form.password ? validAdmin(form) : ''),
   submit: async (form) => {
     const address = form.address.trim()
@@ -93,14 +94,14 @@ const connect: SetupStep = {
 
 const requestFolder: SetupStep = {
   ...folder,
-  action: 'Send Request',
+  action: 'setup.sendRequest',
   submit: async (form) => {
     const body = { ...form.node.body(), peer_url: form.address.trim() }
     form.setPending(await api.requestJoin(body))
   },
 }
 
-const waiting: SetupStep = { id: 'waiting', title: 'Waiting for Approval', Body: WaitingStep, waits: true }
+const waiting: SetupStep = { id: 'waiting', title: 'step.waiting', Body: WaitingStep, waits: true }
 
 /** The wizard is these lists, in order: add a step here. */
 const STEPS = {

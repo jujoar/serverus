@@ -5,18 +5,20 @@ import DownchartPrompt from '../components/DownchartPrompt'
 import ErrorBanner from '../components/ErrorBanner'
 import Icon from '../components/Icon'
 import { useDownchartChoice } from '../hooks/useDownchart'
+import { t } from '../i18n'
 
 type State = 'idle' | 'busy' | 'done'
 
 export default function SearchCard({ song, isAdmin }: { song: SearchResult; isAdmin: boolean }) {
   const [state, setState] = useState<State>('idle')
-  const [message, setMessage] = useState({ text: '', tone: '' })
+  // A function, so that the message follows a language change.
+  const [message, setMessage] = useState<{ text: () => string; tone: string }>()
   const [error, setError] = useState('')
   const downchart = useDownchartChoice()
 
   async function add() {
     setState('busy')
-    setMessage({ text: '', tone: '' })
+    setMessage(undefined)
     setError('')
     const { provider_id, provider_song_id, title, artist, charter } = song
     const ref = { provider_id, provider_song_id, title, artist, charter }
@@ -29,11 +31,11 @@ export default function SearchCard({ song, isAdmin }: { song: SearchResult; isAd
         await api.requestSong(ref)
       }
       setState('done')
-      setMessage({ text: isAdmin ? 'Added to the download queue.' : 'Request sent to an admin.', tone: 'text-success' })
+      setMessage({ text: () => t(isAdmin ? 'search.queued' : 'search.requested'), tone: 'text-success' })
     } catch (e) {
       const duplicate = e instanceof ApiError && e.status === 409
       setState(duplicate ? 'done' : 'idle')
-      if (duplicate) setMessage({ text: errorText(e), tone: 'text-warning' })
+      if (duplicate) setMessage({ text: () => errorText(e), tone: 'text-warning' })
       else setError(errorText(e))
     }
   }
@@ -43,7 +45,7 @@ export default function SearchCard({ song, isAdmin }: { song: SearchResult; isAd
     seconds > 0 && `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`,
     song.year,
     song.genre,
-    song.has_video && 'video',
+    song.has_video && t('search.video'),
   ].filter(Boolean) as string[]
 
   return (
@@ -52,17 +54,17 @@ export default function SearchCard({ song, isAdmin }: { song: SearchResult; isAd
       <div className="min-w-0 sm:flex-1">
         <p className="truncate font-semibold" title={song.title}>{song.title}</p>
         <p className="truncate text-sm">{song.artist}{song.album && <span className="text-muted"> · {song.album}</span>}</p>
-        {song.charter && <p className="truncate text-xs text-muted">Charted by {song.charter}</p>}
+        {song.charter && <p className="truncate text-xs text-muted">{t('song.chartedBy', { charter: song.charter })}</p>}
         <p className="mt-1.5 flex flex-wrap gap-1">
           {badges.map((b, i) => <span key={i} className="badge max-w-full truncate">{b}</span>)}
-          {song.missing_difficulties && <span className="badge border-warning/50 text-warning">Missing difficulties</span>}
+          {song.missing_difficulties && <span className="badge border-warning/50 text-warning">{t('downchart.missing')}</span>}
         </p>
       </div>
-      <button className="btn-primary shrink-0 sm:w-32" data-focusable aria-label={`${isAdmin ? 'Download' : 'Request'} ${song.title}`} disabled={state !== 'idle'} onClick={() => void add()}>
+      <button className="btn-primary shrink-0 sm:w-32" data-focusable aria-label={t(isAdmin ? 'search.downloadNamed' : 'search.requestNamed', { title: song.title })} disabled={state !== 'idle'} onClick={() => void add()}>
         <Icon name={state === 'done' ? 'check' : isAdmin ? 'Downloads' : 'Library'} />
-        {isAdmin ? 'Download' : 'Request'}
+        {t(isAdmin ? 'search.download' : 'search.request')}
       </button>
-      {message.text && <p role="status" className={`w-full text-sm ${message.tone}`}>{message.text}</p>}
+      {message && <p role="status" className={`w-full text-sm ${message.tone}`}>{message.text()}</p>}
       {downchart.pending && <DownchartPrompt onAnswer={downchart.answer} />}
     </li>
   )

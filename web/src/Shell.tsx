@@ -9,6 +9,7 @@ import Icon from './components/Icon'
 import NotificationBell from './components/NotificationBell'
 import { useMeshStatus } from './hooks/useMeshStatus'
 import { useNotifications } from './hooks/useNotifications'
+import { t } from './i18n'
 import RestartBanner from './RestartBanner'
 import AdminView, { type AdminSection } from './views/AdminView'
 import DownloadsView from './views/DownloadsView'
@@ -86,19 +87,19 @@ export default function Shell({ user, restartRequired, onLogout }: Props) {
     <div className="mx-auto flex min-h-dvh max-w-3xl flex-col">
       <header className="flex items-center gap-1 border-b border-line p-3 min-[22.5rem]:gap-2 sm:px-4">
         <h1 className="mr-auto"><Brand /></h1>
-        <button className="btn-secondary size-11 min-h-11 shrink-0 px-0 text-sm sm:w-auto sm:px-3" data-focusable aria-label="Phone / QR" aria-haspopup="dialog" aria-expanded={connecting} aria-controls={connecting ? 'connect-dialog' : undefined} onClick={() => setConnecting(true)}>
+        <button className="btn-secondary size-11 min-h-11 shrink-0 px-0 text-sm sm:w-auto sm:px-3" data-focusable aria-label={t('header.phone')} aria-haspopup="dialog" aria-expanded={connecting} aria-controls={connecting ? 'connect-dialog' : undefined} onClick={() => setConnecting(true)}>
           <Icon name="phone" />
-          <span className="hidden sm:inline">Phone / QR</span>
+          <span className="hidden sm:inline">{t('header.phone')}</span>
         </button>
         <NotificationBell inbox={inbox} onNavigate={openLink} />
-        <button ref={gear} type="button" className="icon-btn aria-[current=page]:border-accent aria-[current=page]:text-accent aria-[current=page]:shadow-[inset_0_-3px_0_var(--accent-primary)]" data-focusable aria-label="Settings" title="Settings" aria-current={settings ? 'page' : undefined} onClick={openSettings}>
+        <button ref={gear} type="button" className="icon-btn aria-[current=page]:border-accent aria-[current=page]:text-accent aria-[current=page]:shadow-[inset_0_-3px_0_var(--accent-primary)]" data-focusable aria-label={t('header.settings')} title={t('header.settings')} aria-current={settings ? 'page' : undefined} onClick={openSettings}>
           <Icon name="settings" />
         </button>
         <AccountMenu user={user} onSettings={openSettings} onSignOut={() => void logout()} />
       </header>
       {connecting && <ConnectModal onClose={() => setConnecting(false)} />}
 
-      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-10 flex gap-0.5 border-t border-line bg-page px-1 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] sm:static sm:gap-1 sm:border-t-0 sm:border-b sm:px-4 sm:py-2">
+      <nav aria-label={t('nav.main')} className="fixed inset-x-0 bottom-0 z-10 flex gap-0.5 border-t border-line bg-page px-1 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] sm:static sm:gap-1 sm:border-t-0 sm:border-b sm:px-4 sm:py-2">
         {tabs.map((name) => (
           <button
             key={name}
@@ -110,11 +111,12 @@ export default function Shell({ user, restartRequired, onLogout }: Props) {
             onClick={() => showTab(name)}
           >
             <Icon name={name} className={`size-5 ${!settings && tab === name ? 'text-accent' : ''}`} />
-            {name}
+            {/* breaks anywhere rather than spilling over its neighbor */}
+            <span className="max-w-full text-center leading-tight break-words">{t(`tabs.${name}`)}</span>
             {(pending[name] ?? 0) > 0 && (
               <>
                 <span className="alert-dot right-[calc(50%-1rem)]" aria-hidden />
-                <span className="sr-only"> (action needed)</span>
+                <span className="sr-only"> {t('common.actionNeeded')}</span>
               </>
             )}
           </button>

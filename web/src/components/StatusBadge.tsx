@@ -1,3 +1,5 @@
+import { tValue } from '../i18n'
+
 const TONES: Record<string, string> = {
   pending: 'border-warning/50 text-warning',
   downloading: 'border-info/50 text-info',
@@ -13,5 +15,5 @@ const TONES: Record<string, string> = {
 
 /** A state spelled out, and colored to match. */
 export default function StatusBadge({ status }: { status: string }) {
-  return <span className={`badge shrink-0 ${TONES[status] ?? ''}`}>{status}</span>
+  return <span className={`badge shrink-0 ${TONES[status] ?? ''}`}>{tValue('status', status)}</span>
 }

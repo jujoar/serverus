@@ -1,7 +1,8 @@
 import type { ReviewStatus } from '../api'
+import { t } from '../i18n'
 import Segmented from './Segmented'
 
-const OPTIONS = [['pending', 'Pending'], ['approved', 'Approved'], ['denied', 'Denied']] as const
+const OPTIONS = ['pending', 'approved', 'denied'] as const
 
 interface Props {
   value: ReviewStatus
@@ -10,5 +11,6 @@ interface Props {
 }
 
 export default function StatusFilter({ value, disabled, onChange }: Props) {
-  return <Segmented label="Filter by status" options={OPTIONS} value={value} disabled={disabled} onChange={onChange} />
+  const options = OPTIONS.map((id) => [id, t(`filter.${id}`)] as const)
+  return <Segmented label={t('filter.label')} options={options} value={value} disabled={disabled} onChange={onChange} />
 }

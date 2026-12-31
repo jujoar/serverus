@@ -3,11 +3,14 @@ import ErrorBanner from './components/ErrorBanner'
 import GamepadFooter from './components/GamepadFooter'
 import { api, ApiError, errorText, setUnauthorizedHandler, type ConfigStatus, type User } from './api'
 import { adoptTheme } from './hooks/useTheme'
+import { setLanguage, t, useLocale } from './i18n'
 import Shell from './Shell'
 import LoginView from './views/LoginView'
 import SetupView from './views/SetupView'
 
 export default function App() {
+  // The one subscription that translates the whole tree again.
+  useLocale()
   return (
     <>
       <Screen />
@@ -47,8 +50,12 @@ function Screen() {
     void load()
   }, [load])
 
-  // On login or reload, the account's theme follows the user to this device.
-  useLayoutEffect(() => adoptTheme(user?.preferences?.theme), [user])
+  // On login or reload, the account's theme and language follow the user to
+  // this device. A language of '' is a choice too: it follows the browser.
+  useLayoutEffect(() => {
+    adoptTheme(user?.preferences?.theme)
+    if (user?.preferences) setLanguage(user.preferences.language)
+  }, [user])
 
   if (error) {
     return (
@@ -57,16 +64,16 @@ function Screen() {
       </Center>
     )
   }
-  if (!status) return <Center>Loading…</Center>
+  if (!status) return <Center>{t('common.loading')}</Center>
 
   // Client mode has no users, so has_admin must not send it back to setup.
   if (status.mode === 'client') {
     return (
       <Center>
-        <h1 className="text-xl font-semibold">Client mode saved</h1>
-        {status.restart_required && <p className="text-warning">Restart Serverus to apply the new settings.</p>}
-        <p className="text-muted">The sync client is not available yet.</p>
-        <p className="text-muted">To join a network instead, delete config.json and restart Serverus.</p>
+        <h1 className="text-xl font-semibold">{t('app.clientSaved')}</h1>
+        {status.restart_required && <p className="text-warning">{t('app.restartToApply')}</p>}
+        <p className="text-muted">{t('app.noSyncClient')}</p>
+        <p className="text-muted">{t('app.deleteConfig')}</p>
       </Center>
     )
   }
@@ -75,8 +82,8 @@ function Screen() {
     return (
       <Center>
         <div className="card flex flex-col gap-4">
-          <p>Serverus is still being set up on the host machine.</p>
-          <button className="btn-primary" onClick={() => void load()}>Retry</button>
+          <p>{t('app.settingUp')}</p>
+          <button className="btn-primary" onClick={() => void load()}>{t('action.retry')}</button>
         </div>
       </Center>
     )

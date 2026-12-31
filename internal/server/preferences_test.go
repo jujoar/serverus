@@ -122,3 +122,17 @@ func TestPreferencesOnReadOnlyNode(t *testing.T) {
 	_, user := newSession(t, store, "carol", db.RoleUser, time.Hour)
 	wantPreferences(t, send(h, "PATCH", prefsURL, user, `{"theme":"light"}`), db.Preferences{Theme: "light"})
 }
+
+// Exactly the codes web/src/i18n has dictionaries for, and "" for the browser's.
+func TestPreferenceLanguages(t *testing.T) {
+	h, store := authSetup(t)
+	_, user := newSession(t, store, "carol", db.RoleUser, time.Hour)
+
+	for _, language := range []string{"en", "es", "ja", "pt", "fr", ""} {
+		rec := send(h, "PATCH", prefsURL, user, `{"language":"`+language+`"}`)
+		wantPreferences(t, rec, db.Preferences{Language: language})
+	}
+	for _, language := range []string{"de", "es-CR", "pt-BR", "EN", "auto"} {
+		wantStatus(t, send(h, "PATCH", prefsURL, user, `{"language":"`+language+`"}`), http.StatusBadRequest)
+	}
+}

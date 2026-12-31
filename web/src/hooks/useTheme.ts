@@ -1,12 +1,14 @@
 import { useSyncExternalStore } from 'react'
+import type { Key } from '../i18n'
 
+// Each with its name: a translation key, or a proper name that stays as it is.
 export const THEMES = [
-  ['studio-teal', 'Studio Teal'],
-  ['light', 'Light'],
-  ['midnight-stage', 'Midnight Stage'],
-  ['obsidian-amber', 'Obsidian Amber'],
-  ['high-contrast', 'High Contrast'],
-] as const
+  ['studio-teal', { name: 'Studio Teal' }],
+  ['light', { key: 'theme.light' }],
+  ['midnight-stage', { name: 'Midnight Stage' }],
+  ['obsidian-amber', { name: 'Obsidian Amber' }],
+  ['high-contrast', { key: 'theme.highContrast' }],
+] as const satisfies readonly (readonly [string, { name: string } | { key: Key }])[]
 export type Theme = (typeof THEMES)[number][0]
 
 const KEY = 'serverus.theme'

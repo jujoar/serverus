@@ -1,3 +1,5 @@
+import { t } from '../i18n'
+
 interface Props {
   title?: string
   message: string
@@ -14,8 +16,8 @@ export default function ErrorBanner({ title, message, onDismiss, onRetry }: Prop
         {title && <strong className="block">{title}</strong>}
         {message}
       </div>
-      {onRetry && <button type="button" className="btn-secondary text-fg" onClick={onRetry}>Retry</button>}
-      {onDismiss && <button type="button" className="btn-secondary text-fg" onClick={onDismiss}>Dismiss</button>}
+      {onRetry && <button type="button" className="btn-secondary text-fg" onClick={onRetry}>{t('action.retry')}</button>}
+      {onDismiss && <button type="button" className="btn-secondary text-fg" onClick={onDismiss}>{t('action.dismiss')}</button>}
     </div>
   )
 }
