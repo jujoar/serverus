@@ -7,7 +7,7 @@
 <p align="center"><b>Self-hosted Clone Hero library sync, downcharter &amp; living-room hub</b></p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/release-v1.1.0-2dd4bf" alt="Release v1.1.0">
+  <img src="https://img.shields.io/badge/release-v1.2.0-2dd4bf" alt="Release v1.2.0">
   <img src="https://img.shields.io/badge/Go-1.26%2B-00ADD8?logo=go&amp;logoColor=white" alt="Go 1.26+">
   <img src="https://img.shields.io/badge/platform-Windows-0078D4" alt="Platform: Windows">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="License: MIT"></a>
@@ -24,14 +24,21 @@ Clone Hero is at its best with a full library and friends around, and keeping th
 
 ## Key features
 
+**New in 1.2.0:** advanced search filters, compact song rows with audio previews, cover art and pages in the library, fullscreen, and a saved launch mode.
+
 | | |
 |---|---|
 | **P2P mesh sync** | Every PC is an equal peer: no master server, no cloud. Songs, users, requests and play history sync, and song files are verified with SHA-256. A `read_only` mirror receives changes and never publishes its own. |
 | **Two-phase incremental scanner** | Songs are listed as soon as their metadata is read; only new and changed songs are then hashed. |
 | **Search and download** | Find songs on [enchor.us](https://www.enchor.us) and download them in the background, with live size and speed, and cancel any time. |
-| **Rich result cards** | Expand a result for album art, instrument, difficulty and intensity badges, duration and offset, average and maximum NPS, note counts and chart feature flags. |
+| **Advanced search** | Filter by title, artist, album, genre, charter, instrument, difficulty, drum type, intensity, length, year and chart features. |
+| **Compact song rows** | Album art, `E`/`M`/`H`/`X` difficulty pills, 6-dot intensity meters for guitar, bass, drums, keys and vocals, and clickable artist and album. |
+| **Owned songs** | Results you already have are marked, and **Hide owned** leaves only new ones. |
+| **Result details** | Expand a result for duration and offset, average and maximum NPS, note counts and chart feature flags. |
+| **Audio preview** | Listen before downloading (30 seconds), or play songs in your library, including `.sng` files, from a floating player. |
+| **Library** | Cover art and numbered pages of 10, 20 or 25 songs. |
 | **5-fret downcharter** | A clean-room generator that adds missing Hard, Medium and Easy difficulties. |
-| **Living-room friendly** | TV and gamepad navigation, `--app` and `--kiosk` windows, a mobile web app you open with a QR code, and `serverus.local` (mDNS) access. |
+| **Living-room friendly** | TV and gamepad navigation (`Y` jumps to the player), a fullscreen button, app and fullscreen windows saved per PC or set with `--app` and `--kiosk`, a mobile web app you open with a QR code, and `serverus.local` (mDNS) access. |
 | **Themes and languages** | Five themes, including Light and High Contrast. Web app and installer in English, Español, 日本語, Português and Français. |
 | **Accessibility** | Keyboard and Xbox gamepad navigation by rows, visible focus, screen reader labels and reduced motion support. |
 | **Network diagnostics** | Admins see the round-trip time to each peer. |
@@ -39,6 +46,7 @@ Clone Hero is at its best with a full library and friends around, and keeping th
 | **Safe deletions** | If 5 or more songs disappear at once, the deletion waits for an admin to confirm it or restore them from peers. |
 | **Silent tray app** | Runs in the Windows system tray, with no terminal window. |
 | **Single binary** | One executable with the web app built in. Go standard library plus pure-Go SQLite, with no CGO. |
+| **Checked releases** | GitHub Actions tests every release branch and builds each tagged release, with SHA-256 checksums, as a draft that is reviewed before it is published. |
 
 ## Installation (Windows)
 
@@ -46,7 +54,7 @@ Windows 10 or 11, 64-bit.
 
 | File | Use it for |
 |---|---|
-| `Serverus-Setup-1.1.0.exe` | **Installer (recommended).** Adds shortcuts and the firewall rule. |
+| `Serverus-Setup-1.2.0.exe` | **Installer (recommended).** Adds shortcuts and the firewall rule. |
 | `Serverus.exe` | **Portable.** Put it in its own folder and run it. |
 | `SHA256SUMS.txt` | Checksums of both. |
 
@@ -64,7 +72,7 @@ A newer installer upgrades in place. Uninstalling keeps your settings and databa
 Run this in the folder holding the download (use `Serverus.exe` for the portable version):
 
 ```powershell
-(Get-FileHash .\Serverus-Setup-1.1.0.exe -Algorithm SHA256).Hash.ToLower()
+(Get-FileHash .\Serverus-Setup-1.2.0.exe -Algorithm SHA256).Hash.ToLower()
 ```
 
 The result must match that file's line in `SHA256SUMS.txt`.
@@ -100,14 +108,14 @@ Launching Serverus again while it is running just reopens the web app.
 
 ### Open on a phone or TV
 
-Select **Phone / QR** and scan the code from a device on the same Wi-Fi. To install it like an app:
+Select **Phone / QR** (in the ☰ menu on narrow screens) and scan the code from a device on the same Wi-Fi. To install it like an app:
 
 - **iPhone:** Share → Add to Home Screen
 - **Android:** ⋮ → Add to Home screen
 
 ### Settings
 
-Open **Settings** from the gear button or the account menu. Theme and language are saved to your account on that PC, so they follow you to any browser or phone that connects to it; they do not sync between PCs. UI scale is saved in each browser. Some messages from the server are still in English.
+Open **Settings** from the gear button or the account menu. Theme and language are saved to your account on that PC, so they follow you to any browser or phone that connects to it; they do not sync between PCs. UI scale is saved in each browser. Admins can also choose how Serverus opens on its own PC: **Browser tab**, **App window** or **Fullscreen**. Some messages from the server are still in English.
 
 ### TV and handheld
 
@@ -117,7 +125,9 @@ Open **Settings** from the gear button or the account menu. Theme and language a
 "C:\Program Files\Serverus\Serverus.exe" --kiosk
 ```
 
-With the portable version, use the path to your `Serverus.exe`. Sign in once in that window; it remembers you. **F11** leaves fullscreen. Close the window before switching between `--app` and `--kiosk`.
+With the portable version, use the path to your `Serverus.exe`. Sign in once in that window; it remembers you. **F11** leaves fullscreen. Close the window before switching between `--app` and `--kiosk`. To skip the shortcut, choose **App window** or **Fullscreen** under **Settings** instead; command-line options take precedence.
+
+On a gamepad, **Y** jumps to the audio player and back.
 
 ### Downcharter
 
@@ -165,7 +175,7 @@ Requires Windows (x64), [Go](https://go.dev/dl/) 1.26+ and [Node.js](https://nod
 
 ```powershell
 .\scripts\build.ps1              # dist\Serverus.exe
-.\scripts\build.ps1 -Installer   # also dist\Serverus-Setup-1.1.0.exe
+.\scripts\build.ps1 -Installer   # also dist\Serverus-Setup-1.2.0.exe
 ```
 
 Both write `dist\SHA256SUMS.txt`. The installer needs [Inno Setup](https://jrsoftware.org/isdl.php) 6.3 or newer. If PowerShell blocks the script, run `powershell -ExecutionPolicy Bypass -File .\scripts\build.ps1`.
@@ -176,9 +186,13 @@ go test ./...
 
 The icons, installer images, social preview and Windows version info are committed. To regenerate them, run `go run ./scripts/genassets` from the repository root. After changing the banner's wording, run `scripts\genassets\textmask.ps1` first.
 
-## Credits
+## Credits & Inspirations
 
-- Songs come from [enchor.us](https://www.enchor.us).
-- The downcharter is a clean-room Go implementation, inspired by [EMHX-downcharter-generator](https://github.com/IagoHale/EMHX-downcharter-generator) by IagoHale.
+- **[Clone Hero Chart Manager](https://github.com/xlzipx/clone-hero-chart-manager)** (MIT, Copyright ZIPEEK): UX inspiration for compact song rows, search filtering flows and library management ideas. Serverus reimplements them from scratch in Go and React; no code, assets or bundled third-party binaries were copied.
+- **[enchor.us](https://www.enchor.us) / Chorus Encore:** community chart search and metadata.
+- **[EMHX-downcharter-generator](https://github.com/IagoHale/EMHX-downcharter-generator)** by IagoHale: the conceptual basis for Serverus's own downcharter, a clean-room Go implementation.
+- **The Clone Hero and YARG communities:** the chart authors, spreadsheet curators and custom highway and venue creators whose work this is all about.
+
+Serverus is **credit-first**: song results name the charter, and any community catalog it adds will name each pack's creator and link to the source.
 
 Serverus is made by JuJoAr Labs. It is not affiliated with Clone Hero.

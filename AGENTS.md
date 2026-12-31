@@ -1,7 +1,7 @@
 # AGENTS.md — Serverus
 
 ## Status
-**v1.1.0 complete** (v1.0: Phases 1–4 plus the downcharter from Phase 5; v1.1: see the Future Roadmap), pending a manual pass with a real screen reader and a physical Xbox pad. **v1.2 in progress** (CI, release workflows, advanced `enchor.us` search, and song rows with audio preview done; the version stays `1.1.0` until the v1.2 wrap-up). Planned work is in the Future Roadmap below. Build releases with `scripts/build.ps1` (which also writes `dist/SHA256SUMS.txt`); icons, installer images, the social preview and Windows metadata come from `scripts/genassets`.
+**v1.2.0 complete** (v1.0: Phases 1–4 plus the downcharter from Phase 5; v1.1 and v1.2: see the Future Roadmap), pending a manual pass with a real screen reader and a physical Xbox pad. Planned work is in the Future Roadmap below. Build releases with `scripts/build.ps1` (which also writes `dist/SHA256SUMS.txt`); icons, installer images, the social preview and Windows metadata come from `scripts/genassets`.
 
 ## Project Vision
 **Serverus** is a self-hosted, single-binary platform (*source of truth*) to manage, request, and synchronize rhythm game song libraries across multiple devices.
@@ -61,6 +61,8 @@
    - Write unit tests with Go's standard `testing` package (`*_test.go`) for every new package/handler and run `go test ./...` before marking any step complete.
    - Never hardcode secrets or machine-specific paths.
    - Update the Roadmap section in this file whenever a phase is completed.
+9. **Credits Maintenance:**
+   - Whenever a new community source, spreadsheet catalog or MIT reference project is integrated, update the **Credits & Inspirations** section of `README.md` in the same release, plus `NOTICE`/`LICENSE` if its license requires it.
 
 ---
 
@@ -92,9 +94,9 @@
 - **Downloads (done, v1.1 Phase 4):** Cancellation (`POST /api/games/{gameId}/downloads/{id}/cancel`) and live bytes and speed on the Downloads view and result cards. Admins cancel any download; a `user` only one queued for their own approved request. A cancelled job is stored as `failed` with the message `cancelled` and reported as `cancelled`; once the song is saved and being indexed it can no longer be cancelled.
 - **Network Diagnostics (done, v1.1 Phase 4):** Admins see each peer's round trip in the Network view, timed on the signed `/api/mesh/ping` in the background (every sync interval, after each cycle and on `POST /api/mesh/latency`). Measurements are kept in memory only.
 - **Launcher Modes (done, v1.1 Phase 5):** `--app` and `--kiosk` browser modes for dedicated living-room and handheld setups (such as Scarlett), with Serverus still running in the background. See Launch Modes above; code in `cmd/serverus/launchmode.go` and `browser*.go`.
-- **Packaging (done, v1.1 Phase 6):** `scripts/installer.iss` installs and uninstalls in the five UI languages (`/LANG=english|spanish|japanese|portuguese|french`; Portuguese is Brazilian). It must stay UTF-8 with BOM; new installer text needs a `[CustomMessages]` key in every language. Choosing to delete data on uninstall also removes `browser-profile`, closing an open `--app`/`--kiosk` window first. A release bumps the version in `scripts/genassets/main.go` (then run it), `scripts/build.ps1`, `scripts/installer.iss`, `web/src/views/settings/About.tsx` and `README.md`.
+- **Packaging (done, v1.1 Phase 6):** `scripts/installer.iss` installs and uninstalls in the five UI languages (`/LANG=english|spanish|japanese|portuguese|french`; Portuguese is Brazilian). It must stay UTF-8 with BOM; new installer text needs a `[CustomMessages]` key in every language. Choosing to delete data on uninstall also removes `browser-profile`, closing an open `--app`/`--kiosk` window first. A release bumps the version in `scripts/genassets/main.go` (then run it), `scripts/build.ps1`, `scripts/installer.iss`, `web/package.json` (and its lock file), `web/src/views/settings/About.tsx` and `README.md`.
 
-### v1.2
+### v1.2 (complete, version 1.2.0)
 - **GitHub Actions CI/CD (done, v1.2 Phase 1):**
   - `.github/workflows/ci.yml` runs on Windows for pushes to `main` and `release/**` and pull requests to `main`: type check, `check:i18n`, web build, `go vet`, `go test` and a smoke build.
   - `.github/workflows/release.yml` runs on `v*.*.*` tags: the same checks, a tag/version match, the installer build and checksum verification, then a **draft** GitHub Release that is published by hand. A manual run is a dry run by default (files uploaded as an Actions artifact, no release). The optional `RELEASE_WEBHOOK_URL` secret sends an alert with the draft's link.
@@ -115,7 +117,13 @@
   - **Launch Mode:** admins pick Browser tab, App window or Fullscreen for this PC (`GET`/`PATCH /api/node/launch-mode`, `launch_mode` in `config.json`, not synced).
 
 ### v1.3 — Sources, Library Tools & Auto-Update
-- **Live RhythmVerse Search:** query the service live; never redistribute a snapshot of its catalog.
+- **RhythmVerse as a Coexisting, Optional Provider:**
+  - `enchor.us` stays the primary provider, on by default and always available.
+  - RhythmVerse is opt-in, switched on and off in Settings, which says plainly that it uses unofficial endpoints.
+  - Both sit behind `internal/providers/`, with a source selector (`enchor.us` / `RhythmVerse` / `Both`) and live deduplication of results.
+  - Faults are isolated: a RhythmVerse outage never breaks `enchor.us`.
+  - It is queried live; never redistribute a snapshot of its catalog.
+  - The provider layer stays open to future optional external tools installed by the user (such as Onyx). GPL/LGPL binaries are never bundled.
 - **Batch Downloads:** checkboxes on results plus `ALL`.
 - **Multi-host Downloads:** Google Drive, Dropbox and link shorteners, with a `Direct downloads only` filter. Compare parsed hostnames, never substrings.
 - **Drag & Drop Import:** `.zip` and `.sng` files.
@@ -152,13 +160,14 @@
   - **Credit-First UI (mandatory):** Every catalog card, install confirmation and download item prominently shows the exact pack/asset name, its category and notes (DLC coverage, offset notes, SD/HD), the developer/creator credit taken directly from the source, and a link back to the original community sheet.
 - **One-Click Download & Setup (role-aware, with fallback):**
   - Admins get one-click **Download & Install**; users browse with full credits and submit pack/custom requests through the existing approval workflow.
-  - Download, extract, merge video backgrounds into matching song folders (setting `video_start_time` in `song.ini` when applicable), or install highways, venues and color profiles into Clone Hero's `Custom/` folders, showing "Matches X songs in your library".
+  - Download and extract, then merge by type: setlists and song packs into `Songs/`; video backgrounds into the matching song folders (setting `video_start_time` in `song.ini` when applicable); highways, venues and color profiles into Clone Hero's `Custom/` folders.
+  - Cross-reference the library, showing "Matches X songs in your library".
   - For quota-limited or captcha hosts (Google Drive, Mega): open the credited source link and offer a drop zone, where dragging the downloaded `.zip` runs the same install and folder merge.
 - **Visual 5-Fret Highway Preview (Browser Canvas 2D):** An interactive, audio-synced highway renderer in the browser, to inspect downcharted and local charts (Expert against Easy, Medium and Hard) and to live-preview Custom Highways and 5-fret color profiles without launching Clone Hero.
 - **Clone Hero Customization Studio:**
   - Per-song background manager (`video.mp4`/`webm`, `background.png` and `video_start_time` calibration).
   - Visual gallery with live perspective preview for Custom Highways and global Venues/Backgrounds, plus a native 5-fret color profile (`.ini`) editor.
-  - Selective P2P mesh sync, so nodes can replicate highways and profiles while optionally excluding multi-GB video packs on low-storage devices.
+  - Selective P2P mesh sync of `Songs/` and `Custom/` content: each node chooses what it replicates, so highways and profiles can travel while multi-GB video packs do not fill low-storage peers.
 
 ### Desired / Future (Unscheduled / Unassigned)
 - **Clone Hero Companion Auto-Scan & Telemetry Mod (BepInEx):** An optional, decoupled mod that starts a Clone Hero song scan whenever Serverus finishes a download, downchart or mesh sync, and can report per-match telemetry to Serverus. Deferred for its C#/Unity/BepInEx scope: the Serverus core stays Go and React.
