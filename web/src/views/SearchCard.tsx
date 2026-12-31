@@ -1,6 +1,7 @@
 import { useId, useRef, useState } from 'react'
 import { previewAudio, type Download, type SearchResult } from '../api'
 import CancelButton from '../components/CancelButton'
+import Check from '../components/Check'
 import CoverButton from '../components/CoverButton'
 import DownchartPrompt from '../components/DownchartPrompt'
 import ErrorBanner from '../components/ErrorBanner'
@@ -31,10 +32,12 @@ interface Props {
   isAdmin: boolean
   job?: Download // the newest download of this chart
   refresh: () => void // reloads the queue
+  picked: boolean // for a batch download
+  onPick: (el: HTMLButtonElement) => void
   onBrowse: (field: 'artist' | 'album', value: string) => void
 }
 
-export default function SearchCard({ song, isAdmin, job, refresh, onBrowse }: Props) {
+export default function SearchCard({ song, isAdmin, job, refresh, picked, onPick, onBrowse }: Props) {
   // The job this card has seen queued or running: only its end is news here.
   const [tracked, setTracked] = useState<string>()
   const { state, message, error, clearError, downchart, start } = useSongAction(song, isAdmin, (queued) => {
@@ -58,7 +61,9 @@ export default function SearchCard({ song, isAdmin, job, refresh, onBrowse }: Pr
   if (active && tracked !== active.id) setTracked(active.id)
   const ended = job && !active && job.id === tracked ? job : undefined
   const retryable = !!ended && ended.status !== 'completed'
-  const ready = !active && state !== 'busy' && (state === 'idle' || retryable)
+  // Only a person can fetch some; a request can still be made for those.
+  const manual = !song.direct_download
+  const ready = !active && state !== 'busy' && (state === 'idle' || retryable) && !(isAdmin && manual)
   const done = ended ? !retryable : !active && state === 'done'
   const status = ended
     ? { text: () => t(`downloads.${jobPhase(ended)}`), tone: ENDED_TONES[ended.status] ?? 'text-warning' }
@@ -77,6 +82,9 @@ export default function SearchCard({ song, isAdmin, job, refresh, onBrowse }: Pr
       <ErrorBanner message={error} onDismiss={clearError} />
       <ErrorBanner message={cancelling.error} onDismiss={cancelling.dismiss} />
       <div className="flex flex-wrap items-start gap-x-3 gap-y-2 sm:flex-nowrap">
+        {isAdmin && (
+          <Check checked={picked && !manual} disabled={manual} label={t(manual ? 'batch.selectManual' : 'batch.select', title)} onClick={onPick} className="-ml-1 h-11 w-8" />
+        )}
         <CoverButton art={song.album_art_url}
           item={{ key: `${song.provider_id}:${song.provider_song_id}`, title: song.title, artist: song.artist, source: previewAudio(song.provider_id, song.provider_song_id), previewMs: song.preview_start_ms ?? 0 }} />
         <div className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
@@ -92,6 +100,11 @@ export default function SearchCard({ song, isAdmin, job, refresh, onBrowse }: Pr
           {meta.length > 0 && <p className="text-xs break-words text-muted">{meta.join(' · ')}</p>}
           <p className="flex flex-wrap items-center gap-1.5">
             <span className="badge normal-case">{SOURCES[song.provider_id] ?? song.provider_id}</span>
+            {manual && (
+              <span className="badge border-warning/60 text-warning normal-case">
+                {song.download_host ? t('song.manualAt', { host: song.download_host }) : t('song.manual')}
+              </span>
+            )}
             {song.owned && (
               <span className={`badge flex items-center gap-1 normal-case ${song.owned === 'exact' ? 'border-success/60 text-success' : 'border-info/60 text-info'}`}>
                 <Icon name="check" className="size-3" />

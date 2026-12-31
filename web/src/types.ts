@@ -97,6 +97,21 @@ export interface SearchResult {
   preview_start_ms?: number // where the charter put the preview
   modified_at?: string
   owned: '' | 'exact' | 'song' // this chart was downloaded here, or the library has the song
+  direct_download: boolean // it can be fetched without a person
+  download_host?: string // where it is, such as MEGA
+}
+
+/** What became of each song of a batch download. */
+export interface BatchReply {
+  results: { status: 'queued' | 'skipped' | 'failed'; reason?: 'duplicate' | 'already_queued' | 'in_library' | 'invalid' | 'unknown_provider' | 'error' }[]
+}
+
+/** What became of one imported file. */
+export interface ImportResult {
+  name: string
+  status: 'imported' | 'duplicate' | 'failed'
+  code?: string // why it failed
+  songs?: number // charts added
 }
 
 export interface LibraryPage {

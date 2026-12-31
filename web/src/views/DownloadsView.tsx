@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { api, errorText, type Download } from '../api'
 import ErrorBanner from '../components/ErrorBanner'
+import ImportButton from '../components/imports/ImportButton'
 import { isActive, useAnnouncements, useCancelDownload, useDownloads } from '../hooks/useDownloads'
 import { t } from '../i18n'
 import DownloadRow from './DownloadRow'
@@ -38,6 +39,7 @@ export default function DownloadsView({ isAdmin }: { isAdmin: boolean }) {
       <ErrorBanner message={error} onRetry={refresh} />
       <ErrorBanner message={cancelError || retryError} onDismiss={() => { dismiss(); setRetryError('') }} />
       <p role="status" className="sr-only">{announcement}</p>
+      {isAdmin && <div className="flex justify-end"><ImportButton /></div>}
       {!downloads && !error && <p>{t('common.loading')}</p>}
       {downloads?.length === 0 && <p className="text-muted">{t('downloads.empty')}</p>}
       {groups.map(({ id, rows }) => rows.length > 0 && (

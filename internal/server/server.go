@@ -44,6 +44,8 @@ type server struct {
 	ui          fs.FS            // the built web app; nil serves the API only
 	updater     *updater.Service // nil if unavailable
 	sending     atomic.Int32     // songs being sent to peers
+	importing   atomic.Int32     // uploads being added to the library
+	importMu    sync.Mutex       // held while an upload is checked and added
 }
 
 // Option adds an optional dependency to the server.

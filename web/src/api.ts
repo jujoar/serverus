@@ -4,7 +4,7 @@ import type {
   AccessUrls, AccountRequest,ConfigStatus, CreateNetworkBody, Download, JoinNetworkBody, LanNode, MeshInfo, MeshStatus,
   JoinRequest, JoinStatus, Notice, PendingJoin, PendingTabs, Play, RequestJoinBody, ReviewStatus, Role, ScanStatus, SearchResponse, SetupDefaults, SongRef, SongRequest,
   SyncMode, User, DownchartReport, DownchartResult, Preferences, AudioInfo, LaunchMode, LaunchSetting, LibraryPage,
-  DeleteMode, UpdateStatus,
+  DeleteMode, UpdateStatus, BatchReply, ImportResult,
 } from './types'
 
 export type * from './types'
@@ -58,17 +58,48 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
   } catch {
     throw new ApiError(0, t('error.unreachable'))
   }
-  const data = await res.json().catch(() => null)
-  if (!res.ok) {
-    if (res.status === 401 && !path.startsWith('/api/auth/')) onUnauthorized()
-    const known = EXPLANATIONS[res.status]
+  return answer<T>(res.status, await res.json().catch(() => null), path)
+}
+
+/** The body of a response, or the error it stands for. */
+function answer<T>(status: number, data: any, path: string): T {
+  if (status < 200 || status > 299) {
+    if (status === 401 && !path.startsWith('/api/auth/')) onUnauthorized()
+    const known = EXPLANATIONS[status]
     // A code has its own words in every language; other server text is English.
     const coded = data?.code ? codeText(data.code) : undefined
-    const message = coded || data?.error || (known ? t(known) : t('error.http', { status: res.status }))
-    throw new ApiError(res.status, message)
+    const message = coded || data?.error || (known ? t(known) : t('error.http', { status }))
+    throw new ApiError(status, message)
   }
-  if (data === null) throw new ApiError(res.status, t('error.invalidResponse'))
+  if (data === null) throw new ApiError(status, t('error.invalidResponse'))
   return data as T
+}
+
+/** Uploads one chart file. share is the part sent so far, 0 to 1. */
+function importChart(file: File, onProgress: (share: number) => void, signal: AbortSignal) {
+  const path = `${GAME}/library/import`
+  return new Promise<ImportResult>((resolve, reject) => {
+    const form = new FormData()
+    form.append('files', file, file.name)
+    // XMLHttpRequest, as fetch does not tell how much of an upload has gone.
+    const request = new XMLHttpRequest()
+    request.open('POST', path)
+    request.withCredentials = true
+    request.responseType = 'json'
+    request.setRequestHeader('X-Serverus-Upload', '1')
+    request.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total)
+    request.upload.onload = () => onProgress(1)
+    request.onload = () => {
+      try {
+        resolve(answer<{ results: ImportResult[] }>(request.status, request.response, path).results[0])
+      } catch (e) {
+        reject(e)
+      }
+    }
+    request.onerror = request.onabort = () => reject(new ApiError(0, t('error.unreachable')))
+    signal.addEventListener('abort', () => request.abort())
+    request.send(form)
+  })
 }
 
 const statusQuery = (status: ReviewStatus) => `?status=${status}`
@@ -138,6 +169,8 @@ export const api = {
   downloads: () => call<{ downloads: Download[] }>('GET', `${GAME}/downloads`),
   enqueueDownload: (song: SongRef, downchart: boolean) =>
     call<Download>('POST', `${GAME}/downloads`, { ...song, downchart }),
+  enqueueBatch: (items: SongRef[], downchart: boolean) => call<BatchReply>('POST', `${GAME}/batch-downloads`, { items, downchart }),
+  importChart,
   cancelDownload: (id: string) => call<Download>('POST', `${GAME}/downloads/${id}/cancel`),
   inspectDownchart: (id: number) => call<DownchartReport>('GET', `/api/songs/${id}/downchart`),
   generateDownchart: (id: number, file_hash: string) =>

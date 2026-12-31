@@ -5,6 +5,7 @@ import maintenance from './es/maintenance'
 import manage from './es/manage'
 import setup from './es/setup'
 import shell from './es/shell'
+import transfer from './es/transfer'
 
-const es: Dictionary = { ...common, ...shell, ...library, ...manage, ...setup, ...maintenance }
+const es: Dictionary = { ...common, ...shell, ...library, ...manage, ...setup, ...maintenance, ...transfer }
 export default es

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { leavePlayer } from '../hooks/gamepadActions'
+import { leaveLayer } from '../hooks/gamepadActions'
 import { canSetVolume, pause, resume, setVolume, stop, usePlayer } from '../hooks/player'
 import { t } from '../i18n'
 import Icon from './Icon'
@@ -25,7 +25,7 @@ export default function PlayerBar() {
           <p className="truncate text-sm font-semibold" title={item.title}>{item.title}</p>
           <p className="truncate text-xs text-muted">{item.artist}</p>
         </div>
-        <button type="button" className="icon-btn" data-focusable aria-label={t('player.stop')} title={t('player.stop')} onClick={() => { leavePlayer(); stop() }}>
+        <button type="button" className="icon-btn" data-focusable aria-label={t('player.stop')} title={t('player.stop')} onClick={() => { leaveLayer(); stop() }}>
           <Icon name="stop" />
         </button>
       </div>

@@ -6,8 +6,9 @@ import maintenance from './en/maintenance'
 import manage from './en/manage'
 import setup from './en/setup'
 import shell from './en/shell'
+import transfer from './en/transfer'
 
-const en = { ...common, ...shell, ...library, ...manage, ...setup, ...maintenance }
+const en = { ...common, ...shell, ...library, ...manage, ...setup, ...maintenance, ...transfer }
 
 export type Key = keyof typeof en
 export type Dictionary = Record<Key, string>

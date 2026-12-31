@@ -5,7 +5,10 @@ import Icon from '../components/Icon'
 import FilterChips from '../components/search/FilterChips'
 import FilterPanel from '../components/search/FilterPanel'
 import { chips, NO_FILTERS, type Filters } from '../components/search/filters'
+import BatchBar from '../components/search/BatchBar'
 import ResultsToolbar from '../components/search/ResultsToolbar'
+import DownchartPrompt from '../components/DownchartPrompt'
+import { chartKey, useBatch } from '../hooks/useBatch'
 import { useDownloads } from '../hooks/useDownloads'
 import { useStoredFlag } from '../hooks/useStoredFlag'
 import { useSearch } from '../hooks/useSearch'
@@ -23,10 +26,14 @@ export default function SearchView({ isAdmin, visible }: { isAdmin: boolean; vis
   // Shows on each card how its download is doing.
   const { data: queue, refresh } = useDownloads(visible && !!found?.results.length)
   const [hideOwned, setHideOwned] = useStoredFlag('serverus.hideOwned')
+  const [directOnly, setDirectOnly] = useStoredFlag('serverus.directOnly')
   // Numbered before filtering, so that hiding some keeps the others' cards.
   const results = found?.results.map((song, i) => ({ song, key: `${song.provider_song_id}-${i}` })) ?? []
-  const shown = hideOwned ? results.filter(({ song }) => !song.owned) : results
-  const hidden = results.length - shown.length
+  const unowned = hideOwned ? results.filter(({ song }) => !song.owned) : results
+  const shown = directOnly ? unowned.filter(({ song }) => song.direct_download) : unowned
+  const hidden = results.length - unowned.length
+  const manual = unowned.length - shown.length
+  const batch = useBatch(shown.map(({ song }) => song), !!found, visible, refresh)
 
   function submit(e: FormEvent) {
     e.preventDefault()
@@ -89,16 +96,27 @@ export default function SearchView({ isAdmin, visible }: { isAdmin: boolean; vis
           {busy === 'search' && t('search.searchingProvider')}
           {busy !== 'search' && found && (found.results.length ? t('search.results', { count: shown.length }) : t('search.noResults'))}
           {busy !== 'search' && hidden > 0 && ` · ${t('search.hidden', { count: hidden })}`}
+          {busy !== 'search' && manual > 0 && ` · ${t('search.hiddenManual', { count: manual })}`}
         </p>
-        {hidden > 0 && shown.length === 0 && <p className="text-muted">{t('search.allOwned')}</p>}
+        {hidden > 0 && unowned.length === 0 && <p className="text-muted">{t('search.allOwned')}</p>}
+        {manual > 0 && shown.length === 0 && <p className="text-muted">{t('search.allManual')}</p>}
         {found?.keyword && <p className="notice text-sm">{t(`search.keyword.${found.keyword}`)}</p>}
       </div>
       {found && found.results.length > 0 && (
-        <ResultsToolbar hideOwned={hideOwned} onHideOwned={setHideOwned} sort={search.filters.sort} onSort={search.sortBy} />
+        <ResultsToolbar hideOwned={hideOwned} onHideOwned={setHideOwned} directOnly={directOnly} onDirectOnly={setDirectOnly} sort={search.filters.sort} onSort={search.sortBy}
+          select={isAdmin ? { all: batch.all, disabled: !batch.canSelect, onClick: batch.toggleAll } : undefined} />
+      )}
+      {isAdmin && (
+        <>
+          <ErrorBanner message={batch.error} onDismiss={batch.dismissError} />
+          <BatchBar count={batch.selected.length} busy={batch.busy} outcome={batch.outcome} onDownload={() => void batch.submit()} onClear={batch.clear} />
+          {batch.downchart.pending && <DownchartPrompt onAnswer={batch.downchart.answer} />}
+        </>
       )}
       <ul className="flex flex-col gap-2" aria-label={t('search.resultsList')} aria-busy={busy === 'search'}>
         {shown.map(({ song, key }) => (
           <SearchCard key={key} song={song} isAdmin={isAdmin} refresh={refresh} onBrowse={browse}
+            picked={batch.picked.has(chartKey(song))} onPick={(el) => batch.toggle(song, el)}
             job={queue?.find((d) => d.provider_id === song.provider_id && d.provider_song_id === song.provider_song_id)} />
         ))}
       </ul>

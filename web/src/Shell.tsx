@@ -6,8 +6,11 @@ import BulkDeleteBanner from './components/BulkDeleteBanner'
 import ConnectModal from './components/ConnectModal'
 import ErrorBanner from './components/ErrorBanner'
 import Icon from './components/Icon'
+import DropTarget from './components/imports/DropTarget'
+import ImportToasts from './components/imports/ImportToasts'
 import PlayerBar from './components/PlayerBar'
 import NotificationBell from './components/NotificationBell'
+import { resetImports } from './hooks/imports'
 import { stop } from './hooks/player'
 import { useFullscreen } from './hooks/useFullscreen'
 import { useMeshStatus } from './hooks/useMeshStatus'
@@ -53,8 +56,9 @@ export default function Shell({ user, restartRequired, onLogout }: Props) {
   const updateReady = !!updates.status?.available
   const settingsLabel = t(updateReady ? 'header.settingsUpdate' : 'header.settings')
 
-  // Nothing plays on after signing out, however that happened.
+  // Nothing plays or uploads on after signing out, however that happened.
   useEffect(() => stop, [])
+  useEffect(() => resetImports, [])
 
   function showTab(name: Tab) {
     // Its controls belong to the view that started it.
@@ -150,6 +154,8 @@ export default function Shell({ user, restartRequired, onLogout }: Props) {
 
       {/* Before the content, so that Tab reaches it without crossing the page. */}
       <PlayerBar />
+      {isAdmin && <ImportToasts />}
+      <DropTarget active={isAdmin && !settings && (tab === 'Library' || tab === 'Downloads')} />
 
       <main id="content" tabIndex={-1} className="flex flex-col gap-3 p-4 pb-28 sm:pb-4">
         {restartRequired && <RestartBanner />}

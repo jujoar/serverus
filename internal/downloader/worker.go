@@ -3,11 +3,9 @@ package downloader
 
 import (
 	"context"
-	"crypto/rand"
 	"errors"
 	"fmt"
 	"log/slog"
-	"math"
 	"runtime/debug"
 	"sync"
 	"time"
@@ -53,33 +51,6 @@ func (w *Worker) Notify() {
 	case w.notify <- struct{}{}:
 	default:
 	}
-}
-
-// Enqueue adds a pending download for d's game, provider and song. The ID,
-// status, progress and error of d are replaced.
-func (w *Worker) Enqueue(ctx context.Context, d db.Download) (db.Download, error) {
-	w.enqueueMu.Lock()
-	defer w.enqueueMu.Unlock()
-
-	// shortcut: scans the game's whole history, add an indexed query when it grows large.
-	existing, err := w.store.ListDownloadsByGame(ctx, d.GameID, math.MaxInt32)
-	if err != nil {
-		return db.Download{}, err
-	}
-	for _, e := range existing {
-		active := e.Status == db.StatusPending || e.Status == db.StatusDownloading
-		if active && e.ProviderID == d.ProviderID && e.ProviderSongID == d.ProviderSongID {
-			return db.Download{}, ErrAlreadyQueued
-		}
-	}
-
-	d.ID, d.Status, d.Progress, d.ErrorMessage, d.Note = rand.Text(), db.StatusPending, 0, "", ""
-	if err := w.store.CreateDownload(ctx, d); err != nil {
-		return db.Download{}, err
-	}
-	w.Notify()
-	created, _, err := w.store.GetDownload(ctx, d.ID) // for the database timestamps
-	return created, err
 }
 
 // Run processes the queue until ctx is cancelled, then returns nil.

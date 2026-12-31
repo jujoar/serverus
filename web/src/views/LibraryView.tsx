@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api, errorText, type DeleteMode, type Song } from '../api'
 import ErrorBanner from '../components/ErrorBanner'
+import ImportButton from '../components/imports/ImportButton'
 import Icon from '../components/Icon'
 import Pagination from '../components/Pagination'
 import ScanProgress from '../components/ScanProgress'
+import { useImports } from '../hooks/imports'
 import { songKey, stopItem } from '../hooks/player'
 import { PAGE_SIZES, useLibrary } from '../hooks/useLibrary'
 import { useScanStatus } from '../hooks/useScanStatus'
@@ -27,6 +29,15 @@ export default function LibraryView({ isAdmin }: { isAdmin: boolean }) {
     if (isAdmin) api.configStatus().then((s) => setWritable(!s.read_only), (e) => setError(errorText(e)))
   }, [isAdmin])
   const scan = useScanStatus(rescanning, load)
+
+  // Lists what an import has added, as it lands.
+  const { revision } = useImports()
+  const listed = useRef(revision)
+  useEffect(() => {
+    if (listed.current === revision) return
+    listed.current = revision
+    void load()
+  }, [revision, load])
 
   async function run(action: () => Promise<() => string>) {
     setBusy(true)
@@ -82,6 +93,7 @@ export default function LibraryView({ isAdmin }: { isAdmin: boolean }) {
             <span className="hidden sm:inline">{t('library.rescan')}</span>
           </button>
         )}
+        {isAdmin && <ImportButton compact />}
       </div>
       {scan && <ScanProgress indexing={scan} />}
       {/* Always there: a live region that appears with its text may go unread. */}

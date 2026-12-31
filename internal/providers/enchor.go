@@ -9,10 +9,12 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"strings"
 	"sync"
 	"time"
 
 	"serverus/internal/diskspace"
+	"serverus/internal/downloader/archive"
 	"serverus/internal/sng"
 	"serverus/internal/sngmeta"
 )
@@ -24,7 +26,6 @@ type EnchorProvider struct {
 	Client        *http.Client
 	// CheckSpace guards the destination drive; nil skips the pre-flight check.
 	CheckSpace func(path string, requiredBytes uint64) error
-	saveMu     sync.Mutex // makes "pick a free name, then rename" one step
 	layoutMu   sync.Mutex
 	layouts    map[string]*sng.Package // of the songs previewed, by URL
 }
@@ -43,6 +44,8 @@ func NewEnchorProvider() *EnchorProvider {
 func (*EnchorProvider) GameID() string     { return "clone-hero" }
 func (*EnchorProvider) ProviderID() string { return "enchor" }
 
+func (e *EnchorProvider) fileURL(md5 string) string { return e.FilesBaseURL + "/" + md5 + ".sng" }
+
 // Download saves the .sng for providerSongID (its md5) into destDir. No partial
 // file is left behind, and a full drive gives diskspace.ErrInsufficientSpace.
 func (e *EnchorProvider) Download(ctx context.Context, providerSongID, destDir string, onProgress ProgressFunc) (path string, err error) {
@@ -56,7 +59,7 @@ func (e *EnchorProvider) Download(ctx context.Context, providerSongID, destDir s
 	if raw, err := hex.DecodeString(providerSongID); err != nil || len(raw) != 16 {
 		return "", fmt.Errorf("enchor download: invalid song id %q", providerSongID)
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, e.FilesBaseURL+"/"+providerSongID+".sng", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, e.fileURL(providerSongID), nil)
 	if err != nil {
 		return "", err
 	}
@@ -103,11 +106,5 @@ func (e *EnchorProvider) Download(ctx context.Context, providerSongID, destDir s
 		return "", err
 	}
 
-	e.saveMu.Lock()
-	defer e.saveMu.Unlock()
-	path = freePath(destDir, songFileName(meta, providerSongID))
-	if err := os.Rename(tmp.Name(), path); err != nil {
-		return "", err
-	}
-	return path, nil
+	return archive.Place(tmp.Name(), destDir, strings.TrimSuffix(songFileName(meta, providerSongID), ".sng"), ".sng")
 }

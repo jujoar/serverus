@@ -1,5 +1,6 @@
 const PATHS = {
   close: 'M6 6l12 12M18 6L6 18',
+  upload: 'M12 16V5M7 10l5-5 5 5M5 20h14',
   play: 'M8 5l11 7-11 7z',
   pause: 'M8 5v14M16 5v14',
   stop: 'M6 6h12v12H6z',

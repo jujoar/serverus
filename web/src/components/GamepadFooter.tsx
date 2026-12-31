@@ -1,4 +1,6 @@
+import { useImports } from '../hooks/imports'
 import { usePlayer } from '../hooks/player'
+import { useSelecting } from '../hooks/useBatch'
 import { useGamepad } from '../hooks/useGamepad'
 import { t } from '../i18n'
 
@@ -6,8 +8,11 @@ const HINTS = [['A', 'gamepad.select'], ['B', 'gamepad.back'], ['LB/RB', 'gamepa
 
 export default function GamepadFooter() {
   const playing = !!usePlayer().item
+  const imports = useImports()
+  const selecting = useSelecting()
   if (!useGamepad()) return null
-  const hints = playing ? [...HINTS, ['Y', 'gamepad.player'] as const] : HINTS
+  const panels = selecting || imports.items.length > 0 || imports.noPicker
+  const hints = panels || playing ? [...HINTS, ['Y', panels ? 'gamepad.panels' : 'gamepad.player'] as const] : HINTS
   return (
     <>
       <div className="h-16 sm:h-10" />

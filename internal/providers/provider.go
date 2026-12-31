@@ -29,6 +29,10 @@ type SearchResult struct {
 	// MissingDifficulties says whether 5-fret Guitar or Bass lacks a level that
 	// could be generated; nil if the provider does not tell.
 	MissingDifficulties *bool `json:"missing_difficulties,omitempty"`
+	// DirectDownload says the chart can be fetched without a person; see
+	// package resolve. DownloadHost names where it is, such as "MEGA".
+	DirectDownload bool   `json:"direct_download"`
+	DownloadHost   string `json:"download_host,omitempty"`
 }
 
 // Instrument is one charted part of a song.

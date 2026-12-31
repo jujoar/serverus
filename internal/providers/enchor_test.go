@@ -85,7 +85,8 @@ func TestSearch(t *testing.T) {
 	})
 	page, err := p.Search(context.Background(), SearchQuery{Keyword: " fire "})
 	want := []SearchResult{{ProviderID: "enchor", ProviderSongID: testID, Title: "Fire", Artist: "A",
-		Year: "2006", Charter: "Neversoft", DurationMS: 1000, Features: Features{VideoBackground: ptr(true)}}}
+		Year: "2006", Charter: "Neversoft", DurationMS: 1000, Features: Features{VideoBackground: ptr(true)},
+		DirectDownload: true, DownloadHost: "127.0.0.1"}}
 	if err != nil || !reflect.DeepEqual(page.Results, want) {
 		t.Fatalf("got %+v, %v", page, err)
 	}

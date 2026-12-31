@@ -100,6 +100,8 @@ func (s *server) routes() *http.ServeMux {
 	handle("GET", game+"/search", s.RequireAuth(s.search))
 	handle("GET", game+"/downloads", s.RequireAuth(s.listDownloads))
 	handle("POST", game+"/downloads", s.RequireAdmin(s.enqueueDownload))
+	handle("POST", game+"/batch-downloads", s.RequireAdmin(s.enqueueBatch))
+	handle("POST", game+"/library/import", s.RequireAdmin(s.importCharts))
 	handle("GET", game+"/downloads/{downloadId}", s.RequireAuth(s.getDownload))
 	handle("POST", game+"/downloads/{downloadId}/cancel", s.RequireAuth(s.cancelDownload))
 	handle("GET", game+"/requests", s.RequireAuth(s.listRequests))

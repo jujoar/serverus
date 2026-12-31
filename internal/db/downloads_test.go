@@ -151,3 +151,25 @@ func TestResetStaleDownloads(t *testing.T) {
 		t.Errorf("completed row changed to %q", got)
 	}
 }
+
+func TestDefaultListKeepsEveryActiveDownload(t *testing.T) {
+	ctx := context.Background()
+	d := seedDownloads(t, "oldest-queued", "old-done")
+	if err := d.CompleteDownload(ctx, "old-done"); err != nil {
+		t.Fatal(err)
+	}
+	for i := range defaultDownloadLimit {
+		id := fmt.Sprintf("done-%d", i)
+		if err := d.CreateDownload(ctx, Download{ID: id, GameID: "clone-hero", ProviderID: "p", ProviderSongID: id, Status: StatusCompleted}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// The seeded rows are dated after the new ones; put them first in time.
+	if _, err := d.db.ExecContext(ctx, `UPDATE downloads SET created_at = '2000-01-01 00:00:00' WHERE id IN ('oldest-queued', 'old-done')`); err != nil {
+		t.Fatal(err)
+	}
+	list, err := d.ListDownloadsByGame(ctx, "clone-hero", 0)
+	if err != nil || len(list) != defaultDownloadLimit+1 || list[len(list)-1].ID != "oldest-queued" {
+		t.Errorf("got %d, %v", len(list), err)
+	}
+}

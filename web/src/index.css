@@ -146,6 +146,20 @@ body:has([data-gamepad-footer]) .player-bar { bottom: calc(8rem + env(safe-area-
   body:has([data-gamepad-footer]) .player-bar { bottom: calc(3.5rem + env(safe-area-inset-bottom)); }
 }
 
+/* The bar of a batch download: stuck to the top once scrolled past, so that it
+   meets neither the tabs nor the player. */
+.batch-bar { position: sticky; top: calc(0.5rem + env(safe-area-inset-top)); z-index: 10; }
+
+/* Import notices: at the top, away from the tabs and the player. */
+.toasts {
+  top: calc(0.5rem + env(safe-area-inset-top));
+  right: calc(0.5rem + env(safe-area-inset-right));
+  left: calc(0.5rem + env(safe-area-inset-left));
+}
+@media (min-width: 40rem) { .toasts { left: auto; width: 24rem; } }
+
+.drop-overlay { transition: opacity 0.15s ease; @starting-style { opacity: 0; } }
+
 /* A phone on its side: QR code beside the choices, so nothing is cut off. */
 @media (max-height: 34rem) and (min-width: 34rem) {
   .connect-modal { width: min(40rem, calc(100vw - 1.5rem)); }
