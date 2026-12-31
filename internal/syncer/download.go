@@ -153,7 +153,7 @@ func (s *Syncer) install(ctx context.Context, song Song, record db.Song, from, d
 				return errors.New("destination holds something else")
 			}
 			record.ModTime = got.ModTime
-			return s.store.UpsertSong(ctx, record)
+			return s.catalog(ctx, record)
 		}
 		if err := os.Rename(dest, aside); err != nil {
 			return err
@@ -169,7 +169,16 @@ func (s *Syncer) install(ctx context.Context, song Song, record db.Song, from, d
 		}
 		return err
 	}
-	return s.store.UpsertSong(ctx, record)
+	return s.catalog(ctx, record)
+}
+
+// catalog adds an installed song to the catalog. It is newer than any deletion of
+// it, so those are over.
+func (s *Syncer) catalog(ctx context.Context, record db.Song) error {
+	if err := s.store.UpsertSong(ctx, record); err != nil {
+		return err
+	}
+	return s.store.ClearSupersededTombstones(ctx, record.GameID, record.FilePath, record.FileHash, record.ModifiedAt)
 }
 
 func indexed(songs []db.Song, path string) bool {

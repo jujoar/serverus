@@ -13,12 +13,14 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"syscall"
 
 	"serverus/internal/config"
 	"serverus/internal/db"
 	"serverus/internal/logging"
 	"serverus/internal/providers"
+	"serverus/internal/updater"
 )
 
 func main() {
@@ -29,6 +31,8 @@ func main() {
 	var launch launchFlags
 	launch.register(flag.CommandLine)
 	logStderr := flag.Bool("log-stderr", runtime.GOOS != "windows", "also log to stderr")
+	afterUpdate := flag.Bool(strings.TrimPrefix(updater.AfterUpdateFlag, "-"), false,
+		"set by an update: do not open another window at startup")
 	flag.CommandLine.SetOutput(consoleWriter{})
 	flag.Parse()
 
@@ -61,13 +65,23 @@ func main() {
 	}
 	open := launch.savedOpener(launchGiven, *configPath, opener)
 	o := options{configPath: *configPath, dbPath: *dbPath, browse: open, trayOpen: open, tray: true, note: launch.note()}
-	if launch.noBrowser {
+	// After an update the UI that asked for it is still open, and reloads itself.
+	if launch.noBrowser || *afterUpdate {
 		o.browse = nil
 	}
 	if *logStderr {
 		o.console = os.Stderr
 	}
-	if err := run(o); err != nil {
+	ctx, quit := context.WithCancel(context.Background())
+	defer quit()
+	o.ctx = ctx
+	o.updater, o.exe = newUpdater(ctx, restartArgs(flag.CommandLine), quit)
+	err := run(o)
+	// Now that the port and the instance lock are free.
+	if o.updater != nil {
+		err = errors.Join(err, o.updater.Relaunch())
+	}
+	if err != nil {
 		fail(err)
 	}
 }
@@ -91,6 +105,9 @@ type options struct {
 	console            io.Writer    // nil logs to the file only
 	tray               bool         // show the system tray icon
 	note               string       // logged once the log is open
+	ctx                context.Context
+	updater            *updater.Service // nil if unavailable
+	exe                string
 }
 
 // run serves until interrupted or quit from the tray.
@@ -123,7 +140,8 @@ func run(o options) (err error) {
 		slog.Info(o.note)
 	}
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	cleanupUpdate(o.exe)
+	ctx, stop := signal.NotifyContext(o.ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	context.AfterFunc(ctx, stop) // a second Ctrl+C forces the exit
 
@@ -148,7 +166,8 @@ func run(o options) (err error) {
 	registry := providers.NewRegistry()
 	registry.Register(providers.NewEnchorProvider())
 
-	node := &app{configPath: o.configPath, store: store, logger: logger, registry: registry, browse: o.browse}
+	node := &app{configPath: o.configPath, store: store, logger: logger, registry: registry, browse: o.browse,
+		updater: o.updater}
 	for {
 		reload, err := node.runNode(ctx, cfg)
 		if err != nil || !reload {

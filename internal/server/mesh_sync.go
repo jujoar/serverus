@@ -14,6 +14,7 @@ import (
 
 	"serverus/internal/db"
 	"serverus/internal/mesh"
+	"serverus/internal/recycle"
 	"serverus/internal/syncer"
 )
 
@@ -116,6 +117,8 @@ func (s *server) meshDownload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	full, info, err := resolve(root, rel)
+	s.sending.Add(1) // an update waits for it
+	defer s.sending.Add(-1)
 	switch {
 	case errors.Is(err, errUnsafePath):
 		writeError(w, http.StatusBadRequest, "unsafe song path")
@@ -181,6 +184,8 @@ func (s *server) resolveBulkDelete(confirm bool) http.HandlerFunc {
 		switch {
 		case errors.Is(err, syncer.ErrNoBatch):
 			writeError(w, http.StatusNotFound, "no pending batch with that id")
+		case errors.Is(err, recycle.ErrUnavailable) || errors.Is(err, recycle.ErrFailed):
+			writeRecycleError(w, err)
 		case err != nil:
 			internalError(w, err)
 		default:

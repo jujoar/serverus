@@ -1,7 +1,7 @@
 # AGENTS.md — Serverus
 
 ## Status
-**v1.2.0 complete** (v1.0: Phases 1–4 plus the downcharter from Phase 5; v1.1 and v1.2: see the Future Roadmap), pending a manual pass with a real screen reader and a physical Xbox pad. Planned work is in the Future Roadmap below. Build releases with `scripts/build.ps1` (which also writes `dist/SHA256SUMS.txt`); icons, installer images, the social preview and Windows metadata come from `scripts/genassets`.
+**v1.2.0 complete** (v1.0: Phases 1–4 plus the downcharter from Phase 5; v1.1 and v1.2: see the Future Roadmap), pending a manual pass with a real screen reader and a physical Xbox pad. **v1.3 Phase 1** (auto-update and Recycle Bin deletion) is done on `release/v1.3`, unreleased. Planned work is in the Future Roadmap below. Build releases with `scripts/build.ps1` (which also writes `dist/SHA256SUMS.txt`); icons, installer images, the social preview and Windows metadata come from `scripts/genassets`.
 
 ## Project Vision
 **Serverus** is a self-hosted, single-binary platform (*source of truth*) to manage, request, and synchronize rhythm game song libraries across multiple devices.
@@ -94,7 +94,7 @@
 - **Downloads (done, v1.1 Phase 4):** Cancellation (`POST /api/games/{gameId}/downloads/{id}/cancel`) and live bytes and speed on the Downloads view and result cards. Admins cancel any download; a `user` only one queued for their own approved request. A cancelled job is stored as `failed` with the message `cancelled` and reported as `cancelled`; once the song is saved and being indexed it can no longer be cancelled.
 - **Network Diagnostics (done, v1.1 Phase 4):** Admins see each peer's round trip in the Network view, timed on the signed `/api/mesh/ping` in the background (every sync interval, after each cycle and on `POST /api/mesh/latency`). Measurements are kept in memory only.
 - **Launcher Modes (done, v1.1 Phase 5):** `--app` and `--kiosk` browser modes for dedicated living-room and handheld setups (such as Scarlett), with Serverus still running in the background. See Launch Modes above; code in `cmd/serverus/launchmode.go` and `browser*.go`.
-- **Packaging (done, v1.1 Phase 6):** `scripts/installer.iss` installs and uninstalls in the five UI languages (`/LANG=english|spanish|japanese|portuguese|french`; Portuguese is Brazilian). It must stay UTF-8 with BOM; new installer text needs a `[CustomMessages]` key in every language. Choosing to delete data on uninstall also removes `browser-profile`, closing an open `--app`/`--kiosk` window first. A release bumps the version in `scripts/genassets/main.go` (then run it), `scripts/build.ps1`, `scripts/installer.iss`, `web/package.json` (and its lock file), `web/src/views/settings/About.tsx` and `README.md`.
+- **Packaging (done, v1.1 Phase 6):** `scripts/installer.iss` installs and uninstalls in the five UI languages (`/LANG=english|spanish|japanese|portuguese|french`; Portuguese is Brazilian). It must stay UTF-8 with BOM; new installer text needs a `[CustomMessages]` key in every language. Choosing to delete data on uninstall also removes `browser-profile`, closing an open `--app`/`--kiosk` window first. A release bumps the version in `scripts/genassets/main.go` (then run it), `scripts/build.ps1`, `scripts/installer.iss`, `web/package.json` (and its lock file), `internal/version/version.go` (the version the app reports and compares; its test checks that the others agree) and `README.md`.
 
 ### v1.2 (complete, version 1.2.0)
 - **GitHub Actions CI/CD (done, v1.2 Phase 1):**
@@ -117,25 +117,26 @@
   - **Launch Mode:** admins pick Browser tab, App window or Fullscreen for this PC (`GET`/`PATCH /api/node/launch-mode`, `launch_mode` in `config.json`, not synced).
 
 ### v1.3 — Sources, Library Tools & Auto-Update
-- **RhythmVerse as a Coexisting, Optional Provider:**
-  - `enchor.us` stays the primary provider, on by default and always available.
-  - RhythmVerse is opt-in, switched on and off in Settings, which says plainly that it uses unofficial endpoints.
-  - Both sit behind `internal/providers/`, with a source selector (`enchor.us` / `RhythmVerse` / `Both`) and live deduplication of results.
-  - Faults are isolated: a RhythmVerse outage never breaks `enchor.us`.
-  - It is queried live; never redistribute a snapshot of its catalog.
+- **Auto-Update & Safe Deletion (done, v1.3 Phase 1):** With the Go standard library only. Version stays 1.2.0 until v1.3 is wrapped up. Copies of 1.2.0 and older have no updater, so the step to 1.3.0 is manual.
+  - **Checking:** `internal/updater` asks the GitHub Releases API (`jujoar/serverus/releases/latest`) with `If-None-Match`, 15 s after startup and every 24 hours while this node is in a network. Admins also have "Check for updates" and a per-node opt-out (`disable_update_check`) in Settings → About (`GET`/`PATCH /api/node/update`, `POST .../check`, `POST .../install`). Release notes are shown as text only.
+  - **Verification and safety:** only an admin installs, never while a download or a sync transfer is running (checked again after the download). The file must match its line in the release's `SHA256SUMS.txt` before it is used. The sums come from the same release, so this protects against a damaged download, not against a compromised release.
+  - **Installed mode** (`unins000.exe` or `installed.ini` beside the executable): runs the new `Serverus-Setup-<ver>.exe /SP- /SILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS` with `/DIR`, `/LOG` and one `/SERVERUSARG=` per startup flag. Windows asks for elevation on that PC, and Serverus keeps running until the installer closes it. `RestartApplications=no` stays: the relaunch is a `[Run]` entry in `scripts/installer.iss` with `runasoriginaluser`, run only when `/SERVERUSARG=` is present, with `DeinitializeSetup` as a fallback if setup fails after closing Serverus, so that it is not left stopped (it starts whichever version is then on disk: Inno Setup does not put back a file it has already replaced). The relaunch is done by the new installer, so it works for updates to 1.3.0 or later.
+  - **Portable mode:** the running `Serverus.exe` is renamed to `Serverus.exe.old`, the new one takes its place and is started with the same flags once the old server has stopped; `.old` is deleted at the next startup.
+  - A relaunched process gets `-after-update`, so that it opens no second browser window.
+  - **Recycle Bin:** deleting a song, by hand or from a peer, moves it to the Recycle Bin (`SHFileOperationW`), or deletes it for good if this PC is set so (`delete_mode`, `GET`/`PATCH /api/node/delete-mode`, not synced). Where Windows would destroy the files instead (network, removable and no-bin drives, a disabled bin, long paths, folders larger than the bin), nothing is deleted: a manual delete returns `recycle_unavailable`, and a synced one keeps the song and notifies the admins once. Code in `internal/recycle`; Windows on amd64 and arm64 only.
+  - **Restore:** a song restored into `Songs/` clears its tombstone and gets a newer `modified_at`, so peers take it back instead of deleting it again. A node in a network notices it at its next sync; otherwise a rescan or restart does.
+  - Tests never use the real bin: packages that delete songs replace `recycle.Trash` in `TestMain`.
+- **Sources & Import (Phase 2):**
+  - **RhythmVerse as a coexisting, optional provider:** `enchor.us` stays the primary provider, on by default and always available. RhythmVerse is opt-in and live, switched on and off in Settings, which says plainly that it uses unofficial endpoints. Both sit behind `internal/providers/`, with a source selector (`enchor.us` / `RhythmVerse` / `Both`) and live deduplication of results. A RhythmVerse outage never breaks `enchor.us`. Never redistribute a snapshot of its catalog.
   - The provider layer stays open to future optional external tools installed by the user (such as Onyx). GPL/LGPL binaries are never bundled.
-- **Batch Downloads:** checkboxes on results plus `ALL`.
-- **Multi-host Downloads:** Google Drive, Dropbox and link shorteners, with a `Direct downloads only` filter. Compare parsed hostnames, never substrings.
-- **Drag & Drop Import:** `.zip` and `.sng` files.
-- **Move to Recycle Bin:** `SHFileOperationW`, including how a song restored from the bin behaves in P2P sync.
-- **Library Doctor:** Duplicates, Broken Songs and a `song.ini` editor.
-- **Spotify Playlist Import (optional):** public playlists only, read from the embed page directly; never through CHM's Cloudflare Worker.
-- **Built-in Auto-Update (Zero-Dep, SHA-256 Verified):** With the Go standard library only.
-  - **Checking:** in the background at startup and every 24 hours against the GitHub Releases API (`jujoar/serverus/releases/latest`), cached with `ETag`; a "Check for updates" button and an opt-out toggle in Settings → About.
-  - **Verification:** the download must match its entry in the release's `SHA256SUMS.txt` (`crypto/sha256`) before anything is executed.
-  - **Safety:** only an admin can start an update, and it never interrupts an active download or sync.
-  - **Installed mode:** runs `Serverus-Setup-<ver>.exe /SILENT /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS`. To settle first: `scripts/installer.iss` sets `RestartApplications=no`, and Inno Setup only restarts applications that use the Windows `RegisterApplicationRestart` API, which Serverus does not yet call; test the relaunch, or add another way to do it.
-  - **Portable mode:** renames the running `Serverus.exe` to `Serverus.exe.old`, puts the new one in its place, relaunches it with the same flags (`--app`, `--kiosk`, `--no-browser`) and deletes the `.old` file at the next startup.
+  - **Batch Downloads:** checkboxes on results plus `ALL`.
+  - **Multi-host Downloads:** Google Drive, Dropbox and link shorteners, with a `Direct downloads only` filter. Compare parsed hostnames, never substrings.
+  - **Drag & Drop Import:** `.zip` and `.sng` files.
+  - **Spotify Playlist Import (optional):** public playlists only, read from the embed page directly; never through CHM's Cloudflare Worker.
+- **Library Doctor (Phase 3):**
+  - **Duplicates:** a comparator, with "All extra copies".
+  - **Broken Songs:** detected by Serverus itself, without `badsongs.txt`.
+  - **`song.ini` editor.**
 
 ### v1.4 — Setlists, Launcher, YARG & Score Cards
 - **Native Clone Hero Setlists:** read and write the game's setlist format (header `EA EC 33 01`).

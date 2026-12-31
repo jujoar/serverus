@@ -339,3 +339,28 @@ export interface Notice {
   read: boolean
   created_at: string
 }
+
+export type DeleteMode = 'recycle' | 'permanent'
+
+export interface Release {
+  version: string
+  notes: string // Markdown from GitHub: show as text only
+  url: string // '' if not a page of the project
+  published_at: string
+}
+
+export type UpdateState = 'idle' | 'downloading' | 'installing' | 'restarting' | 'failed'
+
+export interface UpdateStatus {
+  current: string
+  installed: boolean // by the installer, rather than portable
+  supported: boolean
+  checked_at?: string
+  check_error?: string // a code
+  latest?: Release
+  available: boolean
+  state: UpdateState
+  progress: number // percent downloaded
+  error?: string // a code
+  auto_check: boolean
+}

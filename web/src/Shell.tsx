@@ -12,6 +12,7 @@ import { stop } from './hooks/player'
 import { useFullscreen } from './hooks/useFullscreen'
 import { useMeshStatus } from './hooks/useMeshStatus'
 import { useNotifications } from './hooks/useNotifications'
+import { useUpdate } from './hooks/useUpdate'
 import { t } from './i18n'
 import RestartBanner from './RestartBanner'
 import AdminView, { type AdminSection } from './views/AdminView'
@@ -48,6 +49,9 @@ export default function Shell({ user, restartRequired, onLogout }: Props) {
   const tabs = TABS.filter((name) => isAdmin || name !== 'Admin')
   // Admins need it on every tab, for the bulk delete brake.
   const mesh = useMeshStatus(isAdmin || tab === 'Network')
+  const updates = useUpdate(isAdmin)
+  const updateReady = !!updates.status?.available
+  const settingsLabel = t(updateReady ? 'header.settingsUpdate' : 'header.settings')
 
   // Nothing plays on after signing out, however that happened.
   useEffect(() => stop, [])
@@ -112,8 +116,9 @@ export default function Shell({ user, restartRequired, onLogout }: Props) {
             <Icon name={fullscreen.active ? 'compress' : 'expand'} />
           </button>
         )}
-        <button ref={gear} type="button" className="icon-btn aria-[current=page]:border-accent aria-[current=page]:text-accent aria-[current=page]:shadow-[inset_0_-3px_0_var(--accent-primary)]" data-focusable aria-label={t('header.settings')} title={t('header.settings')} aria-current={settings ? 'page' : undefined} onClick={openSettings}>
+        <button ref={gear} type="button" className="icon-btn aria-[current=page]:border-accent aria-[current=page]:text-accent aria-[current=page]:shadow-[inset_0_-3px_0_var(--accent-primary)]" data-focusable aria-label={settingsLabel} title={settingsLabel} aria-current={settings ? 'page' : undefined} onClick={openSettings}>
           <Icon name="settings" />
+          {updateReady && <span data-update-dot className="absolute top-1.5 right-1.5 size-2 rounded-full bg-accent" aria-hidden />}
         </button>
         <AccountMenu user={user} onPhone={() => setConnecting(true)} onSettings={openSettings} onSignOut={() => void logout()} />
       </header>
@@ -150,7 +155,7 @@ export default function Shell({ user, restartRequired, onLogout }: Props) {
         {restartRequired && <RestartBanner />}
         <ErrorBanner message={error} onDismiss={() => setError('')} />
         {isAdmin && <BulkDeleteBanner batches={mesh.data?.pending_bulk_deletes ?? []} refresh={mesh.refresh} />}
-        {settings && <SettingsView user={user} onBack={closeSettings} onSignOut={() => void logout()} />}
+        {settings && <SettingsView user={user} updates={updates} onBack={closeSettings} onSignOut={() => void logout()} />}
         <div hidden={settings} className="flex flex-col gap-3">
           {tab === 'Library' && <LibraryView isAdmin={isAdmin} />}
           {/* stays mounted so that results survive a tab switch */}

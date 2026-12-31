@@ -5,12 +5,33 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
+	"path"
 	"slices"
+	"strings"
 	"sync"
 
 	"serverus/internal/db"
 )
+
+// IsSong reports whether a scan would list rel, a slash path below rootDir: a
+// .sng file or a folder with a song.ini.
+func IsSong(rootDir, rel string) bool {
+	if !fs.ValidPath(rel) || rel == "." {
+		return false
+	}
+	fsys := os.DirFS(rootDir)
+	info, err := fs.Stat(fsys, rel)
+	switch {
+	case err != nil || strings.HasPrefix(path.Base(rel), TempPrefix):
+		return false
+	case !info.IsDir():
+		return strings.EqualFold(path.Ext(rel), ".sng")
+	}
+	ini, err := findSongIni(fsys, rel)
+	return err == nil && ini != ""
+}
 
 const (
 	metadataBatch = 100
@@ -47,12 +68,12 @@ func ScanAndSync(ctx context.Context, store *db.DB, gameID, rootDir string) (n i
 	startProgress(gameID)
 	defer endProgress(gameID)
 
-	pending, err := indexMetadata(ctx, store, gameID, rootDir)
+	pending, fresh, err := indexMetadata(ctx, store, gameID, rootDir)
 	if err != nil {
 		return 0, err
 	}
 	afterMetadata()
-	if err := hashPending(ctx, store, gameID, rootDir, pending); err != nil {
+	if err := hashPending(ctx, store, gameID, rootDir, pending, fresh); err != nil {
 		return 0, err
 	}
 	return prune(ctx, store, gameID, rootDir)
@@ -72,12 +93,17 @@ func open(rootDir string) (fs.FS, []candidate, error) {
 	return fsys, found, err
 }
 
-// indexMetadata stores every song on disk and returns those still to be hashed.
-func indexMetadata(ctx context.Context, store *db.DB, gameID, rootDir string) ([]candidate, error) {
+// indexMetadata stores every song on disk. It returns those still to be hashed,
+// and the paths the catalog did not have before.
+func indexMetadata(ctx context.Context, store *db.DB, gameID, rootDir string) ([]candidate, map[string]bool, error) {
 	defer Lock()()
 	fsys, found, err := open(rootDir)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
+	}
+	before, err := store.ListSongsByGame(ctx, gameID)
+	if err != nil {
+		return nil, nil, err
 	}
 	setPhase(gameID, PhaseMetadata, 0, len(found))
 	for chunk := range slices.Chunk(found, metadataBatch) {
@@ -90,29 +116,40 @@ func indexMetadata(ctx context.Context, store *db.DB, gameID, rootDir string) ([
 			return nil
 		})
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if err := store.IndexSongs(ctx, songs); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 	}
 
 	stored, err := store.ListSongsByGame(ctx, gameID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	unhashed := map[string]bool{}
 	for _, s := range stored {
 		unhashed[s.FilePath] = s.FileHash == ""
 	}
+	fresh := map[string]bool{}
+	for _, c := range found {
+		fresh[c.path] = true
+	}
+	for _, s := range before {
+		delete(fresh, s.FilePath)
+	}
+	// By path now; by hash once it is known.
+	if _, err := store.ReviveSongs(ctx, gameID, slices.Collect(maps.Keys(fresh))); err != nil {
+		return nil, nil, err
+	}
 	pending := slices.DeleteFunc(slices.Clone(found), func(c candidate) bool { return !unhashed[c.path] })
 	setPhase(gameID, PhaseHashing, len(found)-len(pending), len(found))
-	return pending, nil
+	return pending, fresh, nil
 }
 
 // hashPending hashes in batches, releasing Lock in between. A song that cannot be
 // read does not stop the others.
-func hashPending(ctx context.Context, store *db.DB, gameID, rootDir string, pending []candidate) error {
+func hashPending(ctx context.Context, store *db.DB, gameID, rootDir string, pending []candidate, fresh map[string]bool) error {
 	fsys := os.DirFS(rootDir)
 	var failed []error
 	for chunk := range slices.Chunk(pending, hashBatch) {
@@ -128,7 +165,17 @@ func hashPending(ctx context.Context, store *db.DB, gameID, rootDir string, pend
 			})
 			// What was hashed before a cancellation is worth keeping.
 			done := slices.DeleteFunc(songs, func(s db.Song) bool { return s.FileHash == "" })
-			return errors.Join(store.SetSongHashes(context.WithoutCancel(ctx), done), err)
+			var appeared []string
+			for _, s := range done {
+				if fresh[s.FilePath] {
+					appeared = append(appeared, s.FilePath)
+				}
+			}
+			saveErr := store.SetSongHashes(context.WithoutCancel(ctx), done)
+			if saveErr == nil {
+				_, saveErr = store.ReviveSongs(context.WithoutCancel(ctx), gameID, appeared)
+			}
+			return errors.Join(saveErr, err)
 		}()
 		if err != nil {
 			return err

@@ -1,9 +1,10 @@
 // Typed client for the Go API (internal/server).
-import { t, type Key } from './i18n'
+import { t, tValue, type Key } from './i18n'
 import type {
   AccessUrls, AccountRequest,ConfigStatus, CreateNetworkBody, Download, JoinNetworkBody, LanNode, MeshInfo, MeshStatus,
   JoinRequest, JoinStatus, Notice, PendingJoin, PendingTabs, Play, RequestJoinBody, ReviewStatus, Role, ScanStatus, SearchResponse, SetupDefaults, SongRef, SongRequest,
   SyncMode, User, DownchartReport, DownchartResult, Preferences, AudioInfo, LaunchMode, LaunchSetting, LibraryPage,
+  DeleteMode, UpdateStatus,
 } from './types'
 
 export type * from './types'
@@ -33,6 +34,12 @@ export class ApiError extends Error {
 
 export const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
+/** What an error code of the backend means; undefined for an unknown one. */
+export function codeText(code: string) {
+  const text = tValue('code', code)
+  return text === code ? undefined : text
+}
+
 let onUnauthorized = () => {}
 /** Called when a request other than login or me finds the session gone. */
 export const setUnauthorizedHandler = (fn: () => void) => {
@@ -55,7 +62,9 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
   if (!res.ok) {
     if (res.status === 401 && !path.startsWith('/api/auth/')) onUnauthorized()
     const known = EXPLANATIONS[res.status]
-    const message = data?.error || (known ? t(known) : t('error.http', { status: res.status }))
+    // A code has its own words in every language; other server text is English.
+    const coded = data?.code ? codeText(data.code) : undefined
+    const message = coded || data?.error || (known ? t(known) : t('error.http', { status: res.status }))
     throw new ApiError(res.status, message)
   }
   if (data === null) throw new ApiError(res.status, t('error.invalidResponse'))
@@ -117,6 +126,13 @@ export const api = {
     call<LibraryPage>('GET', `${GAME}/manifest?${new URLSearchParams({ page: String(page), page_size: String(pageSize), q })}`),
   launchMode: () => call<LaunchSetting>('GET', '/api/node/launch-mode'),
   setLaunchMode: (mode: LaunchMode) => call<LaunchSetting>('PATCH', '/api/node/launch-mode', { mode }),
+  deleteMode: () => call<{ mode: DeleteMode }>('GET', '/api/node/delete-mode'),
+  setDeleteMode: (mode: DeleteMode) => call<{ mode: DeleteMode }>('PATCH', '/api/node/delete-mode', { mode }),
+  version: () => call<{ version: string }>('GET', '/api/node/version'),
+  update: () => call<UpdateStatus>('GET', '/api/node/update'),
+  checkUpdate: () => call<UpdateStatus>('POST', '/api/node/update/check'),
+  installUpdate: () => call<UpdateStatus>('POST', '/api/node/update/install'),
+  setAutoUpdateCheck: (auto_check: boolean) => call<UpdateStatus>('PATCH', '/api/node/update', { auto_check }),
   getScanStatus: (gameId: string) => call<ScanStatus>('GET', `/api/games/${gameId}/scan-status`),
   search: (params: URLSearchParams) => call<SearchResponse>('GET', `${GAME}/search?${params}`),
   downloads: () => call<{ downloads: Download[] }>('GET', `${GAME}/downloads`),

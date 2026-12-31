@@ -9,6 +9,8 @@ import (
 const (
 	KindBulkDeletePaused = "bulk_delete_paused"
 	KindDiskFull         = "disk_full"
+	// KindRecycleUnavailable means a peer's deletion was not applied here.
+	KindRecycleUnavailable = "recycle_unavailable"
 )
 
 // Cluster records travel between peers. Times are the stored text, so that they
@@ -89,7 +91,7 @@ func (d *DB) ExportCluster(ctx context.Context) (c Cluster, err error) {
 	}
 	c.Notifications, err = collect(ctx, d, `SELECT sync_id, target_role, target_user_sync_id, kind,
 		title, body, link_tab, COALESCE(read_at, ''), created_at, ref_id FROM notifications
-		WHERE kind NOT IN ('`+KindBulkDeletePaused+`', '`+KindDiskFull+`', '`+KindPeerJoined+`', '`+KindJoinRequest+`')`, func(n *ClusterNotification) []any {
+		WHERE kind NOT IN ('`+KindBulkDeletePaused+`', '`+KindDiskFull+`', '`+KindPeerJoined+`', '`+KindJoinRequest+`', '`+KindRecycleUnavailable+`')`, func(n *ClusterNotification) []any {
 		return []any{&n.SyncID, &n.TargetRole, &n.TargetUser, &n.Kind, &n.Title, &n.Body, &n.LinkTab,
 			&n.ReadAt, &n.CreatedAt, &n.RefID}
 	})

@@ -16,6 +16,7 @@ import (
 	"serverus/internal/downloader"
 	"serverus/internal/mesh"
 	"serverus/internal/providers"
+	"serverus/internal/updater"
 )
 
 type server struct {
@@ -32,15 +33,17 @@ type server struct {
 	reviewMu    sync.Mutex                  // one song request review at a time
 	savedMode   atomic.Pointer[config.Mode] // set by /api/setup, pending a restart
 	peerNonces  mesh.ReplayCache
-	syncer      meshSyncer    // nil if unavailable
-	discovery   lanDiscovery  // nil if unavailable
-	reload      func()        // nil: new settings need a restart
-	reloading   atomic.Bool   // reload has been asked for
-	joins       *joinStore    // devices asking to join this node's network
-	outbound    *outboundJoin // this node's own request to join; guarded by setupMu
-	port        int           // listening port; 0: as configured
-	port80      bool          // port 80 leads to this server
-	ui          fs.FS         // the built web app; nil serves the API only
+	syncer      meshSyncer       // nil if unavailable
+	discovery   lanDiscovery     // nil if unavailable
+	reload      func()           // nil: new settings need a restart
+	reloading   atomic.Bool      // reload has been asked for
+	joins       *joinStore       // devices asking to join this node's network
+	outbound    *outboundJoin    // this node's own request to join; guarded by setupMu
+	port        int              // listening port; 0: as configured
+	port80      bool             // port 80 leads to this server
+	ui          fs.FS            // the built web app; nil serves the API only
+	updater     *updater.Service // nil if unavailable
+	sending     atomic.Int32     // songs being sent to peers
 }
 
 // Option adds an optional dependency to the server.
@@ -134,6 +137,11 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 
 func writeError(w http.ResponseWriter, status int, message string) {
 	writeJSON(w, status, map[string]string{"error": message})
+}
+
+// writeErrorCode adds a code, for errors the UI says in the user's language.
+func writeErrorCode(w http.ResponseWriter, status int, code, message string) {
+	writeJSON(w, status, map[string]string{"error": message, "code": code})
 }
 
 // internalError hides the cause from the client and adds it to the request log.

@@ -33,6 +33,8 @@ type Syncer struct {
 	trigger chan struct{}
 	cycle   sync.Mutex // one sync cycle at a time
 	wasFull bool       // the last cycle already reported a full disk
+	// toldNoBin means a kept song has been reported; guarded by scanner.Lock.
+	toldNoBin bool
 
 	mu       sync.Mutex // guards progress
 	progress Progress
@@ -118,7 +120,7 @@ func (s *Syncer) SyncNow(ctx context.Context) error {
 		return nil
 	}
 	s.begin()
-	err := s.rescanIfMissing(ctx)
+	err := s.rescanIfChanged(ctx)
 	peers, listErr := s.peers(ctx)
 	errs := []error{err, listErr}
 	full := false
@@ -152,8 +154,9 @@ func available(root string) bool {
 	return err == nil && info.IsDir()
 }
 
-// rescanIfMissing notices songs deleted by hand since the last scan.
-func (s *Syncer) rescanIfMissing(ctx context.Context) error {
+// rescanIfChanged notices songs deleted by hand since the last scan, and deleted
+// ones that were put back.
+func (s *Syncer) rescanIfChanged(ctx context.Context) error {
 	s.setPhase(PhaseScanning)
 	var errs []error
 	for _, gameID := range slices.Sorted(maps.Keys(s.dirs())) {
@@ -169,7 +172,11 @@ func (s *Syncer) rescanIfMissing(ctx context.Context) error {
 			_, err := os.Lstat(filepath.Join(root, filepath.FromSlash(song.FilePath)))
 			return errors.Is(err, fs.ErrNotExist)
 		})
-		if gone {
+		back, err := s.reappeared(ctx, gameID, root, songs)
+		if err != nil {
+			return err
+		}
+		if gone || back {
 			_, err := scanner.ScanAndSync(ctx, s.store, gameID, root)
 			errs = append(errs, err)
 		}

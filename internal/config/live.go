@@ -11,7 +11,10 @@ type Live struct {
 	NodeName   string
 	SyncMode   string
 	LaunchMode string
-	Peers      []string
+	DeleteMode string
+	// DisableUpdateCheck stops the automatic check for new releases.
+	DisableUpdateCheck bool
+	Peers              []string
 }
 
 // Outside Config, which is copied by value when saved.
@@ -21,7 +24,8 @@ var liveMu sync.RWMutex
 func (cfg *Config) Live() Live {
 	liveMu.RLock()
 	defer liveMu.RUnlock()
-	return Live{NodeName: cfg.NodeName, SyncMode: cfg.EffectiveSyncMode(), LaunchMode: cfg.LaunchMode, Peers: slices.Clone(cfg.Peers)}
+	return Live{NodeName: cfg.NodeName, SyncMode: cfg.EffectiveSyncMode(), LaunchMode: cfg.LaunchMode,
+		DeleteMode: cfg.DeleteMode, DisableUpdateCheck: cfg.DisableUpdateCheck, Peers: slices.Clone(cfg.Peers)}
 }
 
 // SetLive replaces the changeable settings of a running node.
@@ -29,4 +33,5 @@ func (cfg *Config) SetLive(l Live) {
 	liveMu.Lock()
 	defer liveMu.Unlock()
 	cfg.NodeName, cfg.SyncMode, cfg.LaunchMode, cfg.Peers = l.NodeName, l.SyncMode, l.LaunchMode, slices.Clone(l.Peers)
+	cfg.DeleteMode, cfg.DisableUpdateCheck = l.DeleteMode, l.DisableUpdateCheck
 }

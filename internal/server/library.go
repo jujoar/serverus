@@ -14,10 +14,22 @@ import (
 	"serverus/internal/auth"
 	"serverus/internal/db"
 	"serverus/internal/media"
+	"serverus/internal/recycle"
 	"serverus/internal/scanner"
 )
 
-// deleteSong removes a song from disk, then from the catalog. Play history stays.
+// writeRecycleError reports a song that stayed on disk because it could not go
+// to the Recycle Bin.
+func writeRecycleError(w http.ResponseWriter, err error) {
+	code := "recycle_failed"
+	if errors.Is(err, recycle.ErrUnavailable) {
+		code = "recycle_unavailable"
+	}
+	writeErrorCode(w, http.StatusConflict, code, err.Error())
+}
+
+// deleteSong removes a song from disk, then from the catalog. Play history
+// stays. The files go to the Recycle Bin unless this node deletes for good.
 func (s *server) deleteSong(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.queueGame(w, r); !ok {
 		return
@@ -67,15 +79,15 @@ func (s *server) deleteSong(w http.ResponseWriter, r *http.Request) {
 			}
 			song.FileHash = scanned.FileHash
 		}
-		remove := os.Remove
-		if info.IsDir() {
-			remove = os.RemoveAll // removes links inside without following them
-		}
 		// Waits for a player reading the song, which Windows would not delete.
 		release := media.Exclusive()
-		err := remove(full)
+		err := recycle.Remove(full, s.permanentDelete())
 		release()
-		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		switch {
+		case errors.Is(err, recycle.ErrUnavailable) || errors.Is(err, recycle.ErrFailed):
+			writeRecycleError(w, err)
+			return
+		case err != nil && !errors.Is(err, fs.ErrNotExist):
 			internalError(w, fmt.Errorf("remove song: %w", err))
 			return
 		}

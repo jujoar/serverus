@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { api, errorText, type Song } from '../api'
+import { api, errorText, type DeleteMode, type Song } from '../api'
 import ErrorBanner from '../components/ErrorBanner'
 import Icon from '../components/Icon'
 import Pagination from '../components/Pagination'
@@ -18,7 +18,7 @@ export default function LibraryView({ isAdmin }: { isAdmin: boolean }) {
   // A function, so that the message follows a language change.
   const [notice, setNotice] = useState<{ text: () => string }>()
   const [busy, setBusy] = useState(false)
-  const [doomed, setDoomed] = useState<Song>()
+  const [doomed, setDoomed] = useState<{ song: Song; mode: DeleteMode }>()
   const [rescanning, setRescanning] = useState(false)
   const [charting, setCharting] = useState<Song>()
   const [writable, setWritable] = useState(false)
@@ -41,6 +41,12 @@ export default function LibraryView({ isAdmin }: { isAdmin: boolean }) {
       setBusy(false)
       setDoomed(undefined)
     }
+  }
+
+  // Read each time, as Settings may have changed it. Unknown: the stronger warning.
+  async function askDelete(song: Song) {
+    const mode = await api.deleteMode().then((d) => d.mode, () => 'permanent' as const)
+    setDoomed({ song, mode })
   }
 
   async function rescan() {
@@ -96,7 +102,7 @@ export default function LibraryView({ isAdmin }: { isAdmin: boolean }) {
       )}
       <ul className="flex flex-col gap-2" aria-label={t('library.songs')}>
         {data?.songs.map((song) => (
-          <LibraryRow key={song.id} song={song} isAdmin={isAdmin} writable={writable} busy={busy} onGenerate={() => setCharting(song)} onDelete={() => setDoomed(song)} />
+          <LibraryRow key={song.id} song={song} isAdmin={isAdmin} writable={writable} busy={busy} onGenerate={() => setCharting(song)} onDelete={() => void askDelete(song)} />
         ))}
       </ul>
       {data && data.total > 0 && (
@@ -109,13 +115,13 @@ export default function LibraryView({ isAdmin }: { isAdmin: boolean }) {
       {doomed && (
         <ConfirmDialog
           title={t('song.deleteTitle')}
-          message={t('song.deleteMessage', { title: doomed.title, artist: doomed.artist })}
+          message={t(doomed.mode === 'recycle' ? 'song.recycleMessage' : 'song.deleteMessage', { title: doomed.song.title, artist: doomed.song.artist })}
           busy={busy}
           onCancel={() => setDoomed(undefined)}
           onConfirm={() => void run(async () => {
-            stopItem(songKey(doomed.id))
-            await api.deleteSong(doomed.id)
-            return () => t('library.deleted', { title: doomed.title })
+            stopItem(songKey(doomed.song.id))
+            await api.deleteSong(doomed.song.id)
+            return () => t(doomed.mode === 'recycle' ? 'library.recycled' : 'library.deleted', { title: doomed.song.title })
           })}
         />
       )}

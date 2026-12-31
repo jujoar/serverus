@@ -94,7 +94,7 @@ export function tNode(key: Key, params: Record<string, ReactNode>): ReactNode[] 
 }
 
 /** Translates a value sent by the backend; one without a key shows as it is. */
-export function tValue(prefix: 'status' | 'role' | 'phase' | 'instrument' | 'difficulty', value: string): string {
+export function tValue(prefix: 'status' | 'role' | 'phase' | 'instrument' | 'difficulty' | 'code', value: string): string {
   const key = `${prefix}.${value}`
   return key in en ? t(key as Key) : value
 }
