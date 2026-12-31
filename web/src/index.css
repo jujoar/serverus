@@ -1,48 +1,33 @@
 @import "tailwindcss";
+@import "./themes.css";
+@import "./a11y.css";
 
-/*
- * Studio-hardware theme: graphite panels, one signal-teal accent, amber focus.
- * Restyle the whole UI from the tokens in :root.
- */
-:root {
-  color-scheme: dark;
-  --bg: #0b0d10;
-  --surface: #13171c;
-  --surface-hover: #1e242c;
-  --border: #2b333e;
-  --border-strong: #46515f;
-  --text: #eef1f5;
-  --text-muted: #9ca7b4;
-  --accent: #2dd4bf;
-  --accent-hover: #5eead4;
-  --accent-ink: #04201c; /* text on accent */
-  --danger: #ff7b72;
-  --danger-bg: #2a1112;
-  --danger-solid: #cf2b2b; /* white text */
-  --success: #4ade80;
-  --warning: #ffb454;
-  --focus: #ffe04a;
-  --badge-alert: #dc2626; /* unread counts; 4.8:1 under white text */
-  --edge: inset 0 1px 0 rgb(255 255 255 / 0.05); /* lit top edge */
-}
+/* Colors come from the tokens in themes.css; restyle the UI there. */
 
 @theme inline {
-  --color-page: var(--bg); /* not "base": text-base is a font size */
-  --color-surface: var(--surface);
-  --color-surface-hover: var(--surface-hover);
-  --color-line: var(--border);
+  --color-page: var(--bg-canvas); /* not "base": text-base is a font size */
+  --color-surface: var(--bg-surface);
+  --color-surface-hover: var(--bg-elevated);
+  --color-line: var(--border-subtle);
   --color-line-strong: var(--border-strong);
-  --color-fg: var(--text);
+  --color-fg: var(--text-primary);
+  --color-secondary: var(--text-secondary); /* idle tabs and selectors */
   --color-muted: var(--text-muted);
-  --color-accent: var(--accent);
+  --color-accent: var(--accent-primary);
   --color-accent-hover: var(--accent-hover);
-  --color-accent-ink: var(--accent-ink);
-  --color-danger: var(--danger);
-  --color-danger-bg: var(--danger-bg);
-  --color-danger-solid: var(--danger-solid);
-  --color-success: var(--success);
-  --color-warning: var(--warning);
+  --color-accent-ink: var(--text-on-accent);
+  --color-danger: var(--status-danger);
+  --color-danger-bg: var(--status-danger-bg);
+  --color-danger-solid: var(--status-danger-solid);
+  --color-on-danger: var(--text-on-danger);
+  --color-success: var(--status-success);
+  --color-warning: var(--status-warning);
+  --color-info: var(--status-info);
   --color-badge-alert: var(--badge-alert);
+  --color-on-badge: var(--text-on-badge);
+  --color-backdrop: var(--backdrop);
+  --color-backdrop-soft: var(--backdrop-soft);
+  --color-overlay-shadow: var(--shadow-overlay);
   --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
   --font-mono: "Cascadia Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
@@ -50,7 +35,7 @@
 /* TV distance: everything is sized in rem, so the root size scales the UI. */
 @media (min-width: 1600px) { html { font-size: 112.5%; } }
 @media (min-width: 2400px) { html { font-size: 150%; } }
-/* Chosen in the account menu; "TV" still shrinks on a narrow screen. */
+/* Chosen in Settings; "TV" still shrinks on a narrow screen. */
 html[data-ui-scale="desktop"] { font-size: 100%; }
 html[data-ui-scale="tv"] { font-size: clamp(100%, 2.5vw, 125%); }
 @media (min-width: 2400px) { html[data-ui-scale="tv"] { font-size: 150%; } }
@@ -59,24 +44,12 @@ body { @apply bg-page text-fg antialiased; }
 
 /* In the base layer so that utilities such as text-danger still win. */
 @layer base {
-  body, button, input, select, textarea { color: var(--text); }
-  input, select, textarea, option { background-color: var(--surface); }
-  option { color: var(--text); }
+  body, button, input, select, textarea { color: var(--text-primary); }
+  input, select, textarea, option { background-color: var(--bg-surface); }
+  option { color: var(--text-primary); }
   ::placeholder { color: var(--text-muted); opacity: 1; }
   h1, h2, h3 { letter-spacing: -0.015em; }
 }
-
-/* :root[data-gamepad] covers focus moved by script, which may not match :focus-visible. */
-:focus-visible, :root[data-gamepad] :focus {
-  outline: 3px solid var(--focus);
-  outline-offset: 2px;
-  box-shadow: 0 0 0 7px color-mix(in srgb, var(--focus) 28%, transparent);
-  scroll-margin-block: 6rem; /* clear of the bottom bar and button hints */
-}
-/* The step heading takes focus only to be read out. */
-h2[tabindex="-1"]:focus { box-shadow: none; outline: none; }
-
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 
 /* Surfaces */
 @utility card { @apply rounded-[10px] border border-line bg-surface p-4; box-shadow: var(--edge); }
@@ -86,29 +59,39 @@ h2[tabindex="-1"]:focus { box-shadow: none; outline: none; }
 
 /* Controls: at least 48px high for touch and TV. */
 @utility btn {
-  @apply inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-md border border-transparent px-4 text-center font-semibold active:translate-y-px disabled:cursor-default disabled:opacity-45 disabled:active:translate-y-0;
+  @apply inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-md border border-transparent px-4 text-center font-semibold active:translate-y-px disabled:cursor-default disabled:opacity-(--disabled-opacity) disabled:active:translate-y-0 aria-disabled:cursor-default aria-disabled:opacity-(--disabled-opacity) aria-disabled:active:translate-y-0;
 }
 @utility btn-primary { @apply btn bg-accent text-accent-ink hover:bg-accent-hover; }
 @utility btn-secondary { @apply btn border-line-strong bg-surface-hover hover:border-muted; box-shadow: var(--edge); }
 @utility btn-danger { @apply btn border-danger/60 bg-danger-bg text-danger hover:border-danger; }
-@utility btn-destroy { @apply btn bg-danger-solid text-white hover:brightness-110; }
-@utility btn-ghost { @apply btn text-muted hover:bg-surface-hover hover:text-fg; }
+@utility btn-destroy { @apply btn bg-danger-solid text-on-danger hover:brightness-110; }
+@utility btn-ghost { @apply btn text-secondary hover:bg-surface-hover hover:text-fg; }
 @utility icon-btn {
   @apply relative grid size-11 shrink-0 cursor-pointer place-items-center rounded-md border border-line-strong bg-surface-hover hover:border-muted active:translate-y-px;
 }
 @utility btn-toggle {
-  @apply min-h-12 cursor-pointer rounded-md border border-line bg-surface px-4 py-3 text-left font-semibold hover:border-line-strong hover:bg-surface-hover disabled:cursor-default disabled:opacity-45 aria-pressed:border-accent aria-pressed:bg-surface-hover;
-  &[aria-pressed="true"] { box-shadow: inset 4px 0 0 var(--accent); }
+  @apply min-h-12 cursor-pointer rounded-md border border-line bg-surface px-4 py-3 text-left font-semibold hover:border-line-strong hover:bg-surface-hover disabled:cursor-default disabled:opacity-(--disabled-opacity) aria-checked:border-accent aria-checked:bg-surface-hover aria-pressed:border-accent aria-pressed:bg-surface-hover;
+  &[aria-pressed="true"], &[aria-checked="true"] { box-shadow: inset 4px 0 0 var(--accent-primary); }
 }
 /* A selector of exclusive options; the pressed one lights its lower edge. */
 @utility segmented { @apply grid gap-1 rounded-[10px] border border-line bg-page p-1; }
 @utility seg {
-  @apply relative min-h-11 min-w-0 cursor-pointer rounded-md px-2 py-1 text-sm font-semibold text-muted hover:text-fg aria-pressed:bg-surface-hover aria-pressed:text-fg;
-  --cutout: var(--bg);
-  &[aria-pressed="true"] { --cutout: var(--surface-hover); box-shadow: inset 0 -3px 0 var(--accent); }
+  @apply relative min-h-11 min-w-0 cursor-pointer rounded-md px-2 py-1 text-sm font-semibold text-secondary hover:text-fg aria-pressed:bg-surface-hover aria-pressed:text-fg;
+  --cutout: var(--bg-canvas);
+  &[aria-pressed="true"] { --cutout: var(--bg-elevated); box-shadow: inset 0 -3px 0 var(--accent-primary); }
 }
 @utility input { @apply min-h-12 w-full min-w-0 rounded-md border border-line-strong bg-page px-3 text-base font-normal hover:border-muted focus:border-accent; }
 @utility field { @apply flex flex-col gap-1.5 text-sm font-semibold; }
+
+/* A panel that slides open while it has data-open; hidden from all input when closed. */
+@utility collapsible {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 0.2s ease, display 0.2s allow-discrete;
+  & > * { min-height: 0; overflow: hidden; }
+  &:not([data-open]) { display: none; grid-template-rows: 0fr; }
+  @starting-style { grid-template-rows: 0fr; }
+}
 
 /* Status */
 @utility badge { @apply rounded border border-line-strong bg-page px-1.5 py-0.5 font-mono text-[0.6875rem] font-semibold tracking-wider text-muted uppercase; }
@@ -116,10 +99,10 @@ h2[tabindex="-1"]:focus { box-shadow: none; outline: none; }
   @apply h-2 w-full appearance-none overflow-hidden rounded-full border-0 bg-page;
   box-shadow: inset 0 0 0 1px var(--border-strong);
   &::-webkit-progress-bar { background: transparent; }
-  &::-webkit-progress-value { background: var(--accent); }
-  &::-moz-progress-bar { background: var(--accent); }
+  &::-webkit-progress-value { background: var(--accent-primary); }
+  &::-moz-progress-bar { background: var(--accent-primary); }
   &:indeterminate {
-    background: var(--bg) linear-gradient(90deg, transparent, var(--accent), transparent) no-repeat;
+    background: var(--bg-canvas) linear-gradient(90deg, transparent, var(--accent-primary), transparent) no-repeat;
     background-size: 40% 100%;
     animation: meter-slide 1.2s linear infinite;
   }
@@ -128,21 +111,21 @@ h2[tabindex="-1"]:focus { box-shadow: none; outline: none; }
 @keyframes meter-slide { from { background-position: -70% 0; } to { background-position: 170% 0; } }
 /* The ring takes the color behind it (--cutout), so the red reads on any surface. */
 @utility count-badge {
-  @apply absolute -top-1.5 -right-1.5 min-w-5 rounded-full bg-badge-alert px-1 text-center text-xs leading-5 font-bold text-white tabular-nums;
-  box-shadow: 0 0 0 2px var(--cutout, var(--bg));
+  @apply absolute -top-1.5 -right-1.5 min-w-5 rounded-full bg-badge-alert px-1 text-center text-xs leading-5 font-bold text-on-badge tabular-nums;
+  box-shadow: 0 0 0 2px var(--cutout, var(--bg-canvas));
 }
 @utility alert-dot {
   @apply absolute top-1.5 right-1.5 size-2.5 rounded-full bg-badge-alert;
-  box-shadow: 0 0 0 3px var(--cutout, var(--bg));
+  box-shadow: 0 0 0 3px var(--cutout, var(--bg-canvas));
 }
 
 /* Dialogs. Never set display on a <dialog>: it would show while closed. */
 @utility modal {
-  @apply m-auto max-h-[calc(100dvh-1.5rem)] w-[min(26rem,calc(100vw-1.5rem))] overflow-y-auto rounded-[14px] border border-line-strong bg-surface p-4 text-fg shadow-2xl shadow-black/60 backdrop:bg-black/75;
+  @apply m-auto max-h-[calc(100dvh-1.5rem)] w-[min(26rem,calc(100vw-1.5rem))] overflow-y-auto rounded-[14px] border border-line-strong bg-surface p-4 text-fg shadow-2xl shadow-overlay-shadow backdrop:bg-backdrop;
 }
 /* Anchored under the header on wide screens, centered at the top on a phone. */
 @utility popover {
-  @apply mx-auto mt-2 mb-auto max-h-[calc(100dvh-1rem)] w-[min(25rem,calc(100vw-1rem))] max-w-none overflow-hidden rounded-[14px] border border-line-strong bg-surface p-0 text-fg shadow-2xl shadow-black/60 backdrop:bg-black/60 sm:mt-16 sm:mr-3 sm:max-h-[80dvh];
+  @apply mx-auto mt-2 mb-auto max-h-[calc(100dvh-1rem)] w-[min(25rem,calc(100vw-1rem))] max-w-none overflow-hidden rounded-[14px] border border-line-strong bg-surface p-0 text-fg shadow-2xl shadow-overlay-shadow backdrop:bg-backdrop-soft sm:mt-16 sm:mr-3 sm:max-h-[80dvh];
 }
 
 /* A phone on its side: QR code beside the choices, so nothing is cut off. */

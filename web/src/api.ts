@@ -1,27 +1,26 @@
 // Typed client for the Go API (internal/server).
+import { t, type Key } from './i18n'
 import type {
   AccessUrls, AccountRequest,ConfigStatus, CreateNetworkBody, Download, JoinNetworkBody, LanNode, MeshInfo, MeshStatus,
   JoinRequest, JoinStatus, Notice, PendingJoin, PendingTabs, Play, RequestJoinBody, ReviewStatus, Role, ScanStatus, SearchResult, SetupDefaults, Song, SongRef, SongRequest,
-  SyncMode, User, DownchartReport, DownchartResult,
+  SyncMode, User, DownchartReport, DownchartResult, Preferences,
 } from './types'
 
 export type * from './types'
 
 const GAME = '/api/games/clone-hero'
 
-const UNREACHABLE = 'Cannot reach Serverus. Check that the server is running and try again.'
-
 // Used only when the backend sends no error message of its own.
-const EXPLANATIONS: Record<number, string> = {
-  401: 'Your session has expired. Log in again.',
-  403: 'You do not have permission to do that.',
-  404: 'That item no longer exists. Refresh and try again.',
-  409: 'That conflicts with a change already made. Refresh and try again.',
-  429: 'Too many requests. Wait a moment and try again.',
-  500: 'Serverus hit an internal error. Check the server logs.',
-  502: UNREACHABLE,
-  503: UNREACHABLE,
-  504: UNREACHABLE,
+const EXPLANATIONS: Record<number, Key> = {
+  401: 'error.401',
+  403: 'error.403',
+  404: 'error.404',
+  409: 'error.409',
+  429: 'error.429',
+  500: 'error.500',
+  502: 'error.unreachable',
+  503: 'error.unreachable',
+  504: 'error.unreachable',
 }
 
 export class ApiError extends Error {
@@ -50,15 +49,16 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
       body: body === undefined ? undefined : JSON.stringify(body),
     })
   } catch {
-    throw new ApiError(0, UNREACHABLE)
+    throw new ApiError(0, t('error.unreachable'))
   }
   const data = await res.json().catch(() => null)
   if (!res.ok) {
     if (res.status === 401 && !path.startsWith('/api/auth/')) onUnauthorized()
-    const message = data?.error || EXPLANATIONS[res.status] || `Something went wrong (HTTP ${res.status}).`
+    const known = EXPLANATIONS[res.status]
+    const message = data?.error || (known ? t(known) : t('error.http', { status: res.status }))
     throw new ApiError(res.status, message)
   }
-  if (data === null) throw new ApiError(res.status, 'Serverus sent an invalid response.')
+  if (data === null) throw new ApiError(res.status, t('error.invalidResponse'))
   return data as T
 }
 
@@ -81,6 +81,7 @@ export const api = {
     call<{ user: User }>('POST', '/api/auth/login', { username, password }),
   logout: () => call<{ status: string }>('POST', '/api/auth/logout'),
   me: () => call<User>('GET', '/api/auth/me'),
+  updatePreferences: (change: Partial<Preferences>) => call<Preferences>('PATCH', '/api/me/preferences', change),
   changePassword: (current_password: string, new_password: string) =>
     call<{ status: string }>('POST', '/api/auth/password', { current_password, new_password }),
   register: (username: string, password: string, requested_role: Role) =>
@@ -92,6 +93,7 @@ export const api = {
   downloads: () => call<{ downloads: Download[] }>('GET', `${GAME}/downloads`),
   enqueueDownload: (song: SongRef, downchart: boolean) =>
     call<Download>('POST', `${GAME}/downloads`, { ...song, downchart }),
+  cancelDownload: (id: string) => call<Download>('POST', `${GAME}/downloads/${id}/cancel`),
   inspectDownchart: (id: number) => call<DownchartReport>('GET', `/api/songs/${id}/downchart`),
   generateDownchart: (id: number, file_hash: string) =>
     call<DownchartResult>('POST', `/api/songs/${id}/downchart`, { file_hash }),
@@ -126,6 +128,7 @@ export const api = {
   meshStatus: () => call<MeshStatus>('GET', '/api/mesh/status'),
   meshInfo: () => call<MeshInfo>('GET', '/api/mesh/info'),
   meshSync: () => call<{ status: string }>('POST', '/api/mesh/sync'),
+  measureLatency: () => call<{ status: string }>('POST', '/api/mesh/latency'),
   meshSettings: (change: { node_name?: string; sync_mode?: SyncMode }) =>
     call<{ node_name: string; sync_mode: SyncMode }>('PATCH', '/api/mesh/settings', change),
   addPeer: (address: string) => call<{ peers: string[] }>('POST', '/api/mesh/peers', { address }),

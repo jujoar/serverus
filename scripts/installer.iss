@@ -1,8 +1,10 @@
-; Serverus installer (Inno Setup 6.3+). Build with .\scripts\build.ps1 -Installer
-; English only for v1.0.
+﻿; Serverus installer (Inno Setup 6.3+). Build with .\scripts\build.ps1 -Installer
+; Languages match the web UI's. Setup follows the Windows display language,
+; and /LANG=spanish (or another [Languages] name) overrides it.
+; Keep this file UTF-8 with BOM.
 
 #ifndef AppVersion
-  #define AppVersion "1.0.0"
+  #define AppVersion "1.1.0"
 #endif
 
 [Setup]
@@ -36,10 +38,57 @@ SolidCompression=yes
 CloseApplications=yes
 ; Serverus was closed on purpose; the last page offers to launch it again.
 RestartApplications=no
+; The language dialog appears only when Windows uses none of [Languages].
+ShowLanguageDialog=auto
+
+[Languages]
+Name: "english"; MessagesFile: "compiler:Default.isl"
+Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
+Name: "japanese"; MessagesFile: "compiler:Languages\Japanese.isl"
+Name: "portuguese"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
+Name: "french"; MessagesFile: "compiler:Languages\French.isl"
+
+; The desktop shortcut and launch captions are Inno Setup's own (CreateDesktopIcon,
+; LaunchProgram), already translated by the files above.
+[CustomMessages]
+english.AutoStart=&Start Serverus in the background when Windows starts
+english.AddingFirewallRule=Adding the firewall rule...
+english.KeepDataInstruction=Keep your Serverus settings and database?
+english.KeepDataText=Your Clone Hero songs are not touched either way.
+english.KeepDataButton=Keep settings
+english.DeleteDataButton=Delete settings and database
+
+spanish.AutoStart=&Iniciar Serverus en segundo plano al arrancar Windows
+spanish.AddingFirewallRule=Agregando la regla del firewall...
+spanish.KeepDataInstruction=¿Conservar la configuración y la base de datos de Serverus?
+spanish.KeepDataText=Las canciones de Clone Hero no se modifican en ningún caso.
+spanish.KeepDataButton=Conservar la configuración
+spanish.DeleteDataButton=Eliminar configuración y base de datos
+
+japanese.AutoStart=Windows の起動時に Serverus をバックグラウンドで開始する(&S)
+japanese.AddingFirewallRule=ファイアウォールの規則を追加しています...
+japanese.KeepDataInstruction=Serverus の設定とデータベースを残しますか?
+japanese.KeepDataText=どちらを選んでも、Clone Hero の曲は変更されません。
+japanese.KeepDataButton=設定を残す
+japanese.DeleteDataButton=設定とデータベースを削除する
+
+portuguese.AutoStart=&Iniciar o Serverus em segundo plano junto com o Windows
+portuguese.AddingFirewallRule=Adicionando a regra de firewall...
+portuguese.KeepDataInstruction=Manter as configurações e o banco de dados do Serverus?
+portuguese.KeepDataText=As músicas do Clone Hero não são alteradas em nenhum dos casos.
+portuguese.KeepDataButton=Manter as configurações
+portuguese.DeleteDataButton=Excluir configurações e banco de dados
+
+french.AutoStart=&Lancer Serverus en arrière-plan au démarrage de Windows
+french.AddingFirewallRule=Ajout de la règle de pare-feu...
+french.KeepDataInstruction=Conserver les paramètres et la base de données de Serverus ?
+french.KeepDataText=Dans les deux cas, les chansons de Clone Hero ne sont pas touchées.
+french.KeepDataButton=Conserver les paramètres
+french.DeleteDataButton=Supprimer les paramètres et la base
 
 [Tasks]
-Name: "desktopicon"; Description: "Create a &desktop shortcut"; Flags: unchecked
-Name: "autostart"; Description: "&Start Serverus in the background when Windows starts"; Flags: unchecked
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; Flags: unchecked
+Name: "autostart"; Description: "{cm:AutoStart}"; Flags: unchecked
 
 [Files]
 Source: "..\dist\Serverus.exe"; DestDir: "{app}"; Flags: ignoreversion
@@ -65,8 +114,8 @@ Name: "{commonstartup}\Serverus"; Filename: "{app}\Serverus.exe"; Parameters: "-
 [Run]
 ; Delete first, so upgrades do not pile up duplicate rules.
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Serverus"""; Flags: runhidden
-Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""Serverus"" dir=in action=allow program=""{app}\Serverus.exe"" profile=private enable=yes"; Flags: runhidden; StatusMsg: "Adding the firewall rule..."
-Filename: "{app}\Serverus.exe"; WorkingDir: "{app}"; Description: "Launch Serverus"; Flags: postinstall nowait skipifsilent
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""Serverus"" dir=in action=allow program=""{app}\Serverus.exe"" profile=private enable=yes"; Flags: runhidden; StatusMsg: "{cm:AddingFirewallRule}"
+Filename: "{app}\Serverus.exe"; WorkingDir: "{app}"; Description: "{cm:LaunchProgram,Serverus}"; Flags: postinstall nowait skipifsilent
 
 [UninstallRun]
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Serverus"""; Flags: runhidden; RunOnceId: "FirewallRule"
@@ -166,10 +215,26 @@ begin
     StopServerus;
 end;
 
-// Removes only the files Serverus creates, so anything else (songs included) stays.
+// Closes a --app or --kiosk window left open, which would keep its profile
+// locked. Only browser processes running on that profile are stopped.
+procedure CloseAppWindow(Profile: String);
+var
+  Code: Integer;
+begin
+  StringChangeEx(Profile, '''', '''''', True);
+  Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+    '-NoProfile -NonInteractive -Command "$ids = @(Get-CimInstance Win32_Process | Where-Object { ' +
+    '$_.Name -in ''msedge.exe'', ''chrome.exe'', ''brave.exe'' -and $_.CommandLine -and ' +
+    '$_.CommandLine.Contains(''' + Profile + ''') } | ForEach-Object ProcessId); ' +
+    'if ($ids) { Stop-Process -Id $ids -Force -ErrorAction SilentlyContinue; ' +
+    'Wait-Process -Id $ids -Timeout 10 -ErrorAction SilentlyContinue }"',
+    '', SW_HIDE, ewWaitUntilTerminated, Code);
+end;
+
+// Removes only what Serverus creates, so anything else (songs included) stays.
 procedure RemoveUserData;
 var
-  Dir: String;
+  Dir, Profile: String;
 begin
   Dir := ExpandConstant('{%LOCALAPPDATA}\Serverus');
   DeleteFile(Dir + '\config.json');
@@ -177,6 +242,13 @@ begin
   DeleteFile(Dir + '\serverus.db-wal');
   DeleteFile(Dir + '\serverus.db-shm');
   DelTree(Dir + '\serverus.log*', False, True, False);
+  // The login of the --app and --kiosk windows.
+  Profile := Dir + '\browser-profile';
+  if DirExists(Profile) then
+  begin
+    CloseAppWindow(Profile);
+    DelTree(Profile, True, True, True);
+  end;
   RemoveDir(Dir);
 end;
 
@@ -184,13 +256,12 @@ procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usUninstall then
     StopServerus;
-  // Keeps the data by default, including on silent uninstalls. The buttons have
-  // their own labels, so Windows cannot translate them inside an English prompt.
+  // Keeps the data by default, including on silent uninstalls.
   if (CurUninstallStep = usPostUninstall) and
     DirExists(ExpandConstant('{%LOCALAPPDATA}\Serverus')) then
-    if SuppressibleTaskDialogMsgBox('Keep your Serverus settings and database?',
-      'Your Clone Hero songs are not touched either way.',
-      mbConfirmation, MB_YESNO, ['Keep settings', 'Delete settings and database'],
+    if SuppressibleTaskDialogMsgBox(CustomMessage('KeepDataInstruction'),
+      CustomMessage('KeepDataText'), mbConfirmation, MB_YESNO, [
+      CustomMessage('KeepDataButton'), CustomMessage('DeleteDataButton')],
       0, IDYES) = IDNO then
       RemoveUserData;
 end;

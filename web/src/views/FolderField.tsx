@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { api, errorText, type SetupDefaults, type SongDir } from '../api'
 import ErrorBanner from '../components/ErrorBanner'
+import { t } from '../i18n'
 
-const SOURCES: Record<SongDir['source'], string> = { common: 'Detected', 'settings.ini': 'settings.ini', registry: 'Registry' }
+const sourceName = (source: SongDir['source']) =>
+  source === 'settings.ini' ? source : t(source === 'registry' ? 'folder.sourceRegistry' : 'folder.sourceDetected')
 
 interface Props {
   label: string
@@ -34,14 +36,14 @@ export default function FolderField({ label, value, onChange, defaults }: Props)
     <div className="flex flex-col gap-2">
       <label htmlFor="songs-dir" className="text-sm font-semibold">{label}</label>
       <div className="flex flex-col gap-2 sm:flex-row">
-        <input id="songs-dir" className="input" required placeholder="Full path to your songs folder" value={value} onChange={(e) => onChange(e.target.value)} />
+        <input id="songs-dir" className="input" required placeholder={t('folder.placeholder')} value={value} onChange={(e) => onChange(e.target.value)} />
         {defaults?.browse_supported && (
           <button type="button" className="btn-secondary whitespace-nowrap" disabled={browsing} onClick={() => void browse()}>
-            {browsing ? 'Waiting…' : 'Browse...'}
+            {t(browsing ? 'folder.waiting' : 'folder.browse')}
           </button>
         )}
       </div>
-      {found.length > 0 && <p className="text-sm text-muted">Detected Clone Hero folders</p>}
+      {found.length > 0 && <p className="text-sm text-muted">{t('folder.detectedTitle')}</p>}
       {found.map((d) => (
         <button
           key={d.path}
@@ -51,13 +53,12 @@ export default function FolderField({ label, value, onChange, defaults }: Props)
           onClick={() => onChange(d.path)}
         >
           <span className="mr-auto min-w-0 break-all">{d.path}</span>
-          <span className="badge normal-case">{SOURCES[d.source]}</span>
+          <span className="badge normal-case">{sourceName(d.source)}</span>
         </button>
       ))}
       {defaults && found.length === 0 && (
         <p className="text-sm text-muted">
-          No Clone Hero songs folder was detected. Install and launch Clone Hero at least once so Serverus can
-          auto-detect it{defaults.browse_supported ? ', or choose a folder manually with Browse...' : ', or type its full path.'}
+          {t(defaults.browse_supported ? 'folder.noneBrowse' : 'folder.noneType')}
         </p>
       )}
       <ErrorBanner message={error} onDismiss={() => setError('')} />

@@ -14,16 +14,14 @@ import (
 type progressReader struct {
 	r           io.Reader
 	done, total int64
-	last        int
 	report      ProgressFunc
 }
 
 func (p *progressReader) Read(b []byte) (int, error) {
 	n, err := p.r.Read(b)
-	p.done += int64(n)
-	if percent := int(p.done * 100 / p.total); percent != p.last {
-		p.last = percent
-		p.report(percent)
+	if n > 0 {
+		p.done += int64(n)
+		p.report(p.done, p.total)
 	}
 	return n, err
 }
@@ -67,13 +65,6 @@ func freePath(dir, name string) string {
 		}
 		path = filepath.Join(dir, fmt.Sprintf("%s (%d).sng", strings.TrimSuffix(name, ".sng"), i))
 	}
-}
-
-// noteCount is one charted difficulty in enchor's metadata.
-type noteCount struct {
-	Instrument string `json:"instrument"`
-	Difficulty string `json:"difficulty"`
-	Count      int    `json:"count"`
 }
 
 // missingDifficulties applies the downcharter's rule to 5-fret Guitar and Bass:

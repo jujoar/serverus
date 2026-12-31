@@ -7,7 +7,7 @@
 <p align="center"><b>Self-hosted Clone Hero library sync, downcharter &amp; living-room hub</b></p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/release-v1.0.0-2dd4bf" alt="Release v1.0.0">
+  <img src="https://img.shields.io/badge/release-v1.1.0-2dd4bf" alt="Release v1.1.0">
   <img src="https://img.shields.io/badge/Go-1.26%2B-00ADD8?logo=go&amp;logoColor=white" alt="Go 1.26+">
   <img src="https://img.shields.io/badge/platform-Windows-0078D4" alt="Platform: Windows">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="License: MIT"></a>
@@ -28,9 +28,13 @@ Clone Hero is at its best with a full library and friends around, and keeping th
 |---|---|
 | **P2P mesh sync** | Every PC is an equal peer: no master server, no cloud. Songs, users, requests and play history sync, and song files are verified with SHA-256. A `read_only` mirror receives changes and never publishes its own. |
 | **Two-phase incremental scanner** | Songs are listed as soon as their metadata is read; only new and changed songs are then hashed. |
-| **Search and download** | Find songs on [enchor.us](https://www.enchor.us) and download them in the background. |
+| **Search and download** | Find songs on [enchor.us](https://www.enchor.us) and download them in the background, with live size and speed, and cancel any time. |
+| **Rich result cards** | Expand a result for album art, instrument, difficulty and intensity badges, duration and offset, average and maximum NPS, note counts and chart feature flags. |
 | **5-fret downcharter** | A clean-room generator that adds missing Hard, Medium and Easy difficulties. |
-| **Living-room friendly** | TV and gamepad navigation, a mobile web app you open with a QR code, and `serverus.local` (mDNS) access. |
+| **Living-room friendly** | TV and gamepad navigation, `--app` and `--kiosk` windows, a mobile web app you open with a QR code, and `serverus.local` (mDNS) access. |
+| **Themes and languages** | Five themes, including Light and High Contrast. Web app and installer in English, Español, 日本語, Português and Français. |
+| **Accessibility** | Keyboard and Xbox gamepad navigation by rows, visible focus, screen reader labels and reduced motion support. |
+| **Network diagnostics** | Admins see the round-trip time to each peer. |
 | **Roles and notifications** | Users request songs, admins approve them, and in-app notifications keep both informed. |
 | **Safe deletions** | If 5 or more songs disappear at once, the deletion waits for an admin to confirm it or restore them from peers. |
 | **Silent tray app** | Runs in the Windows system tray, with no terminal window. |
@@ -42,7 +46,7 @@ Windows 10 or 11, 64-bit.
 
 | File | Use it for |
 |---|---|
-| `Serverus-Setup-1.0.0.exe` | **Installer (recommended).** Adds shortcuts and the firewall rule. |
+| `Serverus-Setup-1.1.0.exe` | **Installer (recommended).** Adds shortcuts and the firewall rule. |
 | `Serverus.exe` | **Portable.** Put it in its own folder and run it. |
 | `SHA256SUMS.txt` | Checksums of both. |
 
@@ -51,6 +55,8 @@ The installer asks for administrator rights. It installs to `Program Files\Serve
 - **Create a desktop shortcut.**
 - **Start Serverus in the background when Windows starts:** only the tray icon appears, with no browser and no window.
 
+The installer follows your Windows display language. To choose another, run it with `/LANG=english`, `spanish`, `japanese`, `portuguese` or `french`.
+
 A newer installer upgrades in place. Uninstalling keeps your settings and database unless you choose to delete them, and never touches your songs folder.
 
 ## Verifying downloads
@@ -58,7 +64,7 @@ A newer installer upgrades in place. Uninstalling keeps your settings and databa
 Run this in the folder holding the download (use `Serverus.exe` for the portable version):
 
 ```powershell
-(Get-FileHash .\Serverus-Setup-1.0.0.exe -Algorithm SHA256).Hash.ToLower()
+(Get-FileHash .\Serverus-Setup-1.1.0.exe -Algorithm SHA256).Hash.ToLower()
 ```
 
 The result must match that file's line in `SHA256SUMS.txt`.
@@ -99,9 +105,23 @@ Select **Phone / QR** and scan the code from a device on the same Wi-Fi. To inst
 - **iPhone:** Share → Add to Home Screen
 - **Android:** ⋮ → Add to Home screen
 
+### Settings
+
+Open **Settings** from the gear button or the account menu. Theme and language are saved to your account on that PC, so they follow you to any browser or phone that connects to it; they do not sync between PCs. UI scale is saved in each browser. Some messages from the server are still in English.
+
+### TV and handheld
+
+`--kiosk` opens Serverus fullscreen and `--app` in a window without tabs or address bar, using Edge, Chrome or Brave. For a couch or handheld shortcut, point it at:
+
+```text
+"C:\Program Files\Serverus\Serverus.exe" --kiosk
+```
+
+With the portable version, use the path to your `Serverus.exe`. Sign in once in that window; it remembers you. **F11** leaves fullscreen. Close the window before switching between `--app` and `--kiosk`.
+
 ### Downcharter
 
-- **Generate missing difficulties** (in the account menu and in Search): **Ask**, **Always** or **Off** for new downloads.
+- **Generate missing difficulties** (in Settings and in Search): **Ask**, **Always** or **Off** for new downloads.
 - **Generate Difficulties** on a song in the Library runs it for that song and shows what will be created first.
 
 Generating changes the chart file, so existing Clone Hero high scores for that song may not carry over. Rescan songs in Clone Hero afterwards.
@@ -121,7 +141,9 @@ Command-line options:
 
 | Option | Effect |
 |---|---|
-| `--no-browser` | Do not open the browser on startup. |
+| `--app` | Open Serverus in its own window, without tabs or address bar. |
+| `--kiosk` | Open that window fullscreen. Wins over `--app`. |
+| `--no-browser` | Do not open the browser on startup. Wins over `--app` and `--kiosk`. |
 | `--log-stderr` | Also print the log to the terminal (for development). |
 | `--config <path>`, `--db <path>` | Use another config file or database. |
 
@@ -143,7 +165,7 @@ Requires Windows (x64), [Go](https://go.dev/dl/) 1.26+ and [Node.js](https://nod
 
 ```powershell
 .\scripts\build.ps1              # dist\Serverus.exe
-.\scripts\build.ps1 -Installer   # also dist\Serverus-Setup-1.0.0.exe
+.\scripts\build.ps1 -Installer   # also dist\Serverus-Setup-1.1.0.exe
 ```
 
 Both write `dist\SHA256SUMS.txt`. The installer needs [Inno Setup](https://jrsoftware.org/isdl.php) 6.3 or newer. If PowerShell blocks the script, run `powershell -ExecutionPolicy Bypass -File .\scripts\build.ps1`.

@@ -1,0 +1,13 @@
+// The base dictionary: its keys are the only valid translation keys. A plural
+// has a second "_one" key, used when {count} is singular in the active language.
+import common from './en/common'
+import library from './en/library'
+import manage from './en/manage'
+import setup from './en/setup'
+import shell from './en/shell'
+
+const en = { ...common, ...shell, ...library, ...manage, ...setup }
+
+export type Key = keyof typeof en
+export type Dictionary = Record<Key, string>
+export default en

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { api, type BulkDelete } from '../api'
 import { useAction } from '../hooks/usePolled'
+import { t } from '../i18n'
 import ConfirmDialog from '../views/ConfirmDialog'
 import ErrorBanner from './ErrorBanner'
 
@@ -21,28 +22,26 @@ export default function BulkDeleteBanner({ batches, refresh }: { batches: BulkDe
       <ErrorBanner message={error} onDismiss={dismiss} />
       {batches.map((b) => (
         <div key={b.id} role="alert" className="notice flex flex-col gap-2 border-2">
-          <strong className="text-warning">Bulk deletion paused: {b.song_count} songs</strong>
+          <strong className="text-warning">{t('bulk.title', { count: b.song_count })}</strong>
           <p>
-            {b.source === 'local'
-              ? 'These songs disappeared from this computer (deleted in Explorer or on disk). Nothing has been deleted on other devices yet.'
-              : 'A peer asks to delete these songs. Nothing has been deleted here yet.'}
+            {t(b.source === 'local' ? 'bulk.local' : 'bulk.peer')}
           </p>
           <ul className="text-sm break-all text-muted">
             {b.songs.slice(0, PREVIEW).map((s) => <li key={`${s.game_id}/${s.rel_path}`}>{s.rel_path}</li>)}
-            {b.song_count > PREVIEW && <li>…and {b.song_count - PREVIEW} more</li>}
+            {b.song_count > PREVIEW && <li>{t('bulk.more', { count: b.song_count - PREVIEW })}</li>}
           </ul>
           <div className="flex flex-wrap justify-end gap-2">
             <button className="btn-secondary" disabled={busy} onClick={() => void run(() => api.resolveBulkDelete(b.id, 'cancel'))}>
-              Cancel &amp; Keep/Restore
+              {t('bulk.cancel')}
             </button>
-            <button className="btn-danger" disabled={busy} onClick={() => setDoomed(b)}>Confirm Deletion</button>
+            <button className="btn-danger" disabled={busy} onClick={() => setDoomed(b)}>{t('bulk.confirm')}</button>
           </div>
         </div>
       ))}
       {doomed && (
         <ConfirmDialog
-          title={`Delete ${doomed.song_count} songs?`}
-          message="The deletion will be applied and replicated to your network. This cannot be undone."
+          title={t('bulk.confirmTitle', { count: doomed.song_count })}
+          message={t('bulk.confirmMessage')}
           busy={busy}
           onCancel={() => setDoomed(undefined)}
           onConfirm={() => void confirm(doomed.id)}

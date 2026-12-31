@@ -72,33 +72,14 @@ func (e *EnchorProvider) Search(ctx context.Context, query string, page int) ([]
 		return nil, fmt.Errorf("enchor search: %s", res.Status)
 	}
 	var out struct {
-		Data []struct {
-			MD5        string `json:"md5"`
-			Name       string `json:"name"`
-			Artist     string `json:"artist"`
-			Album      string `json:"album"`
-			Genre      string `json:"genre"`
-			Year       string `json:"year"`
-			Charter    string `json:"charter"`
-			SongLength int    `json:"song_length"`
-			HasVideo   bool   `json:"hasVideoBackground"`
-			NotesData  struct {
-				NoteCounts []noteCount `json:"noteCounts"`
-			} `json:"notesData"`
-		} `json:"data"`
+		Data []enchorSong `json:"data"`
 	}
 	if err := json.NewDecoder(io.LimitReader(res.Body, 32<<20)).Decode(&out); err != nil {
 		return nil, fmt.Errorf("enchor search: %w", err)
 	}
 	results := make([]SearchResult, 0, len(out.Data))
 	for _, s := range out.Data {
-		results = append(results, SearchResult{
-			ProviderID: e.ProviderID(), ProviderSongID: s.MD5,
-			Title: sngmeta.StripTags(s.Name), Artist: sngmeta.StripTags(s.Artist), Album: sngmeta.StripTags(s.Album),
-			Genre: sngmeta.StripTags(s.Genre), Year: s.Year, Charter: sngmeta.StripTags(s.Charter),
-			HasVideo: s.HasVideo, DurationMS: s.SongLength,
-			MissingDifficulties: missingDifficulties(s.NotesData.NoteCounts),
-		})
+		results = append(results, e.result(s))
 	}
 	return results, nil
 }
@@ -148,8 +129,8 @@ func (e *EnchorProvider) Download(ctx context.Context, providerSongID, destDir s
 	defer tmp.Close()
 
 	src := io.Reader(res.Body)
-	if res.ContentLength > 0 && onProgress != nil {
-		src = &progressReader{r: res.Body, total: res.ContentLength, report: onProgress, last: -1}
+	if onProgress != nil {
+		src = &progressReader{r: res.Body, total: res.ContentLength, report: onProgress}
 	}
 	// A body shorter than Content-Length surfaces here as ErrUnexpectedEOF.
 	if _, err := io.Copy(tmp, src); err != nil {

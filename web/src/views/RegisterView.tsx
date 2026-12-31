@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { api, errorText, type Role } from '../api'
 import AuthLayout from '../components/AuthLayout'
 import ErrorBanner from '../components/ErrorBanner'
+import { t } from '../i18n'
 
 export default function RegisterView({ onBack }: { onBack: () => void }) {
   const [username, setUsername] = useState('')
@@ -26,33 +27,33 @@ export default function RegisterView({ onBack }: { onBack: () => void }) {
   }
 
   return (
-    <AuthLayout title="Request access">
+    <AuthLayout title={t('auth.requestAccess')}>
       {sent ? (
         <div role="status" className="card flex flex-col gap-4 text-center">
-          <p className="text-success">Request submitted. An admin will review and approve your account.</p>
-          <button className="btn-primary" onClick={onBack}>Back to Login</button>
+          <p className="text-success">{t('auth.requestSubmitted')}</p>
+          <button className="btn-primary" onClick={onBack}>{t('auth.backToLogin')}</button>
         </div>
       ) : (
         <>
           <ErrorBanner message={error} onDismiss={() => setError('')} />
           <form onSubmit={submit} className="card flex flex-col gap-4">
             <label className="field">
-              Username
+              {t('auth.username')}
               <input className="input" required maxLength={32} autoComplete="username" autoCapitalize="none" value={username} onChange={(e) => setUsername(e.target.value)} />
             </label>
             <label className="field">
-              Password (8 to 128 characters)
+              {t('auth.passwordRange')}
               <input className="input" type="password" required minLength={8} maxLength={128} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
             </label>
             <label className="field">
-              Access level
+              {t('auth.accessLevel')}
               <select className="input" value={role} onChange={(e) => setRole(e.target.value as Role)}>
-                <option value="user">user</option>
-                <option value="admin">admin</option>
+                <option value="user">{t('role.user')}</option>
+                <option value="admin">{t('role.admin')}</option>
               </select>
             </label>
-            <button className="btn-primary" disabled={busy}>{busy ? 'Sending…' : 'Submit request'}</button>
-            <button type="button" className="btn-ghost text-sm" onClick={onBack}>Back to Login</button>
+            <button className="btn-primary" disabled={busy}>{t(busy ? 'auth.sending' : 'auth.submitRequest')}</button>
+            <button type="button" className="btn-ghost text-sm" onClick={onBack}>{t('auth.backToLogin')}</button>
           </form>
         </>
       )}

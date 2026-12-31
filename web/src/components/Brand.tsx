@@ -1,5 +1,5 @@
-// Five fret colors: decoration only, so they stay out of the theme tokens.
-const FRETS = ['#4ade80', '#f87171', '#facc15', '#60a5fa', '#fb923c']
+// Decoration; each theme tunes the five --fret-* tokens.
+const FRETS = ['green', 'red', 'yellow', 'blue', 'orange']
 
 export default function Brand({ large }: { large?: boolean }) {
   return (
@@ -8,7 +8,7 @@ export default function Brand({ large }: { large?: boolean }) {
       <span className={`-mr-[0.18em] font-extrabold tracking-[0.18em] uppercase ${large ? 'text-3xl' : 'text-lg'}`}>Serverus</span>
       <span aria-hidden className="flex gap-1">
         {FRETS.map((color) => (
-          <span key={color} className={`h-1 flex-1 rounded-full ${large ? 'h-1.5' : ''}`} style={{ backgroundColor: color }} />
+          <span key={color} className={`h-1 flex-1 rounded-full ${large ? 'h-1.5' : ''}`} style={{ backgroundColor: `var(--fret-${color})` }} />
         ))}
       </span>
     </span>

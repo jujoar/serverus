@@ -20,6 +20,13 @@ export interface User {
   role: Role
   active: boolean
   created_at: string
+  preferences?: Preferences // only on the logged-in user
+}
+
+/** A user's own settings; empty means unset. */
+export interface Preferences {
+  theme: string
+  language: '' | 'en' | 'es' | 'pt' | 'fr' | 'ja'
 }
 
 export interface Song {
@@ -48,6 +55,30 @@ export interface ScanStatus {
   indexing: Indexing
 }
 
+export interface ChartTrack {
+  difficulty: string
+  notes: number
+  avg_nps?: number
+  max_nps?: number
+}
+
+export interface ChartInstrument {
+  name: string
+  intensity?: number
+  drums?: 'pro' | 'five_lane'
+  tracks?: ChartTrack[] // hardest first; none for vocals
+}
+
+/** Absent: the provider does not tell. */
+export interface ChartFeatures {
+  solo_sections?: boolean
+  lyrics?: boolean
+  forced_notes?: boolean
+  tap_notes?: boolean
+  open_notes?: boolean
+  video_background?: boolean
+}
+
 export interface SearchResult {
   provider_id: string
   provider_song_id: string
@@ -57,8 +88,11 @@ export interface SearchResult {
   genre: string
   year: string
   charter: string
-  has_video: boolean
-  duration_ms: number
+  album_art_url?: string
+  duration_ms?: number
+  offset_ms?: number
+  instruments?: ChartInstrument[]
+  features: ChartFeatures
   missing_difficulties?: boolean // absent if the provider does not tell
 }
 
@@ -70,13 +104,19 @@ export interface Download {
   title: string
   artist: string
   charter: string
-  status: 'pending' | 'downloading' | 'completed' | 'failed'
+  status: 'pending' | 'downloading' | 'completed' | 'failed' | 'cancelled'
   progress: number
   error_message: string
   downchart: boolean
   note: string
   created_at: string
   updated_at: string
+  // Live values of the running job; zero otherwise.
+  bytes_downloaded: number
+  total_bytes: number // 0 if unknown
+  speed_bps: number
+  finishing: boolean // downloaded, being added to the library
+  can_cancel: boolean
 }
 
 export interface SongRequest {
@@ -231,6 +271,8 @@ export interface Peer {
   status: 'online' | 'offline' | 'error' | 'unknown'
   last_seen_at: string // year 1: never
   last_sync_at: string
+  latency_ms?: number // absent: unreachable or not measured
+  latency_checked_at?: string // absent: not measured
 }
 
 export interface MeshInfo {
@@ -242,6 +284,7 @@ export interface MeshInfo {
   join_code: string // empty: this node is not in a network
   static_peers: string[]
   peers: Peer[]
+  latency_probing: boolean
   discovered_lan: LanNode[]
 }
 

@@ -1,0 +1,92 @@
+/*
+ * Design tokens, one block per theme. data-theme sits on <html>, and on the
+ * swatches of the theme picker, so every block must set every token.
+ * The ids are listed in hooks/useTheme.ts and in index.html.
+ */
+
+/* Studio-hardware: graphite panels, one signal-teal accent, amber focus. */
+:root, [data-theme="studio-teal"] {
+  color-scheme: dark;
+  --bg-canvas: #0b0d10; --bg-surface: #13171c; --bg-elevated: #1e242c;
+  --border-subtle: #2b333e; --border-strong: #46515f;
+  --text-primary: #eef1f5; --text-secondary: #9ca7b4; --text-muted: #9ca7b4;
+  --accent-primary: #2dd4bf; --accent-hover: #5eead4; --text-on-accent: #04201c;
+  --focus-ring: #ffe04a;
+  --status-success: #4ade80; --status-warning: #ffb454; --status-info: #5eead4;
+  --status-danger: #ff7b72; --status-danger-bg: #2a1112;
+  --status-danger-solid: #cf2b2b; --text-on-danger: #ffffff;
+  --badge-alert: #dc2626; --text-on-badge: #ffffff; /* unread counts */
+  --fret-green: #4ade80; --fret-red: #f87171; --fret-yellow: #facc15; --fret-blue: #60a5fa; --fret-orange: #fb923c;
+  --backdrop: rgb(0 0 0 / 0.75); --backdrop-soft: rgb(0 0 0 / 0.6); --shadow-overlay: rgb(0 0 0 / 0.6);
+  --edge: inset 0 1px 0 rgb(255 255 255 / 0.05); /* lit top edge */
+  --disabled-opacity: 0.45;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --bg-canvas: #eef1f5; --bg-surface: #ffffff; --bg-elevated: #e2e7ee;
+  --border-subtle: #cbd3de; --border-strong: #768394;
+  --text-primary: #111820; --text-secondary: #36414f; --text-muted: #4b5766;
+  --accent-primary: #0b6b63; --accent-hover: #08534d; --text-on-accent: #ffffff;
+  --focus-ring: #1d4ed8;
+  --status-success: #146030; --status-warning: #854700; --status-info: #08534d;
+  --status-danger: #ab1f1b; --status-danger-bg: #fdecea;
+  --status-danger-solid: #b91c1c; --text-on-danger: #ffffff;
+  --badge-alert: #c81e1e; --text-on-badge: #ffffff;
+  --fret-green: #15803d; --fret-red: #dc2626; --fret-yellow: #a16207; --fret-blue: #2563eb; --fret-orange: #c2410c;
+  --backdrop: rgb(15 23 42 / 0.55); --backdrop-soft: rgb(15 23 42 / 0.4); --shadow-overlay: rgb(15 23 42 / 0.25);
+  --edge: 0 1px 2px rgb(15 23 42 / 0.08);
+  --disabled-opacity: 0.5;
+}
+
+[data-theme="midnight-stage"] {
+  color-scheme: dark;
+  --bg-canvas: #080a1a; --bg-surface: #10132b; --bg-elevated: #1a1f40;
+  --border-subtle: #272d55; --border-strong: #4a5289;
+  --text-primary: #eef0ff; --text-secondary: #b3b9dd; --text-muted: #9ea5cc;
+  --accent-primary: #22d3ee; --accent-hover: #67e8f9; --text-on-accent: #04181f;
+  --focus-ring: #ffe04a;
+  --status-success: #4ade80; --status-warning: #ffb454; --status-info: #67e8f9;
+  --status-danger: #ff8089; --status-danger-bg: #2c1024;
+  --status-danger-solid: #c9293c; --text-on-danger: #ffffff;
+  --badge-alert: #dc2626; --text-on-badge: #ffffff;
+  --fret-green: #4ade80; --fret-red: #fb7185; --fret-yellow: #facc15; --fret-blue: #60a5fa; --fret-orange: #fb923c;
+  --backdrop: rgb(3 4 14 / 0.8); --backdrop-soft: rgb(3 4 14 / 0.65); --shadow-overlay: rgb(0 0 0 / 0.65);
+  --edge: inset 0 1px 0 rgb(165 180 252 / 0.08);
+  --disabled-opacity: 0.45;
+}
+
+[data-theme="obsidian-amber"] {
+  color-scheme: dark;
+  --bg-canvas: #030303; --bg-surface: #0f0f0f; --bg-elevated: #1c1c1c;
+  --border-subtle: #2a2a2a; --border-strong: #525252;
+  --text-primary: #f2f2f2; --text-secondary: #b8b8b8; --text-muted: #a3a3a3;
+  --accent-primary: #f5b13d; --accent-hover: #ffc766; --text-on-accent: #1f1300;
+  --focus-ring: #ffffff; /* amber is taken by the accent */
+  --status-success: #4ade80; --status-warning: #fb923c; --status-info: #7dd3fc;
+  --status-danger: #ff7b72; --status-danger-bg: #240e0e;
+  --status-danger-solid: #c62828; --text-on-danger: #ffffff;
+  --badge-alert: #dc2626; --text-on-badge: #ffffff;
+  --fret-green: #4ade80; --fret-red: #f87171; --fret-yellow: #facc15; --fret-blue: #60a5fa; --fret-orange: #fb923c;
+  --backdrop: rgb(0 0 0 / 0.8); --backdrop-soft: rgb(0 0 0 / 0.65); --shadow-overlay: rgb(0 0 0 / 0.7);
+  --edge: inset 0 1px 0 rgb(255 255 255 / 0.05);
+  --disabled-opacity: 0.45;
+}
+
+/* WCAG AAA. Its 2px edges and disabled states are in a11y.css. */
+[data-theme="high-contrast"] {
+  color-scheme: dark;
+  --bg-canvas: #000000; --bg-surface: #000000; --bg-elevated: #1a1a1a;
+  --border-subtle: #bfbfbf; --border-strong: #ffffff;
+  --text-primary: #ffffff; --text-secondary: #ffffff; --text-muted: #d9d9d9;
+  --accent-primary: #00e5ff; --accent-hover: #80f2ff; --text-on-accent: #000000;
+  --focus-ring: #ffff00;
+  --status-success: #5cff8a; --status-warning: #ffd000; --status-info: #80f2ff;
+  --status-danger: #ff9e9e; --status-danger-bg: #000000;
+  --status-danger-solid: #ff9e9e; --text-on-danger: #000000;
+  --badge-alert: #ff9e9e; --text-on-badge: #000000;
+  --fret-green: #00ff66; --fret-red: #ff6b6b; --fret-yellow: #ffff00; --fret-blue: #66b3ff; --fret-orange: #ff9f1a;
+  --backdrop: rgb(0 0 0 / 0.92); --backdrop-soft: rgb(0 0 0 / 0.92); --shadow-overlay: transparent;
+  --edge: none;
+  --disabled-opacity: 1;
+}

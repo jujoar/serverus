@@ -30,7 +30,7 @@ const (
 func (t *tray) open() {
 	ms, _, _ := getDoubleClickTime.Call()
 	if time.Since(t.lastOpen) > time.Duration(ms)*time.Millisecond {
-		openBrowser(t.url)
+		t.browse(t.url)
 	}
 	t.lastOpen = time.Now()
 }
@@ -68,7 +68,7 @@ func (t *tray) showMenu(hwnd uintptr) {
 
 	switch choice {
 	case cmdOpen:
-		openBrowser(t.url)
+		t.browse(t.url)
 	case cmdLog:
 		openFile(t.logPath)
 	case cmdQuit:

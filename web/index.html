@@ -12,6 +12,15 @@
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <title>Serverus</title>
+    <script>
+      // Sets the theme before the first paint. Mirrors src/hooks/useTheme.ts.
+      ;(function () {
+        var themes = ['studio-teal', 'light', 'midnight-stage', 'obsidian-amber', 'high-contrast']
+        var theme = localStorage.getItem('serverus.theme')
+        if (themes.indexOf(theme) < 0) theme = matchMedia('(prefers-contrast: more)').matches ? 'high-contrast' : themes[0]
+        document.documentElement.dataset.theme = theme
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>

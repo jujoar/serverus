@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strconv"
 	"testing"
@@ -84,8 +85,8 @@ func TestSearch(t *testing.T) {
 	})
 	got, err := p.Search(context.Background(), " fire ", 0)
 	want := []SearchResult{{ProviderID: "enchor", ProviderSongID: testID, Title: "Fire", Artist: "A",
-		Year: "2006", Charter: "Neversoft", HasVideo: true, DurationMS: 1000}}
-	if err != nil || !slices.Equal(got, want) {
+		Year: "2006", Charter: "Neversoft", DurationMS: 1000, Features: Features{VideoBackground: ptr(true)}}}
+	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %+v, %v", got, err)
 	}
 }
@@ -108,8 +109,13 @@ func TestDownload(t *testing.T) {
 	body := fakeSNG("name", `..\What? "Yes": <b>a|b*</b>`, "artist", "AC/DC", "charter", "<color=#fff>me</color>")
 	p := testProvider(t, serve(body))
 	dir := t.TempDir()
-	var progress []int
-	path, err := p.Download(context.Background(), testID, dir, func(n int) { progress = append(progress, n) })
+	var progress []int64
+	path, err := p.Download(context.Background(), testID, dir, func(done, total int64) {
+		if total != int64(len(body)) {
+			t.Errorf("total = %d", total)
+		}
+		progress = append(progress, done)
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,7 +125,7 @@ func TestDownload(t *testing.T) {
 	if got, _ := os.ReadFile(path); !bytes.Equal(got, body) {
 		t.Error("bytes differ")
 	}
-	if len(progress) == 0 || progress[len(progress)-1] != 100 || !slices.IsSorted(progress) {
+	if len(progress) == 0 || progress[len(progress)-1] != int64(len(body)) || !slices.IsSorted(progress) {
 		t.Errorf("progress = %v", progress)
 	}
 	second, err := p.Download(context.Background(), testID, dir, nil)
@@ -174,7 +180,7 @@ func TestDownloadCancel(t *testing.T) {
 	dir := t.TempDir()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	_, err := p.Download(ctx, testID, dir, func(int) { cancel() })
+	_, err := p.Download(ctx, testID, dir, func(int64, int64) { cancel() })
 	if !errors.Is(err, context.Canceled) {
 		t.Errorf("err = %v", err)
 	}

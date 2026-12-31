@@ -16,6 +16,10 @@ const (
 	StatusFailed      = "failed"
 )
 
+// CancelledMessage is the error message that tells a cancelled download from
+// one that failed; both are stored as failed.
+const CancelledMessage = "cancelled"
+
 const defaultDownloadLimit = 100
 
 // Download represents a queued provider download in the downloads table.
@@ -164,8 +168,9 @@ func (d *DB) FailDownload(ctx context.Context, id, errMsg string) error {
 // finished or does not exist.
 func (d *DB) CancelDownload(ctx context.Context, id string) (bool, error) {
 	res, err := d.db.ExecContext(ctx, `UPDATE downloads
-		SET status = ?, error_message = 'cancelled', updated_at = CURRENT_TIMESTAMP
-		WHERE id = ? AND status IN (?, ?)`, StatusFailed, id, StatusPending, StatusDownloading)
+		SET status = ?, error_message = ?, updated_at = CURRENT_TIMESTAMP
+		WHERE id = ? AND status IN (?, ?)`,
+		StatusFailed, CancelledMessage, id, StatusPending, StatusDownloading)
 	if err != nil {
 		return false, fmt.Errorf("cancel download %q: %w", id, err)
 	}

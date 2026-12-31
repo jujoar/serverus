@@ -24,7 +24,7 @@ func TestTrayStructSizes(t *testing.T) {
 func TestTrayClosesAndEndsWithTheSession(t *testing.T) {
 	sendMessage := user32.NewProc("SendMessageW")
 	quit := make(chan struct{}, 2)
-	stop := startTray("http://localhost:1", "", func() { quit <- struct{}{} })
+	stop := startTray("http://localhost:1", "", func(string) {}, func() { quit <- struct{}{} })
 	hwnd := activeTray.hwnd
 
 	if r, _, _ := sendMessage.Call(hwnd, wmQueryEndSession, 0, 0); r != 1 {

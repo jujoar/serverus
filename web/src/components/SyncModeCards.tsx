@@ -1,17 +1,10 @@
 import type { SyncMode } from '../api'
+import { t } from '../i18n'
 
-const MODES: { value: SyncMode; title: string; description: string }[] = [
-  {
-    value: 'read_write',
-    title: 'Read & Write (Full Node)',
-    description: 'Syncs both ways: songs you download or delete here are replicated across your network.',
-  },
-  {
-    value: 'read_only',
-    title: 'Read-Only (Mirror)',
-    description: 'Receives songs and updates from the network. Protects the network from accidental local deletions or changes — ideal for handhelds, guest PCs, or backup mirrors.',
-  },
-]
+const MODES = [
+  { value: 'read_write', title: 'syncMode.readWriteTitle', description: 'syncMode.readWriteBody' },
+  { value: 'read_only', title: 'syncMode.readOnlyTitle', description: 'syncMode.readOnlyBody' },
+] as const
 
 interface Props {
   value: SyncMode
@@ -21,12 +14,12 @@ interface Props {
 
 export default function SyncModeCards({ value, disabled, onChange }: Props) {
   return (
-    <div role="group" aria-label="Sync mode" className="flex flex-col gap-2">
-      <p className="text-sm font-semibold">Sync mode</p>
+    <div role="group" aria-label={t('syncMode.label')} className="flex flex-col gap-2">
+      <p className="text-sm font-semibold">{t('syncMode.label')}</p>
       {MODES.map((m) => (
         <button key={m.value} type="button" className="btn-toggle" aria-pressed={value === m.value} disabled={disabled} onClick={() => onChange(m.value)}>
-          <strong className="block">{m.title}</strong>
-          <span className="block text-sm font-normal text-muted">{m.description}</span>
+          <strong className="block">{t(m.title)}</strong>
+          <span className="block text-sm font-normal text-muted">{t(m.description)}</span>
         </button>
       ))}
     </div>

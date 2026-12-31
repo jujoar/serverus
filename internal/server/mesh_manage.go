@@ -10,6 +10,7 @@ import (
 	"serverus/internal/config"
 	"serverus/internal/discovery"
 	"serverus/internal/mesh"
+	"serverus/internal/syncer"
 )
 
 const (
@@ -61,6 +62,10 @@ type peerView struct {
 	Status     string    `json:"status"`
 	LastSeenAt time.Time `json:"last_seen_at"`
 	LastSyncAt time.Time `json:"last_sync_at"`
+	// Absent if the peer did not answer or has not been measured; the time
+	// tells which.
+	LatencyMS        *int64    `json:"latency_ms,omitempty"`
+	LatencyCheckedAt time.Time `json:"latency_checked_at,omitzero"`
 }
 
 // meshInfo includes the Join Code, so it is for admins only.
@@ -70,10 +75,17 @@ func (s *server) meshInfo(w http.ResponseWriter, r *http.Request) {
 		internalError(w, err)
 		return
 	}
+	var latencies map[string]syncer.Latency
+	var probing bool
+	if s.syncer != nil {
+		latencies, probing = s.syncer.Latencies()
+	}
 	peers := make([]peerView, 0, len(stored))
 	for _, p := range stored {
+		latency := latencies[p.NodeID]
 		peers = append(peers, peerView{NodeID: p.NodeID, NodeName: p.Name, Address: p.Address,
-			SyncMode: p.SyncMode, Status: p.Status, LastSeenAt: p.LastSeenAt, LastSyncAt: p.LastSyncAt})
+			SyncMode: p.SyncMode, Status: p.Status, LastSeenAt: p.LastSeenAt, LastSyncAt: p.LastSyncAt,
+			LatencyMS: latency.MS, LatencyCheckedAt: latency.CheckedAt})
 	}
 	live := s.cfg.Live()
 	w.Header().Set("Cache-Control", "no-store")
@@ -81,6 +93,7 @@ func (s *server) meshInfo(w http.ResponseWriter, r *http.Request) {
 		"node_id": s.cfg.NodeID, "node_name": live.NodeName, "network_id": s.cfg.NetworkID,
 		"network_name": s.cfg.NetworkName, "sync_mode": live.SyncMode, "join_code": s.joinCode(),
 		"static_peers": append([]string{}, live.Peers...), "peers": peers, "discovered_lan": s.discovered(),
+		"latency_probing": probing,
 	})
 }
 

@@ -31,9 +31,8 @@ type Worker struct {
 	notify       chan struct{}
 	enqueueMu    sync.Mutex // makes the duplicate check and insert one step
 
-	currentMu sync.Mutex // guards the running job below
-	currentID string
-	stop      context.CancelFunc
+	currentMu sync.Mutex // guards current
+	current   *activeJob // nil while idle
 }
 
 // New returns a worker; start it with Run.
@@ -133,6 +132,9 @@ func (w *Worker) processOne(ctx context.Context, job db.Download) {
 		}
 	}()
 	err := w.download(ctx, logger, job)
+	if ctx.Err() != nil && !w.finishing() {
+		logger.Info("download stopped") // cancelled or shutting down
+	}
 	if err == nil || ctx.Err() != nil {
 		// On shutdown the row stays downloading and is requeued at startup;
 		// a cancelled one is already marked.
@@ -159,7 +161,12 @@ func (w *Worker) download(ctx context.Context, logger *slog.Logger, job db.Downl
 	}
 
 	last := 0
-	saved, err := provider.Download(ctx, job.ProviderSongID, destDir, func(percent int) {
+	saved, err := provider.Download(ctx, job.ProviderSongID, destDir, func(done, total int64) {
+		w.transferred(done, total)
+		if total <= 0 || ctx.Err() != nil {
+			return
+		}
+		percent := int(min(done*100/total, 100))
 		if percent <= last || (percent-last < 5 && percent < 100) {
 			return
 		}
@@ -170,6 +177,13 @@ func (w *Worker) download(ctx context.Context, logger *slog.Logger, job db.Downl
 	})
 	if err != nil {
 		return err
+	}
+	if !w.commit() {
+		// Cancelled as the transfer ended: nothing of it may stay or be indexed.
+		if err := removeDownloaded(destDir, saved); err != nil {
+			logger.Error("remove cancelled download", "err", err)
+		}
+		return nil
 	}
 
 	// The file is in place: record it even if shutdown starts now, so that

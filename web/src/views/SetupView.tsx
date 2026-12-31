@@ -7,6 +7,7 @@ import { setupSteps } from '../components/setup/steps'
 import { waitForNode } from '../hooks/useNodeSetup'
 import { useAction } from '../hooks/usePolled'
 import { useSetupForm } from '../hooks/useSetupForm'
+import { t } from '../i18n'
 
 export default function SetupView({ onDone }: { onDone: () => Promise<void> }) {
   const form = useSetupForm()
@@ -59,19 +60,19 @@ export default function SetupView({ onDone }: { onDone: () => Promise<void> }) {
     void run(advance)
   }
 
-  let label = step.action ?? 'Next'
-  if (saved) label = form.result?.joinCode ? "I've saved my Join Code — Continue" : 'Continue'
+  let label = t(step.action ?? 'setup.next')
+  if (saved) label = t(form.result?.joinCode ? 'setup.savedContinue' : 'setup.continue')
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-lg flex-col justify-center gap-4 p-4">
       <h1 className="flex flex-col items-center gap-2">
         <Brand large />
-        <span className="eyebrow">Set up this device</span>
+        <span className="eyebrow">{t('setup.subtitle')}</span>
       </h1>
-      <StepIndicator titles={steps.map((s) => s.title)} index={index} />
+      <StepIndicator titles={steps.map((s) => t(s.title))} index={index} />
       <h2 ref={heading} tabIndex={-1} className="text-xl font-bold">
-        <span className="sr-only">Step {index + 1} of {steps.length}: </span>
-        {step.title}
+        <span className="sr-only">{t('setup.stepOf', { step: index + 1, total: steps.length })}: </span>
+        {t(step.title)}
       </h2>
       <form onSubmit={onSubmit} className="card flex flex-col gap-4">
         <step.Body form={form} finish={finish} restart={() => setIndex(0)} />
@@ -79,11 +80,11 @@ export default function SetupView({ onDone }: { onDone: () => Promise<void> }) {
         <div className="flex gap-2">
           {index > 0 && !saved && (
             <button key="back" type="button" className="btn-secondary" data-focusable disabled={busy} onClick={back}>
-              {step.waits ? 'Cancel' : 'Back'}
+              {t(step.waits ? 'action.cancel' : 'action.back')}
             </button>
           )}
           {!step.waits && (
-            <button key="next" className="btn-primary flex-1" data-focusable disabled={busy}>{busy ? 'Working…' : label}</button>
+            <button key="next" className="btn-primary flex-1" data-focusable disabled={busy}>{busy ? t('setup.working') : label}</button>
           )}
         </div>
       </form>

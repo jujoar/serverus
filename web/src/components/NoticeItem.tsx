@@ -1,13 +1,13 @@
 import type { Notice } from '../api'
 import type { Inbox } from '../hooks/useNotifications'
+import { formatRelative, t, tValue } from '../i18n'
 
 const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [['day', 86400], ['hour', 3600], ['minute', 60]]
-const relative = new Intl.RelativeTimeFormat('en', { numeric: 'auto' })
 
 function ago(time: string) {
   const seconds = (Date.now() - Date.parse(time)) / 1000
   const unit = UNITS.find(([, size]) => seconds >= size)
-  return unit ? relative.format(-Math.floor(seconds / unit[1]), unit[0]) : 'just now'
+  return unit ? formatRelative(-Math.floor(seconds / unit[1]), unit[0]) : t('bell.justNow')
 }
 
 // Also covers notifications stored before their link_tab named a sub-tab.
@@ -16,7 +16,7 @@ export const KIND_LINKS: Record<string, string> = { access_request: 'admin:acces
 function Decision({ notice, busy, onReview }: { notice: Notice; busy: boolean; onReview: Inbox['review'] }) {
   if (notice.action_status === 'approved' || notice.action_status === 'denied') {
     const tone = notice.action_status === 'approved' ? 'border-success/50 text-success' : 'border-danger/50 text-danger'
-    return <span className={`badge self-end ${tone}`}>{notice.action_status}</span>
+    return <span className={`badge self-end ${tone}`}>{tValue('status', notice.action_status)}</span>
   }
   if (notice.action_status !== 'pending') return null
   return (
@@ -24,15 +24,16 @@ function Decision({ notice, busy, onReview }: { notice: Notice; busy: boolean; o
       {(['deny', 'approve'] as const).map((verdict) => (
         <button
           key={verdict}
-          className={`min-h-11 text-sm capitalize ${verdict === 'approve' ? 'btn-primary' : 'btn-secondary'}`}
+          className={`min-h-11 text-sm ${verdict === 'approve' ? 'btn-primary' : 'btn-secondary'}`}
           data-focusable
+          aria-label={`${t(`action.${verdict}`)}: ${notice.title}: ${notice.body}`}
           disabled={busy}
           onClick={(e) => {
             e.stopPropagation()
             onReview(notice, verdict)
           }}
         >
-          {verdict}
+          {t(`action.${verdict}`)}
         </button>
       ))}
     </div>
@@ -54,7 +55,7 @@ export default function NoticeItem({ notice: n, busy, onSelect, onReview }: Prop
           {!n.read && (
             <>
               <span className="size-2 shrink-0 rounded-full bg-accent" aria-hidden />
-              <span className="sr-only">New: </span>
+              <span className="sr-only">{t('bell.new')} </span>
             </>
           )}
           <strong className="min-w-0 text-sm break-words">{n.title}</strong>
