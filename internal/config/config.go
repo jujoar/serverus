@@ -36,6 +36,16 @@ const (
 // ValidSyncMode reports whether mode is a known sync mode.
 func ValidSyncMode(mode string) bool { return mode == SyncReadWrite || mode == SyncReadOnly }
 
+// Launch modes: a browser tab, a window of its own, or that window fullscreen.
+const (
+	LaunchBrowser = "browser"
+	LaunchApp     = "app"
+	LaunchKiosk   = "kiosk"
+)
+
+// LaunchModes lists the known launch modes.
+var LaunchModes = []string{LaunchBrowser, LaunchApp, LaunchKiosk}
+
 // Config holds Serverus configuration.
 type Config struct {
 	Version string        `json:"version"`
@@ -53,6 +63,9 @@ type Config struct {
 	Peers       []string `json:"peers,omitempty"`       // static or VPN peer base URLs
 
 	DiscoveryPort int `json:"discovery_port,omitempty"` // LAN discovery UDP port; 0: default
+
+	// LaunchMode is how Serverus opens its UI on this computer; empty: browser.
+	LaunchMode string `json:"launch_mode,omitempty"`
 
 	LogLevel string  `json:"log_level,omitempty"` // debug, info, warn or error
 	LogFile  *string `json:"log_file,omitempty"`  // nil: default; "": no file

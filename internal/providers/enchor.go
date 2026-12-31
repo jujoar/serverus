@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"serverus/internal/diskspace"
+	"serverus/internal/sng"
 	"serverus/internal/sngmeta"
 )
 
@@ -24,6 +25,8 @@ type EnchorProvider struct {
 	// CheckSpace guards the destination drive; nil skips the pre-flight check.
 	CheckSpace func(path string, requiredBytes uint64) error
 	saveMu     sync.Mutex // makes "pick a free name, then rename" one step
+	layoutMu   sync.Mutex
+	layouts    map[string]*sng.Package // of the songs previewed, by URL
 }
 
 // NewEnchorProvider returns a provider pointed at the live service.

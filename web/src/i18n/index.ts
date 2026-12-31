@@ -119,5 +119,9 @@ export function formatDate(time: string) {
   return new Date(time).toLocaleString(browserTags().find((tag) => baseOf(tag) === active) ?? active)
 }
 
+export function formatDay(time: string) {
+  return new Date(time).toLocaleDateString(browserTags().find((tag) => baseOf(tag) === active) ?? active, { dateStyle: 'medium' })
+}
+
 export const formatRelative = (value: number, unit: Intl.RelativeTimeFormatUnit) =>
   new Intl.RelativeTimeFormat(active, { numeric: 'auto' }).format(value, unit)

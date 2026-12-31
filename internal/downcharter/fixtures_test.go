@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+
+	"serverus/internal/sng"
 )
 
 // Fixtures are synthetic; no third-party charts are committed.
@@ -121,7 +123,7 @@ func sngData(meta map[string]string, names []string, files [][]byte) []byte {
 			pairs = append(le.AppendUint32(pairs, uint32(len(s))), s...)
 		}
 	}
-	out := le.AppendUint32([]byte("SNGPKG"), sngVersion)
+	out := le.AppendUint32([]byte("SNGPKG"), sng.Version)
 	out = append(out, mask[:]...)
 	out = le.AppendUint64(out, uint64(len(pairs)+8))
 	out = append(le.AppendUint64(out, uint64(len(keys))), pairs...)
@@ -142,10 +144,10 @@ func sngData(meta map[string]string, names []string, files [][]byte) []byte {
 		total += len(files[i])
 	}
 	out = le.AppendUint64(out, uint64(total))
-	f := &sngFile{mask: mask}
+	key := sng.Key(mask)
 	for _, data := range files {
 		masked := slices.Clone(data)
-		f.xorMask(masked)
+		key.XOR(masked, 0)
 		out = append(out, masked...)
 	}
 	return out

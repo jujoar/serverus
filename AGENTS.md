@@ -1,7 +1,7 @@
 # AGENTS.md — Serverus
 
 ## Status
-**v1.1.0 complete** (v1.0: Phases 1–4 plus the downcharter from Phase 5; v1.1: see the Future Roadmap), pending a manual pass with a real screen reader and a physical Xbox pad. **v1.2 in progress** (CI, release workflows and advanced `enchor.us` search done; the version stays `1.1.0` until the final v1.2 phase). Planned work is in the Future Roadmap below. Build releases with `scripts/build.ps1` (which also writes `dist/SHA256SUMS.txt`); icons, installer images, the social preview and Windows metadata come from `scripts/genassets`.
+**v1.1.0 complete** (v1.0: Phases 1–4 plus the downcharter from Phase 5; v1.1: see the Future Roadmap), pending a manual pass with a real screen reader and a physical Xbox pad. **v1.2 in progress** (CI, release workflows, advanced `enchor.us` search, and song rows with audio preview done; the version stays `1.1.0` until the v1.2 wrap-up). Planned work is in the Future Roadmap below. Build releases with `scripts/build.ps1` (which also writes `dist/SHA256SUMS.txt`); icons, installer images, the social preview and Windows metadata come from `scripts/genassets`.
 
 ## Project Vision
 **Serverus** is a self-hosted, single-binary platform (*source of truth*) to manage, request, and synchronize rhythm game song libraries across multiple devices.
@@ -17,8 +17,8 @@
   - Peers are found by LAN auto-discovery or added manually by address (VPN / NordVPN Meshnet). Joining works online, or offline by pre-linking so the node syncs when a peer becomes reachable.
   - Once configured, subsequent launches start directly in the saved mode.
 - **Background App (Windows):** Release builds use the GUI subsystem, so no terminal window ever opens; a system tray icon opens the app, opens the log or quits. Child processes must be started without a console (`noConsole` in `internal/server`). Logs go to a rotating `serverus.log` (`--log-stderr` also prints them).
-- **Launch Modes (Windows):** `--app` opens Serverus in a window without tabs or address bar, and `--kiosk` fullscreen (`--app=<url> --start-fullscreen`; F11 leaves it). `--kiosk` wins over `--app`, and `--no-browser` wins over both at startup. The tray's "Open Serverus" and a second launch use the mode of their own process's flags. The browser is the first of Edge, Chrome or Brave found (`ProgramFiles`, `ProgramFiles(x86)`, `LOCALAPPDATA`, then `PATH`), else the default browser with a warning in the log.
-  - Both modes use their own profile, `%LOCALAPPDATA%\Serverus\browser-profile`, so a running everyday browser cannot swallow the switches and the login persists (users sign in there once). Fullscreen belongs to the browser process: close the Serverus window before switching between `--app` and `--kiosk`.
+- **Launch Modes (Windows):** `--app` opens Serverus in a window without tabs or address bar, and `--kiosk` fullscreen (`--app=<url> --start-fullscreen`; F11 leaves it). `--kiosk` wins over `--app`, and `--no-browser` wins over both at startup. The mode can also be saved per PC in Settings (see v1.2); `--app`, `--kiosk` and `--no-browser` take precedence over it. The tray's "Open Serverus" and a second launch use their own process's flags, else the saved mode. The browser is the first of Edge, Chrome or Brave found (`ProgramFiles`, `ProgramFiles(x86)`, `LOCALAPPDATA`, then `PATH`), else the default browser with a warning in the log.
+  - Both modes allow audio to start without a click (`--autoplay-policy=no-user-gesture-required`) and use their own profile, `%LOCALAPPDATA%\Serverus\browser-profile`, so a running everyday browser cannot swallow the switches and the login persists (users sign in there once). Fullscreen belongs to the browser process: close the Serverus window before switching between `--app` and `--kiosk`.
   - `--kiosk` is not Chromium's `--kiosk`, which leaves no way out without Alt+F4 and is documented as InPrivate in Edge.
 - **Data Directory (Windows):** An installed copy (marked by `installed.ini`) or one in a read-only folder uses `%LOCALAPPDATA%\Serverus`, per user; a portable copy uses the folder it is started from.
 - **Same-Machine Optimization:** A node running on the PC used to play points its `clone-hero` songs directory directly at the game's `Songs` folder, so no second copy of the library is needed.
@@ -105,9 +105,34 @@
   - **Keyword with filters:** the advanced endpoint has no keyword. The search box then matches titles only, or is ignored if Title is filled in, and the UI says so.
   - **Upstream rules:** vocals is a feature, not an instrument; drum searches send `drumsReviewed: false`, since the default hides most drum charts; intensity with no instrument matches any instrument; advanced searches are limited upstream (one at a time server-wide), reported as 429 or 504.
   - **Supported upstream, not exposed:** the Exclude flag, average and maximum NPS, Modified After, hash and track hash, Roll Lanes, 2x Kick, Chart Issues, Modchart, "without this feature" toggles and a reviewed-drums switch.
-- **Audio Preview Player:** Embedded player for `enchor.us` result cards and local library songs (play/pause, volume, timeline scrubber).
+- **Song Rows, Audio Preview & Library (done, v1.2 Phase 3):** Inspired by CHM and written from scratch; none of its code, icons, logos or GPL/LGPL binaries are used.
+  - **Search rows:** compact cards with a cover that plays a preview, artist and album links that filter the search, `E/M/H/X` pills, five intensity meters, an owned badge, `Hide owned` and `Sort by`; NPS, note counts, feature chips and downchart options stay under Details.
+  - **Owned:** the server marks each result `exact` (a completed download of that chart, still in the library), `song` (same normalized artist and title; `2x bass` versions stay distinct) or empty (`internal/server/owned.go`). Hiding is done in the browser.
+  - **Audio preview:** play/pause, stop and volume in a floating bar, one song at a time; no timeline scrubber. A gamepad reaches the bar with `Y`. enchor.us charts are read with HTTP Range and unmasked on the fly, never downloaded whole, start at `preview_start_time` and stop after 30 s (`internal/providers/enchor_preview.go`). Library songs play from folders or `.sng` files (`internal/server/media.go`, `internal/media`, `internal/sng`). Stems stay on separate `<audio>` elements; only the first three stream and the rest are fetched whole, one at a time, because a browser opens only six connections per server (`web/src/hooks/player.ts`).
+  - **Windows file locks:** library media is opened anew for every read, and deleting a song waits for reads in progress (`media.Exclusive`), so playback never blocks a delete.
+  - **Library:** cover art (`GET /api/games/{gameId}/songs/{songId}/art`) and server-side paging on the manifest (`q`, `page`, `page_size` of 10, 20 or 25; without them the manifest is unpaged).
+  - **Fullscreen:** a header button where the Fullscreen API exists, a `fullscreen` PWA manifest with a `standalone` fallback, and safe-area insets. Below 26rem, `Phone / QR` moves into the account menu to make room.
+  - **Launch Mode:** admins pick Browser tab, App window or Fullscreen for this PC (`GET`/`PATCH /api/node/launch-mode`, `launch_mode` in `config.json`, not synced).
 
-### v1.3 — Shareable Score Cards & Leaderboards
+### v1.3 — Sources, Library Tools & Auto-Update
+- **Live RhythmVerse Search:** query the service live; never redistribute a snapshot of its catalog.
+- **Batch Downloads:** checkboxes on results plus `ALL`.
+- **Multi-host Downloads:** Google Drive, Dropbox and link shorteners, with a `Direct downloads only` filter. Compare parsed hostnames, never substrings.
+- **Drag & Drop Import:** `.zip` and `.sng` files.
+- **Move to Recycle Bin:** `SHFileOperationW`, including how a song restored from the bin behaves in P2P sync.
+- **Library Doctor:** Duplicates, Broken Songs and a `song.ini` editor.
+- **Spotify Playlist Import (optional):** public playlists only, read from the embed page directly; never through CHM's Cloudflare Worker.
+- **Built-in Auto-Update (Zero-Dep, SHA-256 Verified):** With the Go standard library only.
+  - **Checking:** in the background at startup and every 24 hours against the GitHub Releases API (`jujoar/serverus/releases/latest`), cached with `ETag`; a "Check for updates" button and an opt-out toggle in Settings → About.
+  - **Verification:** the download must match its entry in the release's `SHA256SUMS.txt` (`crypto/sha256`) before anything is executed.
+  - **Safety:** only an admin can start an update, and it never interrupts an active download or sync.
+  - **Installed mode:** runs `Serverus-Setup-<ver>.exe /SILENT /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS`. To settle first: `scripts/installer.iss` sets `RestartApplications=no`, and Inno Setup only restarts applications that use the Windows `RegisterApplicationRestart` API, which Serverus does not yet call; test the relaunch, or add another way to do it.
+  - **Portable mode:** renames the running `Serverus.exe` to `Serverus.exe.old`, puts the new one in its place, relaunches it with the same flags (`--app`, `--kiosk`, `--no-browser`) and deletes the `.old` file at the next startup.
+
+### v1.4 — Setlists, Launcher, YARG & Score Cards
+- **Native Clone Hero Setlists:** read and write the game's setlist format (header `EA EC 33 01`).
+- **Game Launcher & Global Hotkey (opt-in):** start Clone Hero or YARG. Admin-only, off by default and safe to expose on a LAN.
+- **Full YARG Support:** after dedicated research into YARG.
 - **Shareable Score Cards (zero-mod):** Turn Clone Hero local scores and session results into crisp, studio-styled images for Discord, WhatsApp and social media. Clone Hero score files are only ever read, never modified.
   - **Access & Roles:** Every authenticated user, `user` and `admin` alike (not admin-only), so any player can celebrate and share a score after playing. Entry points are the Recent and Library views.
   - **Data Ingestion (Zero-Mod Core, Mod-Ready Schema):**
@@ -121,13 +146,6 @@
     - High-resolution PNG drawn in the browser (Canvas/SVG), with one-tap **Download PNG**, **Copy Image** and mobile sharing (`navigator.share`).
     - Aspect ratios: Stories 9:16 (`1080×1920`), Square 1:1 (`1080×1080`) and Landscape 16:9 (`1200×675`).
     - Selectable art templates combining the Serverus and Clone Hero / Guitar Hero identity (5-fret palette, Serverus mark): *Arcade Neon Leaderboard*, *Stage Telemetry* (homage to the Clone Hero results screen), *Serverus Signature* and *Gig Ticket / Rock Poster*.
-
-- **Built-in Auto-Update (Zero-Dep, SHA-256 Verified):** Ships alongside Shareable Score Cards, with the Go standard library only.
-  - **Checking:** in the background at startup and every 24 hours against the GitHub Releases API (`jujoar/serverus/releases/latest`), cached with `ETag`; a "Check for updates" button and an opt-out toggle in Settings → About.
-  - **Verification:** the download must match its entry in the release's `SHA256SUMS.txt` (`crypto/sha256`) before anything is executed.
-  - **Safety:** only an admin can start an update, and it never interrupts an active download or sync.
-  - **Installed mode:** runs `Serverus-Setup-<ver>.exe /SILENT /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS`. To settle first: `scripts/installer.iss` sets `RestartApplications=no`, and Inno Setup only restarts applications that use the Windows `RegisterApplicationRestart` API, which Serverus does not yet call; test the relaunch, or add another way to do it.
-  - **Portable mode:** renames the running `Serverus.exe` to `Serverus.exe.old`, puts the new one in its place, relaunches it with the same flags (`--app`, `--kiosk`, `--no-browser`) and deletes the `.old` file at the next startup.
 
 ### v2.0 — Community Catalog & Clone Hero Customization Studio
 - **Spreadsheet-Backed Community Catalog (Zero Go Bloat):** Parse public community spreadsheets covering setlists, performance/music video packs, custom highways (static and animated), venues and fret color profiles. Extract real cell hyperlinks, pack names, notes and credits with pure Go `.xlsx`/HTML parsing, never plain CSV, which strips URLs.
@@ -158,3 +176,4 @@
 - Optional external webhook alerts (Discord / ntfy.sh).
 - Optional Discord bot, letting members of a Discord server request songs without a Serverus account.
 - Optional OAuth/SMTP, if ever needed.
+- Optional external tools installed by the user (Onyx, 7-Zip), never bundled.

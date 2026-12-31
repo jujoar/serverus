@@ -43,7 +43,7 @@ export default function SettingsView({ user, onBack, onSignOut }: Props) {
           <Segmented label={t('settings.sections')} options={sections} value={section} onChange={setSection} className="grid-cols-2 sm:grid-cols-1" />
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-3">
-          {section === 'appearance' && <Appearance />}
+          {section === 'appearance' && <Appearance isAdmin={user.role === 'admin'} />}
           {section === 'account' && <Account user={user} onSignOut={onSignOut} />}
           {section === 'difficulties' && <Difficulties />}
           {section === 'about' && <About user={user} />}

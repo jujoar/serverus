@@ -3,7 +3,10 @@ package main
 import (
 	"flag"
 	"fmt"
+	"log/slog"
 	"os"
+
+	"serverus/internal/config"
 )
 
 // launchMode is how the UI is shown when Serverus opens it.
@@ -51,6 +54,35 @@ func (f launchFlags) note() string {
 		return "both -app and -kiosk were given: using -kiosk"
 	}
 	return ""
+}
+
+// resolve is the mode to open in: the flags' if -app or -kiosk was given, else
+// the one saved in the settings. -no-browser is not a mode: it only keeps
+// startup from opening anything.
+func (f launchFlags) resolve(explicit bool, saved string) launchMode {
+	switch {
+	case explicit:
+		return f.mode()
+	case saved == config.LaunchKiosk:
+		return modeKiosk
+	case saved == config.LaunchApp:
+		return modeApp
+	}
+	return modeBrowser
+}
+
+// savedOpener opens URLs as resolve says, reading the settings each time, so
+// that a change applies to the tray at once.
+func (f launchFlags) savedOpener(explicit bool, configPath string, open func(launchMode) func(string)) func(string) {
+	return func(url string) {
+		var saved string
+		if cfg, err := config.Load(configPath); err != nil {
+			slog.Warn("could not read the launch mode", "err", err)
+		} else {
+			saved = cfg.LaunchMode
+		}
+		open(f.resolve(explicit, saved))(url)
+	}
 }
 
 // consoleWriter is where flag prints usage and errors, just before exiting. A

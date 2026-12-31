@@ -2,8 +2,8 @@
 import { t, type Key } from './i18n'
 import type {
   AccessUrls, AccountRequest,ConfigStatus, CreateNetworkBody, Download, JoinNetworkBody, LanNode, MeshInfo, MeshStatus,
-  JoinRequest, JoinStatus, Notice, PendingJoin, PendingTabs, Play, RequestJoinBody, ReviewStatus, Role, ScanStatus, SearchResponse, SetupDefaults, Song, SongRef, SongRequest,
-  SyncMode, User, DownchartReport, DownchartResult, Preferences,
+  JoinRequest, JoinStatus, Notice, PendingJoin, PendingTabs, Play, RequestJoinBody, ReviewStatus, Role, ScanStatus, SearchResponse, SetupDefaults, SongRef, SongRequest,
+  SyncMode, User, DownchartReport, DownchartResult, Preferences, AudioInfo, LaunchMode, LaunchSetting, LibraryPage,
 } from './types'
 
 export type * from './types'
@@ -64,6 +64,32 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 
 const statusQuery = (status: ReviewStatus) => `?status=${status}`
 
+/** Where a song's audio comes from: what there is, and each stream of it. */
+export interface AudioSource {
+  info: () => Promise<AudioInfo>
+  track: (index: number) => string // the URL, for an <audio> element to stream
+  fetch: (index: number, signal: AbortSignal) => Promise<Blob> // the whole file, still encoded
+}
+
+function audioSource(path: string, query = ''): AudioSource {
+  const track = (index: number) => `${path}/${index}${query}`
+  return {
+    info: () => call<AudioInfo>('GET', path + query),
+    track,
+    fetch: async (index, signal) => {
+      const res = await fetch(track(index), { credentials: 'include', signal })
+      if (!res.ok) throw new ApiError(res.status, t('error.http', { status: res.status }))
+      return res.blob()
+    },
+  }
+}
+
+export const songAudio = (id: number) => audioSource(`${GAME}/songs/${id}/audio`)
+export const previewAudio = (provider: string, songId: string) =>
+  audioSource(`${GAME}/previews/${encodeURIComponent(songId)}`, `?provider=${encodeURIComponent(provider)}`)
+// The hash makes a changed song fetch its art again.
+export const artUrl = (id: number, hash: string) => `${GAME}/songs/${id}/art?v=${hash.slice(0, 16)}`
+
 export const api = {
   configStatus: () => call<ConfigStatus>('GET', '/api/config/status'),
   createNetwork: (body: CreateNetworkBody) => call<{ join_code: string }>('POST', '/api/setup/create-network', body),
@@ -87,7 +113,10 @@ export const api = {
   register: (username: string, password: string, requested_role: Role) =>
     call<AccountRequest>('POST', '/api/auth/register', { username, password, requested_role }),
 
-  manifest: () => call<{ songs: Song[] }>('GET', `${GAME}/manifest`),
+  library: (page: number, pageSize: number, q: string) =>
+    call<LibraryPage>('GET', `${GAME}/manifest?${new URLSearchParams({ page: String(page), page_size: String(pageSize), q })}`),
+  launchMode: () => call<LaunchSetting>('GET', '/api/node/launch-mode'),
+  setLaunchMode: (mode: LaunchMode) => call<LaunchSetting>('PATCH', '/api/node/launch-mode', { mode }),
   getScanStatus: (gameId: string) => call<ScanStatus>('GET', `/api/games/${gameId}/scan-status`),
   search: (params: URLSearchParams) => call<SearchResponse>('GET', `${GAME}/search?${params}`),
   downloads: () => call<{ downloads: Download[] }>('GET', `${GAME}/downloads`),

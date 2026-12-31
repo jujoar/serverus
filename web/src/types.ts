@@ -94,6 +94,30 @@ export interface SearchResult {
   instruments?: ChartInstrument[]
   features: ChartFeatures
   missing_difficulties?: boolean // absent if the provider does not tell
+  preview_start_ms?: number // where the charter put the preview
+  modified_at?: string
+  owned: '' | 'exact' | 'song' // this chart was downloaded here, or the library has the song
+}
+
+export interface LibraryPage {
+  songs: Song[]
+  total: number // songs matching the filter
+  library_total: number
+  page: number
+  page_size: number
+  total_pages: number
+}
+
+export interface AudioInfo {
+  tracks: string[] // the content type of each, the leading one first
+  clip: boolean // a short preview rather than the whole song
+  start_ms: number
+}
+
+export type LaunchMode = 'browser' | 'app' | 'kiosk'
+export interface LaunchSetting {
+  mode: LaunchMode
+  supported: boolean
 }
 
 export interface SearchResponse {

@@ -5,7 +5,9 @@ import Icon from '../components/Icon'
 import FilterChips from '../components/search/FilterChips'
 import FilterPanel from '../components/search/FilterPanel'
 import { chips, NO_FILTERS, type Filters } from '../components/search/filters'
+import ResultsToolbar from '../components/search/ResultsToolbar'
 import { useDownloads } from '../hooks/useDownloads'
+import { useStoredFlag } from '../hooks/useStoredFlag'
 import { useSearch } from '../hooks/useSearch'
 import { t } from '../i18n'
 import SearchCard from './SearchCard'
@@ -20,6 +22,11 @@ export default function SearchView({ isAdmin, visible }: { isAdmin: boolean; vis
   const active = chips(search.filters)
   // Shows on each card how its download is doing.
   const { data: queue, refresh } = useDownloads(visible && !!found?.results.length)
+  const [hideOwned, setHideOwned] = useStoredFlag('serverus.hideOwned')
+  // Numbered before filtering, so that hiding some keeps the others' cards.
+  const results = found?.results.map((song, i) => ({ song, key: `${song.provider_song_id}-${i}` })) ?? []
+  const shown = hideOwned ? results.filter(({ song }) => !song.owned) : results
+  const hidden = results.length - shown.length
 
   function submit(e: FormEvent) {
     e.preventDefault()
@@ -33,6 +40,13 @@ export default function SearchView({ isAdmin, visible }: { isAdmin: boolean; vis
     // The chips go with the last filter: focus returns to the button they came from.
     if (!chips(next).length) toggle.current?.focus()
     search.narrow(next)
+  }
+
+  function browse(field: 'artist' | 'album', value: string) {
+    // The card pressed is about to go.
+    toggle.current?.focus()
+    window.scrollTo({ top: 0 })
+    search.browse(field, value)
   }
 
   return (
@@ -73,14 +87,19 @@ export default function SearchView({ isAdmin, visible }: { isAdmin: boolean; vis
         <p className={found?.results.length ? 'eyebrow' : 'text-muted'}>
           {search.cleared && <span className="sr-only">{t('search.filters.cleared')} </span>}
           {busy === 'search' && t('search.searchingProvider')}
-          {found && (found.results.length ? t('search.results', { count: found.results.length }) : t('search.noResults'))}
+          {busy !== 'search' && found && (found.results.length ? t('search.results', { count: shown.length }) : t('search.noResults'))}
+          {busy !== 'search' && hidden > 0 && ` · ${t('search.hidden', { count: hidden })}`}
         </p>
+        {hidden > 0 && shown.length === 0 && <p className="text-muted">{t('search.allOwned')}</p>}
         {found?.keyword && <p className="notice text-sm">{t(`search.keyword.${found.keyword}`)}</p>}
       </div>
-      <ul className="flex flex-col gap-2" aria-label={t('search.resultsList')}>
-        {found?.results.map((r, i) => (
-          <SearchCard key={`${r.provider_song_id}-${i}`} song={r} isAdmin={isAdmin} refresh={refresh}
-            job={queue?.find((d) => d.provider_id === r.provider_id && d.provider_song_id === r.provider_song_id)} />
+      {found && found.results.length > 0 && (
+        <ResultsToolbar hideOwned={hideOwned} onHideOwned={setHideOwned} sort={search.filters.sort} onSort={search.sortBy} />
+      )}
+      <ul className="flex flex-col gap-2" aria-label={t('search.resultsList')} aria-busy={busy === 'search'}>
+        {shown.map(({ song, key }) => (
+          <SearchCard key={key} song={song} isAdmin={isAdmin} refresh={refresh} onBrowse={browse}
+            job={queue?.find((d) => d.provider_id === song.provider_id && d.provider_song_id === song.provider_song_id)} />
         ))}
       </ul>
       {found?.has_more && (

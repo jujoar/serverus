@@ -7,10 +7,11 @@ import { useLanguagePreference } from '../../hooks/useLanguagePreference'
 import { useThemePreference } from '../../hooks/useThemePreference'
 import { useUiScale } from '../../hooks/useUiScale'
 import { t } from '../../i18n'
+import LaunchMode from './LaunchMode'
 
 const SCALES = ['auto', 'desktop', 'tv'] as const
 
-export default function Appearance() {
+export default function Appearance({ isAdmin }: { isAdmin: boolean }) {
   const { theme, choose, error, saved } = useThemePreference()
   const [scale, setScale] = useUiScale()
   const language = useLanguagePreference()
@@ -49,6 +50,7 @@ export default function Appearance() {
         </div>
         <p className="text-sm text-muted">{t('settings.scaleHint')}</p>
       </div>
+      {isAdmin && <LaunchMode />}
     </>
   )
 }

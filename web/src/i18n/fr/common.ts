@@ -71,5 +71,7 @@ const fr: Record<keyof typeof en, string> = {
   'gamepad.back': 'Retour',
   'gamepad.tabs': 'Onglets',
   'gamepad.delete': 'Supprimer',
+
+  'gamepad.player': 'Lecteur',
 }
 export default fr

@@ -128,6 +128,24 @@ body { @apply bg-page text-fg antialiased; }
   @apply mx-auto mt-2 mb-auto max-h-[calc(100dvh-1rem)] w-[min(25rem,calc(100vw-1rem))] max-w-none overflow-hidden rounded-[14px] border border-line-strong bg-surface p-0 text-fg shadow-2xl shadow-overlay-shadow backdrop:bg-backdrop-soft sm:mt-16 sm:mr-3 sm:max-h-[80dvh];
 }
 
+/* Clear of the notch and the gesture bar when the app fills the screen. */
+body { padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
+
+/* The floating player: above the tabs on a phone, in the corner otherwise. */
+.player-bar {
+  right: calc(0.5rem + env(safe-area-inset-right));
+  left: calc(0.5rem + env(safe-area-inset-left));
+  bottom: calc(4.5rem + env(safe-area-inset-bottom));
+}
+/* Room to scroll the last row and the pages out from under it. */
+body:has([data-player]) main { padding-bottom: 16rem; }
+body:has([data-gamepad-footer]) .player-bar { bottom: calc(8rem + env(safe-area-inset-bottom)); }
+@media (min-width: 40rem) {
+  .player-bar { left: auto; width: 20rem; bottom: calc(1rem + env(safe-area-inset-bottom)); }
+  body:has([data-player]) main { padding-bottom: 11rem; }
+  body:has([data-gamepad-footer]) .player-bar { bottom: calc(3.5rem + env(safe-area-inset-bottom)); }
+}
+
 /* A phone on its side: QR code beside the choices, so nothing is cut off. */
 @media (max-height: 34rem) and (min-width: 34rem) {
   .connect-modal { width: min(40rem, calc(100vw - 1.5rem)); }

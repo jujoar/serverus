@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { api, ApiError, errorText } from '../api'
-import { chips, NO_FILTERS, rangeError, searchParams, type Filters } from '../components/search/filters'
+import { chips, NO_FILTERS, rangeError, searchParams, SORTS, type Filters, type Sort } from '../components/search/filters'
 import { t } from '../i18n'
 import type { SearchResponse } from '../types'
 
@@ -71,6 +71,31 @@ export function useSearch() {
     setCleared(true)
   }
 
+  /** Runs the search shown again in another order, keeping it on screen meanwhile. */
+  function sortBy(sort: Sort) {
+    if (!found) return
+    // Sorting alone is a search; without it there may be nothing left to ask for.
+    if (!sort && !found.params.get('q') && !chips({ ...filters, sort }).length) return narrow({ ...filters, sort })
+    setFilters({ ...filters, sort })
+    const params = new URLSearchParams(found.params)
+    for (const name of ['sort', 'order', 'page']) params.delete(name)
+    if (sort) {
+      params.set('sort', SORTS[sort][0])
+      params.set('order', SORTS[sort][1])
+    }
+    void load(params)
+  }
+
+  /** A new search for one artist or album, dropping the keyword and other names. */
+  function browse(field: 'artist' | 'album', value: string) {
+    const next: Filters = { ...filters, title: '', artist: '', album: '', genre: '', charter: '', [field]: value, exact: [field] }
+    setQuery('')
+    setFilters(next)
+    setCleared(false)
+    setFound(undefined)
+    void load(searchParams('', next))
+  }
+
   function more() {
     if (!found?.has_more || busy) return
     const params = new URLSearchParams(found.params)
@@ -78,5 +103,5 @@ export function useSearch() {
     void load(params, found.results)
   }
 
-  return { query, setQuery, filters, setFilters, found, error, dismiss: () => setError(''), busy, cleared, search, narrow, reset, more }
+  return { query, setQuery, filters, setFilters, found, error, dismiss: () => setError(''), busy, cleared, search, narrow, reset, sortBy, browse, more }
 }

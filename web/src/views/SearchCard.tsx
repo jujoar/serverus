@@ -1,27 +1,40 @@
 import { useId, useRef, useState } from 'react'
-import type { Download, SearchResult } from '../api'
+import { previewAudio, type Download, type SearchResult } from '../api'
 import CancelButton from '../components/CancelButton'
+import CoverButton from '../components/CoverButton'
 import DownchartPrompt from '../components/DownchartPrompt'
 import ErrorBanner from '../components/ErrorBanner'
 import Icon from '../components/Icon'
-import AlbumArt from '../components/search/AlbumArt'
 import ChartDetails from '../components/search/ChartDetails'
+import ChartSummary from '../components/search/ChartSummary'
 import InstrumentBadges from '../components/search/InstrumentBadges'
+import { formatDuration } from '../components/search/chart'
 import TransferStatus from '../components/TransferStatus'
 import { isActive, jobPhase, useCancelDownload } from '../hooks/useDownloads'
 import { useSongAction } from '../hooks/useSongAction'
-import { t } from '../i18n'
+import { formatDay, t } from '../i18n'
 
 const ENDED_TONES: Record<string, string> = { completed: 'text-success', failed: 'text-danger' }
+const SOURCES: Record<string, string> = { enchor: 'enchor.us' }
+
+/** A name that searches for more by it. */
+function Browse({ label, value, onClick }: { label: string; value: string; onClick: () => void }) {
+  return (
+    <button type="button" className="min-h-6 max-w-full cursor-pointer truncate rounded-sm text-left underline decoration-line-strong underline-offset-4 hover:text-accent hover:decoration-accent" data-focusable aria-label={label} title={value} onClick={onClick}>
+      {value}
+    </button>
+  )
+}
 
 interface Props {
   song: SearchResult
   isAdmin: boolean
   job?: Download // the newest download of this chart
   refresh: () => void // reloads the queue
+  onBrowse: (field: 'artist' | 'album', value: string) => void
 }
 
-export default function SearchCard({ song, isAdmin, job, refresh }: Props) {
+export default function SearchCard({ song, isAdmin, job, refresh, onBrowse }: Props) {
   // The job this card has seen queued or running: only its end is news here.
   const [tracked, setTracked] = useState<string>()
   const { state, message, error, clearError, downchart, start } = useSongAction(song, isAdmin, (queued) => {
@@ -33,7 +46,12 @@ export default function SearchCard({ song, isAdmin, job, refresh }: Props) {
   const [open, setOpen] = useState(false)
   const card = useRef<HTMLLIElement>(null)
   const panel = useId()
-  const meta = [song.album, song.genre, song.year, song.charter && t('song.chartedBy', { charter: song.charter })].filter(Boolean)
+  const meta = [
+    song.duration_ms ? formatDuration(song.duration_ms) : '',
+    song.year,
+    song.charter && t('song.chartedBy', { charter: song.charter }),
+    song.modified_at && t('search.modified', { date: formatDay(song.modified_at) }),
+  ].filter(Boolean)
   const title = { title: song.title }
 
   const active = job && isActive(job) ? job : undefined
@@ -55,18 +73,38 @@ export default function SearchCard({ song, isAdmin, job, refresh }: Props) {
   }
 
   return (
-    <li ref={card} className="card flex scroll-mb-24 flex-col gap-3 py-3">
+    <li ref={card} className="card flex scroll-mb-24 flex-col gap-2 p-3">
       <ErrorBanner message={error} onDismiss={clearError} />
       <ErrorBanner message={cancelling.error} onDismiss={cancelling.dismiss} />
-      <div className="flex gap-3">
-        <AlbumArt url={song.album_art_url} />
-        <div className="min-w-0 flex-1">
+      <div className="flex flex-wrap items-start gap-x-3 gap-y-2 sm:flex-nowrap">
+        <CoverButton art={song.album_art_url}
+          item={{ key: `${song.provider_id}:${song.provider_song_id}`, title: song.title, artist: song.artist, source: previewAudio(song.provider_id, song.provider_song_id), previewMs: song.preview_start_ms ?? 0 }} />
+        <div className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
           <p className="line-clamp-2 font-semibold break-words" title={song.title}>{song.title}</p>
-          <p className="line-clamp-2 text-sm break-words">{song.artist}</p>
-          {meta.length > 0 && <p className="mt-1 text-xs break-words text-muted">{meta.join(' · ')}</p>}
+          <p className="flex max-w-full flex-wrap items-center gap-x-2 text-sm">
+            <Browse label={t('search.byArtist', { name: song.artist })} value={song.artist} onClick={() => onBrowse('artist', song.artist)} />
+            {song.album && (
+              <span className="flex max-w-full min-w-0 text-muted">
+                <Browse label={t('search.byAlbum', { name: song.album })} value={song.album} onClick={() => onBrowse('album', song.album)} />
+              </span>
+            )}
+          </p>
+          {meta.length > 0 && <p className="text-xs break-words text-muted">{meta.join(' · ')}</p>}
+          <p className="flex flex-wrap items-center gap-1.5">
+            <span className="badge normal-case">{SOURCES[song.provider_id] ?? song.provider_id}</span>
+            {song.owned && (
+              <span className={`badge flex items-center gap-1 normal-case ${song.owned === 'exact' ? 'border-success/60 text-success' : 'border-info/60 text-info'}`}>
+                <Icon name="check" className="size-3" />
+                {t(`song.owned.${song.owned}`)}
+              </span>
+            )}
+          </p>
+        </div>
+        {/* Under the text when narrow, beside it when there is room. */}
+        <div className="basis-full sm:basis-auto">
+          <ChartSummary instruments={song.instruments ?? []} />
         </div>
       </div>
-      {(song.instruments || song.missing_difficulties) && <InstrumentBadges instruments={song.instruments ?? []} missing={song.missing_difficulties} />}
       <div className="flex flex-wrap items-center gap-2">
         <button ref={details} type="button" className="btn-ghost px-3" data-focusable aria-expanded={open} aria-controls={panel} aria-label={t('search.detailsNamed', title)} onClick={toggle}>
           {t('search.details')}
@@ -93,8 +131,11 @@ export default function SearchCard({ song, isAdmin, job, refresh }: Props) {
       <div id={panel} className="collapsible" data-open={open || undefined} role="group" aria-label={t('search.detailsNamed', title)}>
         {/* The margins leave room for focus rings inside the clipped box. */}
         <div className="-mx-2 -mb-2">
-          <div className="px-2 pb-2">
+          <div className="flex flex-col gap-3 px-2 pb-2">
             <ChartDetails song={song} />
+            {song.genre && <p className="text-sm text-muted">{t('search.field.genre')}: {song.genre}</p>}
+            {/* Every part, including those the meters leave out. */}
+            <InstrumentBadges instruments={song.instruments ?? []} missing={song.missing_difficulties} />
           </div>
         </div>
       </div>

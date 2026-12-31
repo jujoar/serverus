@@ -11,6 +11,13 @@ const gap = (a: number, b: number, c: number, d: number) => Math.max(0, c - b, a
 
 /** Moves focus to the closest element in the direction (dx, dy). */
 export function move(dx: number, dy: number) {
+  const slider = focused()
+  if (dx && slider instanceof HTMLInputElement && slider.type === 'range') {
+    if (dx > 0) slider.stepUp()
+    else slider.stepDown()
+    slider.dispatchEvent(new Event('input', { bubbles: true }))
+    return
+  }
   const dialog = openDialog()
   const items = stops(dialog ?? document)
   const current = focused() === document.body && left?.isConnected ? left : focused()
@@ -22,6 +29,7 @@ export function move(dx: number, dy: number) {
   // A bar fixed to the bottom is the last stop on the way down, not a shortcut.
   const nav = document.querySelector('nav')
   const fixedNav = dy > 0 && nav && !nav.contains(current) && getComputedStyle(nav).position === 'fixed'
+  const inPlayer = !!current.closest('[data-player]')
   let best: HTMLElement | undefined
   let bestScore = Infinity
   for (const el of items) {
@@ -40,7 +48,12 @@ export function move(dx: number, dy: number) {
     // Measured edge to edge, so that a wide row and a button at its end are as
     // close as they look. The centers only break ties.
     const tie = (ahead + Math.abs(d0 + d1 - c0 - c1) / 2) / 1000
-    const score = gap(a0, a1, b0, b1) + gap(c0, c1, d0, d1) * 2 + tie + (fixedNav && nav.contains(el) ? 1e6 : 0)
+    // The player floats over the page, so distance says nothing across its edge:
+    // it is entered or left only when nothing on this side lies that way.
+    const floating = !!el.closest('[data-player]') !== inPlayer
+    // Beside, in the player, is on the same row: the volume below is not beside Pause.
+    if (inPlayer && !floating && dx && gap(c0, c1, d0, d1) > 0) continue
+    const score = gap(a0, a1, b0, b1) + gap(c0, c1, d0, d1) * 2 + tie + (fixedNav && nav.contains(el) ? 1e6 : 0) + (floating ? 5e5 : 0)
     if (score < bestScore) [best, bestScore] = [el, score]
   }
   focus(best)
@@ -74,6 +87,25 @@ export function back() {
 export function quickDelete() {
   if (openDialog()) return
   focused()?.closest('li')?.querySelector<HTMLButtonElement>('[data-quick-delete]:not(:disabled)')?.click()
+}
+
+// Where Y came from, to go back there.
+let beforePlayer: HTMLElement | null = null
+
+/** Before the player closes under the focus: back to where Y came from. */
+export function leavePlayer() {
+  if (focused()?.closest('[data-player]') && beforePlayer?.isConnected) focus(beforePlayer)
+  beforePlayer = null
+}
+
+/** Jumps to the player's controls, and back. */
+export function visitPlayer() {
+  const player = document.querySelector('[data-player]')
+  if (openDialog() || !player) return
+  const current = focused()
+  if (current && player.contains(current)) return focus(beforePlayer?.isConnected ? beforePlayer : stops(document)[0])
+  beforePlayer = current
+  focus(stops(player)[0])
 }
 
 export function switchTab(step: number) {

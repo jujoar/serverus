@@ -70,6 +70,8 @@ func chromiumArgs(mode launchMode, url, profile string) []string {
 		"--no-default-browser-check",
 		"--disable-sync",            // or a new Edge profile shows a sync popup over the app
 		"--disable-background-mode", // closing the window ends the browser
+		// Song previews started with a gamepad, which browsers do not count as input.
+		"--autoplay-policy=no-user-gesture-required",
 	}
 	if mode == modeKiosk {
 		args = append(args, "--start-fullscreen")

@@ -45,11 +45,13 @@ func (s *server) search(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	if page.Results == nil {
-		page.Results = []providers.SearchResult{}
+	results, err := s.markOwned(r.Context(), gameID, p.ProviderID(), page.Results)
+	if err != nil {
+		internalError(w, err)
+		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"game_id": gameID, "provider_id": p.ProviderID(), "results": page.Results,
+		"game_id": gameID, "provider_id": p.ProviderID(), "results": results,
 		"page": query.Page, "has_more": page.HasMore, "keyword": page.Keyword,
 	})
 }
