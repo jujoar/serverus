@@ -1,7 +1,7 @@
 # AGENTS.md — Serverus
 
 ## Status
-**v1.2.0 complete** (v1.0: Phases 1–4 plus the downcharter from Phase 5; v1.1 and v1.2: see the Future Roadmap), pending a manual pass with a real screen reader and a physical Xbox pad. **v1.3 Phase 1** (auto-update and Recycle Bin deletion) **Phase 2A** (batch downloads, download link resolver, `.zip`/`.sng` import) **Phase 2B** (opt-in RhythmVerse search, Spotify playlist import) and **Phase 3** (Library Doctor and `song.ini` editor) are done on `release/v1.3`, unreleased. Planned work is in the Future Roadmap below. Build releases with `scripts/build.ps1` (which also writes `dist/SHA256SUMS.txt`); icons, installer images, the social preview and Windows metadata come from `scripts/genassets`.
+**v1.3.0 complete** (v1.0: Phases 1–4 plus the downcharter from Phase 5; v1.1 to v1.3: see the Future Roadmap), pending a manual pass with a real screen reader and a physical Xbox pad. Planned work is in the Future Roadmap below. Releases follow the Release Checklist below, with notes taken from `CHANGELOG.md`. Build them with `scripts/build.ps1` (which also writes `dist/SHA256SUMS.txt`); icons, installer images, the social preview and Windows metadata come from `scripts/genassets`.
 
 ## Project Vision
 **Serverus** is a self-hosted, single-binary platform (*source of truth*) to manage, request, and synchronize rhythm game song libraries across multiple devices.
@@ -94,12 +94,12 @@
 - **Downloads (done, v1.1 Phase 4):** Cancellation (`POST /api/games/{gameId}/downloads/{id}/cancel`) and live bytes and speed on the Downloads view and result cards. Admins cancel any download; a `user` only one queued for their own approved request. A cancelled job is stored as `failed` with the message `cancelled` and reported as `cancelled`; once the song is saved and being indexed it can no longer be cancelled.
 - **Network Diagnostics (done, v1.1 Phase 4):** Admins see each peer's round trip in the Network view, timed on the signed `/api/mesh/ping` in the background (every sync interval, after each cycle and on `POST /api/mesh/latency`). Measurements are kept in memory only.
 - **Launcher Modes (done, v1.1 Phase 5):** `--app` and `--kiosk` browser modes for dedicated living-room and handheld setups (such as Scarlett), with Serverus still running in the background. See Launch Modes above; code in `cmd/serverus/launchmode.go` and `browser*.go`.
-- **Packaging (done, v1.1 Phase 6):** `scripts/installer.iss` installs and uninstalls in the five UI languages (`/LANG=english|spanish|japanese|portuguese|french`; Portuguese is Brazilian). It must stay UTF-8 with BOM; new installer text needs a `[CustomMessages]` key in every language. Choosing to delete data on uninstall also removes `browser-profile`, closing an open `--app`/`--kiosk` window first. A release bumps the version in `scripts/genassets/main.go` (then run it), `scripts/build.ps1`, `scripts/installer.iss`, `web/package.json` (and its lock file), `internal/version/version.go` (the version the app reports and compares; its test checks that the others agree) and `README.md`.
+- **Packaging (done, v1.1 Phase 6):** `scripts/installer.iss` installs and uninstalls in the five UI languages (`/LANG=english|spanish|japanese|portuguese|french`; Portuguese is Brazilian). It must stay UTF-8 with BOM; new installer text needs a `[CustomMessages]` key in every language. Choosing to delete data on uninstall also removes `browser-profile`, closing an open `--app`/`--kiosk` window first. Version bumps: see the Release Checklist.
 
 ### v1.2 (complete, version 1.2.0)
 - **GitHub Actions CI/CD (done, v1.2 Phase 1):**
   - `.github/workflows/ci.yml` runs on Windows for pushes to `main` and `release/**` and pull requests to `main`: type check, `check:i18n`, web build, `go vet`, `go test` and a smoke build.
-  - `.github/workflows/release.yml` runs on `v*.*.*` tags: the same checks, a tag/version match, the installer build and checksum verification, then a **draft** GitHub Release that is published by hand. A manual run is a dry run by default (files uploaded as an Actions artifact, no release). The optional `RELEASE_WEBHOOK_URL` secret sends an alert with the draft's link.
+  - `.github/workflows/release.yml` runs on `v*.*.*` tags: the same checks, a tag/version match, the installer build and checksum verification, then a GitHub Release (notes from `scripts/release-notes.ps1`) that stays a draft until all three files are uploaded and is then published as Latest. A run that fails deletes its draft. A manual run is a dry run by default (files uploaded as an Actions artifact, no release); with it off, a run from a branch leaves a draft. The optional `RELEASE_WEBHOOK_URL` secret sends an alert with the release's link.
   - Not included: build attestations.
 - **`enchor.us` Advanced Search (done, v1.2 Phase 2):** A collapsible "Filters" panel beside the search box, with removable chips for the active filters and "Load more" paging (25 per page). Filters work with an empty search box.
   - **Filters:** title, artist, album, genre and charter (each with Exact); instrument, difficulty and drum type; intensity, length (minutes) and year ranges; sort order; and the features Solo Sections, Lyrics, Forced Notes, Tap Notes, Open Notes, Video Background and Vocals.
@@ -116,8 +116,8 @@
   - **Fullscreen:** a header button where the Fullscreen API exists, a `fullscreen` PWA manifest with a `standalone` fallback, and safe-area insets. Below 26rem, `Phone / QR` moves into the account menu to make room.
   - **Launch Mode:** admins pick Browser tab, App window or Fullscreen for this PC (`GET`/`PATCH /api/node/launch-mode`, `launch_mode` in `config.json`, not synced).
 
-### v1.3 — Sources, Library Tools & Auto-Update
-- **Auto-Update & Safe Deletion (done, v1.3 Phase 1):** With the Go standard library only. Version stays 1.2.0 until v1.3 is wrapped up. Copies of 1.2.0 and older have no updater, so the step to 1.3.0 is manual.
+### v1.3 (complete, version 1.3.0): Sources, Library Tools & Auto-Update
+- **Auto-Update & Safe Deletion (done, v1.3 Phase 1):** With the Go standard library only. Copies of 1.2.0 and older have no updater, so the step to 1.3.0 is manual.
   - **Checking:** `internal/updater` asks the GitHub Releases API (`jujoar/serverus/releases/latest`) with `If-None-Match`, 15 s after startup and every 24 hours while this node is in a network. Admins also have "Check for updates" and a per-node opt-out (`disable_update_check`) in Settings → About (`GET`/`PATCH /api/node/update`, `POST .../check`, `POST .../install`). Release notes are shown as text only.
   - **Verification and safety:** only an admin installs, never while a download or a sync transfer is running (checked again after the download). The file must match its line in the release's `SHA256SUMS.txt` before it is used. The sums come from the same release, so this protects against a damaged download, not against a compromised release.
   - **Installed mode** (`unins000.exe` or `installed.ini` beside the executable): runs the new `Serverus-Setup-<ver>.exe /SP- /SILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS` with `/DIR`, `/LOG` and one `/SERVERUSARG=` per startup flag. Windows asks for elevation on that PC, and Serverus keeps running until the installer closes it. `RestartApplications=no` stays: the relaunch is a `[Run]` entry in `scripts/installer.iss` with `runasoriginaluser`, run only when `/SERVERUSARG=` is present, with `DeinitializeSetup` as a fallback if setup fails after closing Serverus, so that it is not left stopped (it starts whichever version is then on disk: Inno Setup does not put back a file it has already replaced). The relaunch is done by the new installer, so it works for updates to 1.3.0 or later.
@@ -153,10 +153,14 @@
   - **Rename and move** (`POST .../songs/{songId}/move`, `internal/songpath`): folders only, inside `Songs/`. Characters Windows refuses are replaced; traversal, an existing target and moving into another song are refused.
   - **Sync:** a move leaves a tombstone for the old path only. A peer that sees the same hash at a new path renames its copy (`internal/syncer/moves.go`), with no download, bin or bulk-delete pause; an older peer deletes and downloads it again. Peers still pause 5 or more deletions for an admin.
 
-### v1.3 Release Wrap-Up
-- [ ] **Release notes** (`.github/workflows/release.yml`): take curated notes from the `CHANGELOG.md` section matching the tag, falling back to the commit messages since the previous tag, grouped. Follow them with the Downloads & Verification block and a single `Full Changelog` link, so that draft releases and the in-app "What's New" modal are readable even without pull requests.
-- [ ] **Credits** (Rule 9): add RhythmVerse to **Credits & Inspirations** in `README.md`.
-- [ ] **Version:** bump to 1.3.0 (see Packaging under v1.1 for the files).
+### Release Checklist
+1. **Changelog:** add a `## [x.y.z] - date` section to `CHANGELOG.md`. It becomes the GitHub release notes and the in-app "What's New", which shows plain text and only the first 60 lines: one line per bullet, no tables or code blocks.
+2. **Version:** bump `scripts/genassets/main.go` (both forms, then `go run ./scripts/genassets`), `scripts/build.ps1`, `scripts/installer.iss`, `web/package.json` (and its lock file), `internal/version/version.go` (the version the app reports and compares; its test checks that the others agree) and `README.md`.
+3. **Credits** (Rule 9) in `README.md`.
+4. **Verify:** `check:i18n`, type check, web build, `go vet`, `go test` and `scripts/build.ps1 -Installer`. Preview the notes with `scripts/release-notes.ps1 -Version x.y.z -OutFile <file>`.
+5. **Release:** merge to `main`, and push the `vx.y.z` tag. That publishes the release with no further review, and installed copies are offered it.
+
+`scripts/release-notes.ps1` takes the section matching the version, or else groups the commit subjects since the previous release tag (`feat`, `fix`, others; merges left out), then adds the download list and one `Full Changelog` link. It needs the full history and the tags (`fetch-depth: 0`).
 
 ### v1.4 — Setlists, Launcher, YARG & Score Cards
 - **Native Clone Hero Setlists:** read and write the game's setlist format (header `EA EC 33 01`).

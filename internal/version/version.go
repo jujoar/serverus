@@ -3,4 +3,4 @@ package version
 
 // Current is bumped with every release; a test checks the other places that
 // name it.
-const Current = "1.2.0"
+const Current = "1.3.0"

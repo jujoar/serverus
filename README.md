@@ -7,7 +7,7 @@
 <p align="center"><b>Self-hosted Clone Hero library sync, downcharter &amp; living-room hub</b></p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/release-v1.2.0-2dd4bf" alt="Release v1.2.0">
+  <img src="https://img.shields.io/badge/release-v1.3.0-2dd4bf" alt="Release v1.3.0">
   <img src="https://img.shields.io/badge/Go-1.26%2B-00ADD8?logo=go&amp;logoColor=white" alt="Go 1.26+">
   <img src="https://img.shields.io/badge/platform-Windows-0078D4" alt="Platform: Windows">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="License: MIT"></a>
@@ -24,29 +24,36 @@ Clone Hero is at its best with a full library and friends around, and keeping th
 
 ## Key features
 
-**New in 1.2.0:** advanced search filters, compact song rows with audio previews, cover art and pages in the library, fullscreen, and a saved launch mode.
+**New in 1.3.0:** auto-update, deletion to the Recycle Bin with restore across your PCs, batch downloads, links from more hosts and drag-and-drop `.zip`/`.sng` import, optional live RhythmVerse search and Spotify playlist import, and the Library Doctor. See the [changelog](CHANGELOG.md).
 
 | | |
 |---|---|
 | **P2P mesh sync** | Every PC is an equal peer: no master server, no cloud. Songs, users, requests and play history sync, and song files are verified with SHA-256. A `read_only` mirror receives changes and never publishes its own. |
 | **Two-phase incremental scanner** | Songs are listed as soon as their metadata is read; only new and changed songs are then hashed. |
 | **Search and download** | Find songs on [enchor.us](https://www.enchor.us) and download them in the background, with live size and speed, and cancel any time. |
+| **Batch downloads** | Admins pick several results, or all of them, and queue them at once. |
+| **More hosts** | Charts from direct `.sng` and `.zip` links, Google Drive and Dropbox files are downloaded for you; **Direct downloads only** hides the rest. |
+| **Import** | Admins drop `.zip` or `.sng` files on Library or Downloads, or pick them with **Import files**. |
+| **RhythmVerse (optional)** | A second, live search source, off until an admin turns it on. Search it alone or together with enchor.us. |
+| **Spotify playlists (optional)** | Admins paste a public playlist link and queue the charts found for its songs (about 100 songs at most). |
 | **Advanced search** | Filter by title, artist, album, genre, charter, instrument, difficulty, drum type, intensity, length, year and chart features. |
 | **Compact song rows** | Album art, `E`/`M`/`H`/`X` difficulty pills, 6-dot intensity meters for guitar, bass, drums, keys and vocals, and clickable artist and album. |
 | **Owned songs** | Results you already have are marked, and **Hide owned** leaves only new ones. |
 | **Result details** | Expand a result for duration and offset, average and maximum NPS, note counts and chart feature flags. |
 | **Audio preview** | Listen before downloading (30 seconds), or play songs in your library, including `.sng` files, from a floating player. |
 | **Library** | Cover art and numbered pages of 10, 20 or 25 songs. |
+| **Library Doctor** | Admins find duplicate and broken songs, edit `song.ini`, and rename or move song folders. |
 | **5-fret downcharter** | A clean-room generator that adds missing Hard, Medium and Easy difficulties. |
 | **Living-room friendly** | TV and gamepad navigation (`Y` jumps to the player), a fullscreen button, app and fullscreen windows saved per PC or set with `--app` and `--kiosk`, a mobile web app you open with a QR code, and `serverus.local` (mDNS) access. |
 | **Themes and languages** | Five themes, including Light and High Contrast. Web app and installer in English, Español, 日本語, Português and Français. |
 | **Accessibility** | Keyboard and Xbox gamepad navigation by rows, visible focus, screen reader labels and reduced motion support. |
 | **Network diagnostics** | Admins see the round-trip time to each peer. |
 | **Roles and notifications** | Users request songs, admins approve them, and in-app notifications keep both informed. |
-| **Safe deletions** | If 5 or more songs disappear at once, the deletion waits for an admin to confirm it or restore them from peers. |
+| **Safe deletions** | Deleted songs go to the Recycle Bin by default, and a restored one syncs back. If 5 or more songs disappear at once, the deletion waits for an admin to confirm it or restore them from peers. |
+| **Auto-update** | Admins install new releases from **Settings → About**, verified against the release's SHA-256 checksums. The automatic check of GitHub can be turned off. |
 | **Silent tray app** | Runs in the Windows system tray, with no terminal window. |
 | **Single binary** | One executable with the web app built in. Go standard library plus pure-Go SQLite, with no CGO. |
-| **Checked releases** | GitHub Actions tests every release branch and builds each tagged release, with SHA-256 checksums, as a draft that is reviewed before it is published. |
+| **Checked releases** | GitHub Actions tests every release branch and builds each tagged release, with SHA-256 checksums, published automatically once every file is uploaded. |
 
 ## Installation (Windows)
 
@@ -54,7 +61,7 @@ Windows 10 or 11, 64-bit.
 
 | File | Use it for |
 |---|---|
-| `Serverus-Setup-1.2.0.exe` | **Installer (recommended).** Adds shortcuts and the firewall rule. |
+| `Serverus-Setup-1.3.0.exe` | **Installer (recommended).** Adds shortcuts and the firewall rule. |
 | `Serverus.exe` | **Portable.** Put it in its own folder and run it. |
 | `SHA256SUMS.txt` | Checksums of both. |
 
@@ -65,14 +72,14 @@ The installer asks for administrator rights. It installs to `Program Files\Serve
 
 The installer follows your Windows display language. To choose another, run it with `/LANG=english`, `spanish`, `japanese`, `portuguese` or `french`.
 
-A newer installer upgrades in place. Uninstalling keeps your settings and database unless you choose to delete them, and never touches your songs folder.
+A newer installer upgrades in place. From 1.3.0 on, an admin can also update from **Settings → About**; copies of 1.2.0 or older need one manual install. Uninstalling keeps your settings and database unless you choose to delete them, and never touches your songs folder.
 
 ## Verifying downloads
 
 Run this in the folder holding the download (use `Serverus.exe` for the portable version):
 
 ```powershell
-(Get-FileHash .\Serverus-Setup-1.2.0.exe -Algorithm SHA256).Hash.ToLower()
+(Get-FileHash .\Serverus-Setup-1.3.0.exe -Algorithm SHA256).Hash.ToLower()
 ```
 
 The result must match that file's line in `SHA256SUMS.txt`.
@@ -175,7 +182,7 @@ Requires Windows (x64), [Go](https://go.dev/dl/) 1.26+ and [Node.js](https://nod
 
 ```powershell
 .\scripts\build.ps1              # dist\Serverus.exe
-.\scripts\build.ps1 -Installer   # also dist\Serverus-Setup-1.2.0.exe
+.\scripts\build.ps1 -Installer   # also dist\Serverus-Setup-1.3.0.exe
 ```
 
 Both write `dist\SHA256SUMS.txt`. The installer needs [Inno Setup](https://jrsoftware.org/isdl.php) 6.3 or newer. If PowerShell blocks the script, run `powershell -ExecutionPolicy Bypass -File .\scripts\build.ps1`.
@@ -190,6 +197,7 @@ The icons, installer images, social preview and Windows version info are committ
 
 - **[Clone Hero Chart Manager](https://github.com/xlzipx/clone-hero-chart-manager)** (MIT, Copyright ZIPEEK): UX inspiration for compact song rows, search filtering flows and library management ideas. Serverus reimplements them from scratch in Go and React; no code, assets or bundled third-party binaries were copied.
 - **[enchor.us](https://www.enchor.us) / Chorus Encore:** community chart search and metadata.
+- **[RhythmVerse](https://rhythmverse.co):** optional live community chart source, off by default. Serverus queries it only when you search and never crawls or copies its catalog; it is not affiliated with RhythmVerse.
 - **[EMHX-downcharter-generator](https://github.com/IagoHale/EMHX-downcharter-generator)** by IagoHale: the conceptual basis for Serverus's own downcharter, a clean-room Go implementation.
 - **The Clone Hero and YARG communities:** the chart authors, spreadsheet curators and custom highway and venue creators whose work this is all about.
 
