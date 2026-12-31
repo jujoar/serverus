@@ -416,3 +416,59 @@ export interface UpdateStatus {
   error?: string // a code
   auto_check: boolean
 }
+
+export interface DoctorTrack {
+  instrument: string
+  difficulties: string[] // hardest first; empty if unknown
+}
+
+/** A song folder or .sng as the Library Doctor found it on disk. */
+export interface DoctorSong {
+  path: string
+  song_id?: number // absent if it is not in the catalog
+  format: 'folder' | 'sng'
+  title: string
+  artist: string
+  charter: string
+  tracks: DoctorTrack[]
+  stems: number
+  art: boolean
+  video: boolean
+  lyrics: boolean
+  size: number
+  reasons: string[] // why it is broken
+  protected: boolean // holds other songs, so it must not be deleted
+  recommended: boolean // the copy of its group to keep
+  notes_id: string // equal for identical charts
+}
+
+export interface DuplicateGroup {
+  reasons: ('same_notes' | 'same_name')[]
+  copies: DoctorSong[]
+}
+
+export interface DoctorReport {
+  checked: number
+  duplicates: DuplicateGroup[]
+  broken: DoctorSong[]
+  read_only: boolean
+  in_network: boolean
+}
+
+export interface Removal {
+  path: string
+  status: 'deleted' | 'failed'
+  code?: string
+}
+
+export type IniField = 'name' | 'artist' | 'album' | 'genre' | 'year' | 'charter' | 'song_length' | 'preview_start_time' | 'delay' | 'loading_phrase'
+
+export interface SongIni {
+  song_id: number
+  file_type: string
+  file_path: string
+  file_hash: string
+  editable: boolean
+  reason: '' | 'sng' | 'read_only'
+  fields: Record<IniField, string>
+}

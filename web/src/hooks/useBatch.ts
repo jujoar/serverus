@@ -49,7 +49,7 @@ export async function queueSongs(songs: SongRef[], downchart: boolean) {
 // Whether anything is selected, for the gamepad hints.
 let selecting = false
 const listeners = new Set<() => void>()
-function setSelecting(next: boolean) {
+export function setSelecting(next: boolean) {
   selecting = next
   listeners.forEach((notify) => notify())
 }

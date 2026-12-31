@@ -34,11 +34,13 @@ func (s *Syncer) reappeared(ctx context.Context, gameID, root string, songs []db
 			}
 		}
 	}
+	// Without case, as Windows would find "Song" at the path of a song renamed
+	// from "song" and scan on every cycle.
 	listed := make(map[string]bool, len(songs))
 	for _, song := range songs {
-		listed[song.FilePath] = true
+		listed[strings.ToLower(song.FilePath)] = true
 	}
 	return slices.ContainsFunc(deleted, func(path string) bool {
-		return !listed[path] && scanner.IsSong(root, path)
+		return !listed[strings.ToLower(path)] && scanner.IsSong(root, path)
 	}), nil
 }

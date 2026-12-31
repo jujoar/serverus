@@ -5,6 +5,7 @@ import type {
   JoinRequest, JoinStatus, Notice, PendingJoin, PendingTabs, Play, RequestJoinBody, ReviewStatus, Role, ScanStatus, SearchResponse, SetupDefaults, SongRef, SongRequest,
   SyncMode, User, DownchartReport, DownchartResult, Preferences, AudioInfo, LaunchMode, LaunchSetting, LibraryPage,
   DeleteMode, UpdateStatus, BatchReply, ImportResult, Sources, SpotifyPlaylist, SpotifyMatch,
+  DoctorReport, Removal, SongIni, IniField,
 } from './types'
 
 export type * from './types'
@@ -181,6 +182,12 @@ export const api = {
     call<DownchartResult>('POST', `/api/songs/${id}/downchart`, { file_hash }),
   deleteSong: (id: number) => call<{ song_id: number }>('DELETE', `${GAME}/songs/${id}`),
   rescan: () => call<{ synced: number }>('POST', `${GAME}/rescan`),
+  doctorScan: () => call<DoctorReport>('GET', `${GAME}/doctor`),
+  doctorDelete: (paths: string[], mode: DeleteMode) => call<{ results: Removal[] }>('POST', `${GAME}/doctor/delete`, { paths, mode }),
+  songIni: (id: number) => call<SongIni>('GET', `${GAME}/songs/${id}/ini`),
+  saveSongIni: (id: number, fields: Partial<Record<IniField, string>>, file_hash: string) =>
+    call<SongIni>('PATCH', `${GAME}/songs/${id}/ini`, { fields, file_hash }),
+  moveSong: (id: number, folder: string) => call<{ file_path: string }>('POST', `${GAME}/songs/${id}/move`, { folder }),
   plays: () => call<{ plays: Play[] }>('GET', `${GAME}/plays`),
 
   requestSong: (song: SongRef) => call<SongRequest>('POST', `${GAME}/requests`, song),

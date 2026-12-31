@@ -1,7 +1,7 @@
 # AGENTS.md — Serverus
 
 ## Status
-**v1.2.0 complete** (v1.0: Phases 1–4 plus the downcharter from Phase 5; v1.1 and v1.2: see the Future Roadmap), pending a manual pass with a real screen reader and a physical Xbox pad. **v1.3 Phase 1** (auto-update and Recycle Bin deletion) **Phase 2A** (batch downloads, download link resolver, `.zip`/`.sng` import) and **Phase 2B** (opt-in RhythmVerse search, Spotify playlist import) are done on `release/v1.3`, unreleased. Planned work is in the Future Roadmap below. Build releases with `scripts/build.ps1` (which also writes `dist/SHA256SUMS.txt`); icons, installer images, the social preview and Windows metadata come from `scripts/genassets`.
+**v1.2.0 complete** (v1.0: Phases 1–4 plus the downcharter from Phase 5; v1.1 and v1.2: see the Future Roadmap), pending a manual pass with a real screen reader and a physical Xbox pad. **v1.3 Phase 1** (auto-update and Recycle Bin deletion) **Phase 2A** (batch downloads, download link resolver, `.zip`/`.sng` import) **Phase 2B** (opt-in RhythmVerse search, Spotify playlist import) and **Phase 3** (Library Doctor and `song.ini` editor) are done on `release/v1.3`, unreleased. Planned work is in the Future Roadmap below. Build releases with `scripts/build.ps1` (which also writes `dist/SHA256SUMS.txt`); icons, installer images, the social preview and Windows metadata come from `scripts/genassets`.
 
 ## Project Vision
 **Serverus** is a self-hosted, single-binary platform (*source of truth*) to manage, request, and synchronize rhythm game song libraries across multiple devices.
@@ -144,10 +144,14 @@
   - **Spotify playlist import** (admins): public playlists only, read from `open.spotify.com/embed/playlist/{id}` (`__NEXT_DATA__`, about 100 tracks; `internal/spotify`), with no OAuth, secrets or third-party relay (never CHM's Cloudflare Worker). Only that host is accepted, redirects are not followed and the page is capped at 4 MiB. `POST /api/games/{gameId}/spotify/playlist` lists the tracks, and `.../spotify/match` looks up one: one at a time server-wide, 750 ms apart. The browser waits and retries on 429, stops after 3 failures in a row, and queues the picked charts through `batch-downloads`.
   - Spotify may change its embed page at any time, which shows as `spotify_format`.
   - The provider layer stays open to future optional external tools installed by the user (such as Onyx). GPL/LGPL binaries are never bundled.
-- **Library Doctor (Phase 3):**
-  - **Duplicates:** a comparator, with "All extra copies".
-  - **Broken Songs:** detected by Serverus itself, without `badsongs.txt`.
-  - **`song.ini` editor.**
+- **Library Doctor (done, v1.3 Phase 3):** With the Go standard library only. Admins only: Admin → Library Doctor, and `Edit` on Library rows.
+  - **Scan** (`GET /api/games/{gameId}/doctor`, `internal/doctor`): on demand, reads the disk rather than the catalog and changes nothing. A folder with a `song.ini` is one song; a folder that only holds other songs is a pack and is never listed.
+  - **Duplicates:** grouped by identical `notes.chart`/`notes.mid` and by normalized artist and title (`2x bass` versions stay distinct). The copy to keep is, in order: not broken, more instruments, more difficulties, more extras (art, video, lyrics, stems), no copy marks in the name, a shallower and shorter path. `Select all extra copies` only selects.
+  - **Broken:** `missing_ini`, `unreadable_ini`, `missing_metadata` (name or artist), `missing_notes`, `missing_audio`, `ini_only`, `empty_folder`, `corrupt_sng`, `nested_songs`, `unreadable`. An `.sng` layout that Serverus cannot read is not called broken.
+  - **Deletion** (`POST .../doctor/delete`, up to 100 paths a request): through the same Recycle Bin helper as any song. It refuses a pack or a folder that hides other songs, and, if the node now deletes permanently, a request confirmed for the bin.
+  - **`song.ini` editor** (`GET`/`PATCH .../songs/{songId}/ini`, `internal/songini`): only the fields that changed are rewritten, so unknown keys, comments and line endings stay; written to a temporary file and renamed. An `.sng` and a read-only node are shown, not edited.
+  - **Rename and move** (`POST .../songs/{songId}/move`, `internal/songpath`): folders only, inside `Songs/`. Characters Windows refuses are replaced; traversal, an existing target and moving into another song are refused.
+  - **Sync:** a move leaves a tombstone for the old path only. A peer that sees the same hash at a new path renames its copy (`internal/syncer/moves.go`), with no download, bin or bulk-delete pause; an older peer deletes and downloads it again. Peers still pause 5 or more deletions for an admin.
 
 ### v1.3 Release Wrap-Up
 - [ ] **Release notes** (`.github/workflows/release.yml`): take curated notes from the `CHANGELOG.md` section matching the tag, falling back to the commit messages since the previous tag, grouped. Follow them with the Downloads & Verification block and a single `Full Changelog` link, so that draft releases and the in-app "What's New" modal are readable even without pull requests.

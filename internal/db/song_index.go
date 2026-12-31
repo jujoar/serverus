@@ -70,6 +70,21 @@ func (d *DB) SetSongHashes(ctx context.Context, songs []Song) error {
 	})
 }
 
+// MoveSong records that a song is now at path. It keeps its ID, so that the play
+// history stays with it. A leftover entry at path is dropped.
+func (d *DB) MoveSong(ctx context.Context, id int64, path string) error {
+	return d.inTx(ctx, "move song", func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, `DELETE FROM songs WHERE id <> ?1 AND file_path = ?2
+			AND game_id = (SELECT game_id FROM songs WHERE id = ?1)`, id, path)
+		if err != nil {
+			return err
+		}
+		_, err = tx.ExecContext(ctx,
+			`UPDATE songs SET file_path = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`, path, id)
+		return err
+	})
+}
+
 func (d *DB) inTx(ctx context.Context, what string, do func(*sql.Tx) error) error {
 	tx, err := d.db.BeginTx(ctx, nil)
 	if err != nil {

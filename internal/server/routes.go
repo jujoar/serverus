@@ -91,6 +91,11 @@ func (s *server) routes() *http.ServeMux {
 	const game = "/api/games/{gameId}"
 	handle("GET", game+"/manifest", s.RequireAuth(s.manifest))
 	handle("DELETE", game+"/songs/{songId}", s.RequireAdmin(s.deleteSong))
+	handle("GET", game+"/songs/{songId}/ini", s.RequireAdmin(s.getSongIni))
+	handle("PATCH", game+"/songs/{songId}/ini", s.RequireAdmin(s.patchSongIni))
+	handle("POST", game+"/songs/{songId}/move", s.RequireAdmin(s.moveSong))
+	handle("GET", game+"/doctor", s.RequireAdmin(s.doctorScan))
+	handle("POST", game+"/doctor/delete", s.RequireAdmin(s.doctorDelete))
 	handle("GET", game+"/songs/{songId}/download", s.RequireAuth(s.download))
 	handle("GET", game+"/songs/{songId}/art", s.RequireAuth(s.songArt))
 	handle("GET", game+"/songs/{songId}/audio", s.RequireAuth(s.songAudio))

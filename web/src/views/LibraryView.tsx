@@ -13,6 +13,7 @@ import { t } from '../i18n'
 import ConfirmDialog from './ConfirmDialog'
 import DownchartDialog from './DownchartDialog'
 import LibraryRow from './library/LibraryRow'
+import SongEditor from './SongEditor'
 
 export default function LibraryView({ isAdmin }: { isAdmin: boolean }) {
   const [error, setError] = useState('')
@@ -23,6 +24,7 @@ export default function LibraryView({ isAdmin }: { isAdmin: boolean }) {
   const [doomed, setDoomed] = useState<{ song: Song; mode: DeleteMode }>()
   const [rescanning, setRescanning] = useState(false)
   const [charting, setCharting] = useState<Song>()
+  const [editing, setEditing] = useState<Song>()
   const [writable, setWritable] = useState(false)
 
   useEffect(() => {
@@ -114,7 +116,7 @@ export default function LibraryView({ isAdmin }: { isAdmin: boolean }) {
       )}
       <ul className="flex flex-col gap-2" aria-label={t('library.songs')}>
         {data?.songs.map((song) => (
-          <LibraryRow key={song.id} song={song} isAdmin={isAdmin} writable={writable} busy={busy} onGenerate={() => setCharting(song)} onDelete={() => void askDelete(song)} />
+          <LibraryRow key={song.id} song={song} isAdmin={isAdmin} writable={writable} busy={busy} onGenerate={() => setCharting(song)} onEdit={() => setEditing(song)} onDelete={() => void askDelete(song)} />
         ))}
       </ul>
       {data && data.total > 0 && (
@@ -124,6 +126,7 @@ export default function LibraryView({ isAdmin }: { isAdmin: boolean }) {
         </div>
       )}
       {charting && <DownchartDialog song={charting} onClose={() => setCharting(undefined)} onChanged={() => void load()} />}
+      {editing && <SongEditor songId={editing.id} title={editing.title} onClose={() => setEditing(undefined)} onSaved={() => void load()} />}
       {doomed && (
         <ConfirmDialog
           title={t('song.deleteTitle')}

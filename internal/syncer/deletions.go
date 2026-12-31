@@ -82,6 +82,10 @@ func (s *Syncer) applyDeletions(ctx context.Context, state State) error {
 		if err != nil {
 			return err
 		}
+		paths := make(map[string]bool, len(local))
+		for _, song := range local {
+			paths[song.FilePath] = true
+		}
 		for _, song := range local {
 			for _, key := range []string{tombKey(db.EntitySong, gameID, song.FilePath), tombKey(db.EntitySongHash, gameID, song.FileHash)} {
 				if song.ModifiedAt.After(newest[key]) {
@@ -93,6 +97,18 @@ func (s *Syncer) applyDeletions(ctx context.Context, state State) error {
 				blocked[tombKey(db.EntitySongHash, gameID, song.FileHash)] ||
 				restored(state.Songs, song, found) {
 				continue
+			}
+			// A renamed song is moved rather than deleted, and does not count.
+			if to, ok := movedTo(state, incoming, paths, song, found); ok {
+				moved, err := s.moveSong(ctx, song, to)
+				if err != nil {
+					return fmt.Errorf("move %q: %w", song.FilePath, err)
+				}
+				if moved {
+					delete(paths, song.FilePath)
+					paths[to.Path] = true
+					continue
+				}
 			}
 			items = append(items, db.BulkItem{GameID: gameID, Path: song.FilePath, Hash: song.FileHash, Tombstones: found})
 			songs = append(songs, song)

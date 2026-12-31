@@ -147,6 +147,12 @@ func (n *node) pending() []db.BulkDelete {
 // admin calls an endpoint of the node as a freshly created admin.
 func (n *node) admin(method, path string, status int) string {
 	n.t.Helper()
+	return n.send(method, path, "", status)
+}
+
+// send is admin with a request body.
+func (n *node) send(method, path, content string, status int) string {
+	n.t.Helper()
 	user, ok, err := n.store.GetUserByUsername(ctx, "caller-"+n.cfg.NodeID)
 	if err == nil && !ok {
 		user, err = n.store.CreateUser(ctx, "caller-"+n.cfg.NodeID, "unused", db.RoleAdmin)
@@ -159,7 +165,7 @@ func (n *node) admin(method, path string, status int) string {
 	if err != nil {
 		n.t.Fatal(err)
 	}
-	req, err := http.NewRequest(method, n.url+path, strings.NewReader(""))
+	req, err := http.NewRequest(method, n.url+path, strings.NewReader(content))
 	if err != nil {
 		n.t.Fatal(err)
 	}

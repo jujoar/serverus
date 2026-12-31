@@ -43,6 +43,12 @@ func Audio(names []string) (picked []int, clip bool) {
 	return picked, false
 }
 
+// IsStem reports whether name is an audio file Clone Hero plays as the song.
+func IsStem(name string) bool {
+	one := []string{name}
+	return slices.ContainsFunc(stems, func(stem string) bool { return find(one, stem, audioTypes) == 0 })
+}
+
 // Art returns the position of the album art in names, or -1.
 func Art(names []string) int { return find(names, "album", imageTypes) }
 
