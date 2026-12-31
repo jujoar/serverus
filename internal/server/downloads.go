@@ -3,7 +3,6 @@ package server
 import (
 	"errors"
 	"net/http"
-	"strconv"
 	"strings"
 
 	"serverus/internal/db"
@@ -48,39 +47,6 @@ func (s *server) provider(w http.ResponseWriter, gameID, providerID string) (pro
 	}
 	writeError(w, http.StatusNotFound, "unknown provider")
 	return nil, false
-}
-
-func (s *server) search(w http.ResponseWriter, r *http.Request) {
-	gameID, ok := s.queueGame(w, r)
-	if !ok {
-		return
-	}
-	params := r.URL.Query()
-	query := strings.TrimSpace(params.Get("q"))
-	if query == "" {
-		writeError(w, http.StatusBadRequest, "q is required")
-		return
-	}
-	page, err := strconv.Atoi(params.Get("page"))
-	if err != nil || page < 1 {
-		page = 1
-	}
-	p, ok := s.provider(w, gameID, params.Get("provider"))
-	if !ok {
-		return
-	}
-	results, err := p.Search(r.Context(), query, page)
-	if err != nil {
-		s.logger.Error("provider search failed", "game_id", gameID, "provider_id", p.ProviderID(), "err", err)
-		writeError(w, http.StatusBadGateway, "provider search failed")
-		return
-	}
-	if results == nil {
-		results = []providers.SearchResult{}
-	}
-	writeJSON(w, http.StatusOK, map[string]any{
-		"game_id": gameID, "provider_id": p.ProviderID(), "results": results,
-	})
 }
 
 func (s *server) enqueueDownload(w http.ResponseWriter, r *http.Request) {

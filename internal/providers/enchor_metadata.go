@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"math"
 	"slices"
+	"time"
 
 	"serverus/internal/sngmeta"
 )
@@ -24,6 +25,8 @@ type enchorSong struct {
 	Delay       *float64 `json:"delay"`        // song.ini, ms
 	ChartOffset *float64 `json:"chart_offset"` // .chart Offset, seconds
 	HasVideo    *bool    `json:"hasVideoBackground"`
+	PreviewMS   *int     `json:"preview_start_time"` // -1 means unset
+	Modified    string   `json:"modifiedTime"`       // RFC 3339
 	enchorTiers
 	NotesData struct {
 		NoteCounts      []noteCount `json:"noteCounts"`
@@ -84,6 +87,7 @@ func (e *EnchorProvider) result(s enchorSong) SearchResult {
 		Genre: sngmeta.StripTags(s.Genre), Year: s.Year, Charter: sngmeta.StripTags(s.Charter),
 		AlbumArtURL: e.albumArtURL(s.AlbumArtMD5),
 		DurationMS:  max(s.SongLength, 0), OffsetMS: offsetMS(s.Delay, s.ChartOffset),
+		PreviewStartMS: previewStartMS(s.PreviewMS), ModifiedAt: modifiedAt(s.Modified),
 		Instruments: instruments(s),
 		Features: Features{
 			SoloSections: n.HasSoloSections, Lyrics: n.HasLyrics, ForcedNotes: n.HasForcedNotes,
@@ -98,6 +102,21 @@ func (e *EnchorProvider) albumArtURL(md5 string) string {
 		return ""
 	}
 	return e.FilesBaseURL + "/" + md5 + ".jpg"
+}
+
+func previewStartMS(ms *int) int {
+	if ms == nil {
+		return 0
+	}
+	return max(*ms, 0)
+}
+
+// modifiedAt drops a date that no client could read.
+func modifiedAt(value string) string {
+	if _, err := time.Parse(time.RFC3339, value); err != nil {
+		return ""
+	}
+	return value
 }
 
 // offsetMS is the chart's audio offset; a song.ini delay replaces the .chart one.

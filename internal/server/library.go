@@ -13,6 +13,7 @@ import (
 
 	"serverus/internal/auth"
 	"serverus/internal/db"
+	"serverus/internal/media"
 	"serverus/internal/scanner"
 )
 
@@ -70,7 +71,11 @@ func (s *server) deleteSong(w http.ResponseWriter, r *http.Request) {
 		if info.IsDir() {
 			remove = os.RemoveAll // removes links inside without following them
 		}
-		if err := remove(full); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		// Waits for a player reading the song, which Windows would not delete.
+		release := media.Exclusive()
+		err := remove(full)
+		release()
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
 			internalError(w, fmt.Errorf("remove song: %w", err))
 			return
 		}

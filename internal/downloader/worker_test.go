@@ -23,8 +23,8 @@ type fakeProvider struct {
 
 func (fakeProvider) GameID() string     { return game }
 func (fakeProvider) ProviderID() string { return "fake" }
-func (fakeProvider) Search(context.Context, string, int) ([]providers.SearchResult, error) {
-	return nil, nil
+func (fakeProvider) Search(context.Context, providers.SearchQuery) (providers.SearchPage, error) {
+	return providers.SearchPage{}, nil
 }
 func (f fakeProvider) Download(ctx context.Context, id, dir string, p providers.ProgressFunc) (string, error) {
 	return f.download(ctx, id, dir, p)

@@ -38,11 +38,11 @@ func search(t *testing.T, song string) SearchResult {
 		io.WriteString(w, `{"data":[`+song+`]}`)
 	})
 	p.FilesBaseURL = "https://files.example"
-	got, err := p.Search(context.Background(), "fire", 1)
-	if err != nil || len(got) != 1 {
-		t.Fatalf("got %+v, %v", got, err)
+	page, err := p.Search(context.Background(), SearchQuery{Keyword: "fire"})
+	if err != nil || len(page.Results) != 1 {
+		t.Fatalf("got %+v, %v", page, err)
 	}
-	return got[0]
+	return page.Results[0]
 }
 
 func TestSearchRichMetadata(t *testing.T) {

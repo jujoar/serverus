@@ -112,6 +112,28 @@ func (d *DB) ListDownloadsByGame(ctx context.Context, gameID string, limit int) 
 	return downloads, nil
 }
 
+// CompletedDownloads returns every completed download of a provider.
+func (d *DB) CompletedDownloads(ctx context.Context, gameID, providerID string) ([]Download, error) {
+	rows, err := d.db.QueryContext(ctx, `SELECT `+downloadColumns+` FROM downloads
+		WHERE game_id = ? AND status = ? AND provider_id = ?`, gameID, StatusCompleted, providerID)
+	if err != nil {
+		return nil, fmt.Errorf("list completed downloads for %q: %w", gameID, err)
+	}
+	defer rows.Close()
+	var downloads []Download
+	for rows.Next() {
+		dl, err := scanDownload(rows)
+		if err != nil {
+			return nil, fmt.Errorf("scan download: %w", err)
+		}
+		downloads = append(downloads, dl)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate downloads: %w", err)
+	}
+	return downloads, nil
+}
+
 // ClaimNextPendingDownload marks the oldest pending download as downloading
 // and returns it; the bool is false if the queue is empty.
 func (d *DB) ClaimNextPendingDownload(ctx context.Context) (Download, bool, error) {

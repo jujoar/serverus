@@ -20,6 +20,9 @@ type SearchResult struct {
 	AlbumArtURL    string `json:"album_art_url,omitempty"`
 	DurationMS     int    `json:"duration_ms,omitempty"` // audio length
 	OffsetMS       int    `json:"offset_ms,omitempty"`
+	// PreviewStartMS is where the charter put the preview; 0 if unset.
+	PreviewStartMS int    `json:"preview_start_ms,omitempty"`
+	ModifiedAt     string `json:"modified_at,omitempty"` // RFC 3339
 	// Instruments is empty if the provider does not tell what is charted.
 	Instruments []Instrument `json:"instruments,omitempty"`
 	Features    Features     `json:"features"`
@@ -62,7 +65,7 @@ type ProgressFunc func(done, total int64)
 type SongProvider interface {
 	GameID() string
 	ProviderID() string
-	Search(ctx context.Context, query string, page int) ([]SearchResult, error)
+	Search(ctx context.Context, query SearchQuery) (SearchPage, error)
 	Download(ctx context.Context, providerSongID, destDir string, onProgress ProgressFunc) (savedPath string, err error)
 }
 

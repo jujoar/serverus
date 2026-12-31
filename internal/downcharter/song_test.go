@@ -70,17 +70,17 @@ func TestSng(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !bytes.Equal(original[:a.indexStart], out[:b.indexStart]) {
+	if !bytes.Equal(original[:a.IndexStart], out[:b.IndexStart]) {
 		t.Error("header or metadata changed")
 	}
-	for i, e := range a.entries {
-		old := original[e.offset : e.offset+e.size]
-		now := out[b.entries[i].offset : b.entries[i].offset+b.entries[i].size]
-		if (e.name == "notes.mid") == bytes.Equal(old, now) {
-			t.Errorf("%s: unexpected stored bytes", e.name)
+	for i, e := range a.Entries {
+		old := original[e.Offset : e.Offset+e.Size]
+		now := out[b.Entries[i].Offset : b.Entries[i].Offset+b.Entries[i].Size]
+		if (e.Name == "notes.mid") == bytes.Equal(old, now) {
+			t.Errorf("%s: unexpected stored bytes", e.Name)
 		}
 	}
-	notes, _ := b.readFile(b.entries[1])
+	notes, _ := b.readFile(b.Entries[1])
 	if !bytes.Equal(notes, mustRewrite(t, "notes.mid", midiFixture(true), nil)) {
 		t.Error("packed notes differ from the direct rewrite")
 	}

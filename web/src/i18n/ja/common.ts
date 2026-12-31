@@ -71,5 +71,7 @@ const ja: Record<keyof typeof en, string> = {
   'gamepad.back': '戻る',
   'gamepad.tabs': 'タブ',
   'gamepad.delete': '削除',
+
+  'gamepad.player': 'プレーヤー',
 }
 export default ja

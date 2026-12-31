@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { api, type Play } from '../api'
 import ErrorBanner from '../components/ErrorBanner'
+import { songKey, stopItem } from '../hooks/player'
 import { useResource } from '../hooks/useResource'
 import { formatDate, t } from '../i18n'
 import ConfirmDialog from './ConfirmDialog'
@@ -17,6 +18,7 @@ export default function RecentView({ isAdmin }: { isAdmin: boolean }) {
   const shown = plays?.filter((p) => !selected || p.device_name === selected) // newest first, as sent
 
   async function remove(songId: number) {
+    stopItem(songKey(songId))
     await run(() => api.deleteSong(songId))
     setDoomed(undefined)
   }

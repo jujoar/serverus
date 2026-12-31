@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api, errorText, type User } from './api'
 import AccountMenu from './components/AccountMenu'
 import Brand from './components/Brand'
@@ -6,7 +6,10 @@ import BulkDeleteBanner from './components/BulkDeleteBanner'
 import ConnectModal from './components/ConnectModal'
 import ErrorBanner from './components/ErrorBanner'
 import Icon from './components/Icon'
+import PlayerBar from './components/PlayerBar'
 import NotificationBell from './components/NotificationBell'
+import { stop } from './hooks/player'
+import { useFullscreen } from './hooks/useFullscreen'
 import { useMeshStatus } from './hooks/useMeshStatus'
 import { useNotifications } from './hooks/useNotifications'
 import { t } from './i18n'
@@ -37,6 +40,7 @@ export default function Shell({ user, restartRequired, onLogout }: Props) {
   const [settings, setSettings] = useState(false)
   const gear = useRef<HTMLButtonElement>(null)
   const scrolled = useRef(0)
+  const fullscreen = useFullscreen()
   const isAdmin = user.role === 'admin'
   const inbox = useNotifications()
   const pending: Partial<Record<Tab, number>> = { Network: inbox.pendingTabs.network, Admin: inbox.pendingTabs.admin }
@@ -45,13 +49,21 @@ export default function Shell({ user, restartRequired, onLogout }: Props) {
   // Admins need it on every tab, for the bulk delete brake.
   const mesh = useMeshStatus(isAdmin || tab === 'Network')
 
+  // Nothing plays on after signing out, however that happened.
+  useEffect(() => stop, [])
+
   function showTab(name: Tab) {
+    // Its controls belong to the view that started it.
+    if (name !== tab || settings) stop()
     setTab(name)
     setSettings(false)
   }
 
   function openSettings() {
-    if (!settings) scrolled.current = window.scrollY
+    if (!settings) {
+      scrolled.current = window.scrollY
+      stop()
+    }
     setSettings(true)
     window.scrollTo(0, 0)
   }
@@ -87,21 +99,27 @@ export default function Shell({ user, restartRequired, onLogout }: Props) {
     <div className="mx-auto flex min-h-dvh max-w-3xl flex-col">
       {/* Off screen until Tab reaches it, first on the page. LB/RB serve a gamepad. */}
       <a href="#content" data-skip className="btn-primary fixed top-2 left-2 z-30 -translate-y-[200%] focus:translate-y-0">{t('nav.skip')}</a>
-      <header className="flex items-center gap-1 border-b border-line p-3 min-[22.5rem]:gap-2 sm:px-4">
+      <header className="flex items-center gap-1 border-b border-line p-3 pt-[max(0.75rem,env(safe-area-inset-top))] min-[22.5rem]:gap-2 sm:px-4">
         <h1 className="mr-auto"><Brand /></h1>
-        <button className="btn-secondary size-11 min-h-11 shrink-0 px-0 text-sm sm:w-auto sm:px-3" data-focusable aria-label={t('header.phone')} aria-haspopup="dialog" aria-expanded={connecting} aria-controls={connecting ? 'connect-dialog' : undefined} onClick={() => setConnecting(true)}>
+        <button className="btn-secondary size-11 min-h-11 shrink-0 px-0 text-sm max-[26rem]:hidden sm:w-auto sm:px-3" data-focusable aria-label={t('header.phone')} aria-haspopup="dialog" aria-expanded={connecting} aria-controls={connecting ? 'connect-dialog' : undefined} onClick={() => setConnecting(true)}>
           <Icon name="phone" />
           <span className="hidden sm:inline">{t('header.phone')}</span>
         </button>
         <NotificationBell inbox={inbox} onNavigate={openLink} />
+        {fullscreen.supported && (
+          <button type="button" className="icon-btn" data-focusable aria-label={t(fullscreen.active ? 'header.exitFullscreen' : 'header.fullscreen')} title={t(fullscreen.active ? 'header.exitFullscreen' : 'header.fullscreen')}
+            onClick={() => { setError(''); fullscreen.toggle().catch(() => setError(t('header.fullscreenBlocked'))) }}>
+            <Icon name={fullscreen.active ? 'compress' : 'expand'} />
+          </button>
+        )}
         <button ref={gear} type="button" className="icon-btn aria-[current=page]:border-accent aria-[current=page]:text-accent aria-[current=page]:shadow-[inset_0_-3px_0_var(--accent-primary)]" data-focusable aria-label={t('header.settings')} title={t('header.settings')} aria-current={settings ? 'page' : undefined} onClick={openSettings}>
           <Icon name="settings" />
         </button>
-        <AccountMenu user={user} onSettings={openSettings} onSignOut={() => void logout()} />
+        <AccountMenu user={user} onPhone={() => setConnecting(true)} onSettings={openSettings} onSignOut={() => void logout()} />
       </header>
       {connecting && <ConnectModal onClose={() => setConnecting(false)} />}
 
-      <nav aria-label={t('nav.main')} className="fixed inset-x-0 bottom-0 z-10 flex gap-0.5 border-t border-line bg-page px-1 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] sm:static sm:gap-1 sm:border-t-0 sm:border-b sm:px-4 sm:py-2">
+      <nav aria-label={t('nav.main')} className="fixed inset-x-0 bottom-0 z-10 flex gap-0.5 border-t border-line bg-page pr-[max(0.25rem,env(safe-area-inset-right))] pl-[max(0.25rem,env(safe-area-inset-left))] pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] sm:static sm:gap-1 sm:border-t-0 sm:border-b sm:px-4 sm:py-2">
         {tabs.map((name) => (
           <button
             key={name}
@@ -124,6 +142,9 @@ export default function Shell({ user, restartRequired, onLogout }: Props) {
           </button>
         ))}
       </nav>
+
+      {/* Before the content, so that Tab reaches it without crossing the page. */}
+      <PlayerBar />
 
       <main id="content" tabIndex={-1} className="flex flex-col gap-3 p-4 pb-28 sm:pb-4">
         {restartRequired && <RestartBanner />}

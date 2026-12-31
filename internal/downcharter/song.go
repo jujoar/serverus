@@ -145,19 +145,19 @@ func loadSng(path string) (*source, error) {
 	}
 	src := &source{kind: KindSng, opts: readOptions(tags)}
 	seen := map[string]bool{}
-	for _, e := range pkg.entries {
-		if !isNotes(e.name) {
+	for _, e := range pkg.Entries {
+		if !isNotes(e.Name) {
 			continue
 		}
-		if seen[e.name] {
-			return nil, fmt.Errorf("%w: %s appears twice in the package", ErrUnsupported, e.name)
+		if seen[e.Name] {
+			return nil, fmt.Errorf("%w: %s appears twice in the package", ErrUnsupported, e.Name)
 		}
-		seen[e.name] = true
+		seen[e.Name] = true
 		data, err := pkg.readFile(e)
 		if err != nil {
 			return nil, err
 		}
-		src.files = append(src.files, notesFile{e.name, data})
+		src.files = append(src.files, notesFile{e.Name, data})
 	}
 	return src, nil
 }

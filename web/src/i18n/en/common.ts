@@ -71,4 +71,6 @@ export default {
   'gamepad.back': 'Back',
   'gamepad.tabs': 'Tabs',
   'gamepad.delete': 'Delete',
+
+  'gamepad.player': 'Player',
 }

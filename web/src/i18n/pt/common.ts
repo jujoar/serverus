@@ -71,5 +71,7 @@ const pt: Record<keyof typeof en, string> = {
   'gamepad.back': 'Voltar',
   'gamepad.tabs': 'Abas',
   'gamepad.delete': 'Excluir',
+
+  'gamepad.player': 'Player',
 }
 export default pt

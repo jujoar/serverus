@@ -71,5 +71,7 @@ const es: Record<keyof typeof en, string> = {
   'gamepad.back': 'Volver',
   'gamepad.tabs': 'Pestañas',
   'gamepad.delete': 'Eliminar',
+
+  'gamepad.player': 'Reproductor',
 }
 export default es

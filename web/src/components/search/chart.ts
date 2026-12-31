@@ -1,6 +1,8 @@
 import { formatNumber, t, tValue } from '../../i18n'
 import type { ChartInstrument } from '../../types'
 
+export const FEATURES = ['solo_sections', 'lyrics', 'forced_notes', 'tap_notes', 'open_notes', 'video_background'] as const
+
 export function instrumentName({ name, drums }: ChartInstrument) {
   const text = drums ? t(drums === 'pro' ? 'instrument.drumsPro' : 'instrument.drumsFive') : tValue('instrument', name)
   // The dictionaries are lowercase, to read well inside a sentence.

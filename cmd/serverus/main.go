@@ -44,7 +44,9 @@ func main() {
 	}
 	// Paths given on the command line stay relative to where it was typed.
 	var pathErr error
+	var launchGiven bool // -app or -kiosk, which win over the saved launch mode
 	flag.Visit(func(f *flag.Flag) {
+		launchGiven = launchGiven || f.Name == "app" || f.Name == "kiosk"
 		if f.Name == "config" || f.Name == "db" {
 			abs, err := filepath.Abs(f.Value.String())
 			pathErr = errors.Join(pathErr, err, f.Value.Set(abs))
@@ -57,7 +59,7 @@ func main() {
 	if *reset {
 		os.Exit(recoverPassword(*dbPath, *username))
 	}
-	open := opener(launch.mode())
+	open := launch.savedOpener(launchGiven, *configPath, opener)
 	o := options{configPath: *configPath, dbPath: *dbPath, browse: open, trayOpen: open, tray: true, note: launch.note()}
 	if launch.noBrowser {
 		o.browse = nil

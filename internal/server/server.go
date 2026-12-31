@@ -43,20 +43,6 @@ type server struct {
 	ui          fs.FS         // the built web app; nil serves the API only
 }
 
-type manifestSong struct {
-	ID       int64  `json:"id"`
-	Title    string `json:"title"`
-	Artist   string `json:"artist"`
-	Album    string `json:"album"`
-	Genre    string `json:"genre"`
-	Year     string `json:"year"`
-	Charter  string `json:"charter"`
-	FileType string `json:"file_type"`
-	FilePath string `json:"file_path"`
-	FileHash string `json:"file_hash"`
-	FileSize int64  `json:"file_size"` // uncompressed bytes on disk, not the archive size
-}
-
 // Option adds an optional dependency to the server.
 type Option func(*server)
 
@@ -118,22 +104,6 @@ func (s *server) configStatus(w http.ResponseWriter, r *http.Request) {
 		status["restart_required"] = true
 	}
 	writeJSON(w, http.StatusOK, status)
-}
-
-func (s *server) manifest(w http.ResponseWriter, r *http.Request) {
-	gameID, _, songs, ok := s.gameSongs(w, r)
-	if !ok {
-		return
-	}
-	out := make([]manifestSong, 0, len(songs))
-	for _, song := range songs {
-		out = append(out, manifestSong{
-			ID: song.ID, Title: song.Title, Artist: song.Artist, Album: song.Album,
-			Genre: song.Genre, Year: song.Year, Charter: song.Charter, FileType: song.FileType,
-			FilePath: song.FilePath, FileHash: song.FileHash, FileSize: song.FileSize,
-		})
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"game_id": gameID, "songs": out})
 }
 
 // gameSongs resolves {gameId} and loads its songs, writing the error response on failure.

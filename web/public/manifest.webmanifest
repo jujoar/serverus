@@ -4,7 +4,8 @@
   "description": "Your rhythm game song library, on every device.",
   "start_url": "/",
   "scope": "/",
-  "display": "standalone",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
   "background_color": "#0b0d10",
   "theme_color": "#0b0d10",
   "icons": [

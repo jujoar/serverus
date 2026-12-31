@@ -1,21 +1,19 @@
 package providers
 
 import (
-	"bytes"
 	"context"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
 	"os"
-	"strings"
 	"sync"
 	"time"
 
 	"serverus/internal/diskspace"
+	"serverus/internal/sng"
 	"serverus/internal/sngmeta"
 )
 
@@ -27,6 +25,8 @@ type EnchorProvider struct {
 	// CheckSpace guards the destination drive; nil skips the pre-flight check.
 	CheckSpace func(path string, requiredBytes uint64) error
 	saveMu     sync.Mutex // makes "pick a free name, then rename" one step
+	layoutMu   sync.Mutex
+	layouts    map[string]*sng.Package // of the songs previewed, by URL
 }
 
 // NewEnchorProvider returns a provider pointed at the live service.
@@ -42,47 +42,6 @@ func NewEnchorProvider() *EnchorProvider {
 
 func (*EnchorProvider) GameID() string     { return "clone-hero" }
 func (*EnchorProvider) ProviderID() string { return "enchor" }
-
-// Search returns one page (1-based) of results; a blank query returns none.
-func (e *EnchorProvider) Search(ctx context.Context, query string, page int) ([]SearchResult, error) {
-	if query = strings.TrimSpace(query); query == "" {
-		return nil, nil
-	}
-	body, err := json.Marshal(map[string]any{
-		"search": query, "page": max(page, 1), "per_page": 25, "source": "website",
-		"instrument": nil, "difficulty": nil, "drumType": nil,
-	})
-	if err != nil {
-		return nil, err
-	}
-	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
-	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, e.SearchBaseURL+"/search", bytes.NewReader(body))
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("Content-Type", "application/json")
-	res, err := e.Client.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("enchor search: %w", err)
-	}
-	defer res.Body.Close()
-	// The live API answers 201 Created.
-	if res.StatusCode != http.StatusOK && res.StatusCode != http.StatusCreated {
-		return nil, fmt.Errorf("enchor search: %s", res.Status)
-	}
-	var out struct {
-		Data []enchorSong `json:"data"`
-	}
-	if err := json.NewDecoder(io.LimitReader(res.Body, 32<<20)).Decode(&out); err != nil {
-		return nil, fmt.Errorf("enchor search: %w", err)
-	}
-	results := make([]SearchResult, 0, len(out.Data))
-	for _, s := range out.Data {
-		results = append(results, e.result(s))
-	}
-	return results, nil
-}
 
 // Download saves the .sng for providerSongID (its md5) into destDir. No partial
 // file is left behind, and a full drive gives diskspace.ErrInsufficientSpace.

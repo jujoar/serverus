@@ -69,6 +69,8 @@ func (s *server) routes() *http.ServeMux {
 	handle("DELETE", "/api/mesh/peers", s.RequireAdmin(s.removePeer))
 
 	handle("GET", "/api/access-urls", s.RequireAuth(s.accessURLs))
+	handle("GET", "/api/node/launch-mode", s.RequireAdmin(s.getLaunchMode))
+	handle("PATCH", "/api/node/launch-mode", s.RequireAdmin(s.setLaunchMode))
 
 	handle("GET", "/api/notifications", s.RequireAuth(s.listNotifications))
 	handle("POST", "/api/notifications/{id}/read", s.RequireAuth(s.readNotification))
@@ -81,6 +83,11 @@ func (s *server) routes() *http.ServeMux {
 	handle("GET", game+"/manifest", s.RequireAuth(s.manifest))
 	handle("DELETE", game+"/songs/{songId}", s.RequireAdmin(s.deleteSong))
 	handle("GET", game+"/songs/{songId}/download", s.RequireAuth(s.download))
+	handle("GET", game+"/songs/{songId}/art", s.RequireAuth(s.songArt))
+	handle("GET", game+"/songs/{songId}/audio", s.RequireAuth(s.songAudio))
+	handle("GET", game+"/songs/{songId}/audio/{track}", s.RequireAuth(s.songTrack))
+	handle("GET", game+"/previews/{songId}", s.RequireAuth(s.previewAudio))
+	handle("GET", game+"/previews/{songId}/{track}", s.RequireAuth(s.previewTrack))
 	handle("POST", game+"/rescan", s.RequireAdmin(s.rescan))
 	handle("GET", game+"/scan-status", s.RequireAuth(s.scanStatus))
 	handle("GET", game+"/search", s.RequireAuth(s.search))
