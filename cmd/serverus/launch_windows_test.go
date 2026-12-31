@@ -39,7 +39,7 @@ func TestSecondLaunchOpensTheRunningInstance(t *testing.T) {
 	defer release()
 
 	var opened []string
-	if err := run(cfgPath, dbPath, func(url string) { opened = append(opened, url) }); err != nil {
+	if err := run(options{configPath: cfgPath, dbPath: dbPath, browse: func(url string) { opened = append(opened, url) }}); err != nil {
 		t.Fatal(err)
 	}
 	if want := fmt.Sprintf("http://localhost:%d", port); len(opened) != 1 || opened[0] != want {
@@ -48,7 +48,7 @@ func TestSecondLaunchOpensTheRunningInstance(t *testing.T) {
 	if _, err := os.Stat(dbPath); !os.IsNotExist(err) {
 		t.Error("the second launch touched the database")
 	}
-	if err := run(cfgPath, dbPath, nil); err != nil { // --no-browser
+	if err := run(options{configPath: cfgPath, dbPath: dbPath}); err != nil { // --no-browser
 		t.Errorf("without a browser: %v", err)
 	}
 }

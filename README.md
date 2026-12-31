@@ -1,39 +1,88 @@
-# Serverus
+<p align="center">
+  <img src="web/public/icon.svg" alt="Serverus logo" width="128">
+</p>
 
-A self-hosted, single-binary app to manage, request and sync your **Clone Hero** song library across several PCs.
+<h1 align="center">Serverus</h1>
 
-## What it does
+<p align="center"><b>Self-hosted Clone Hero library sync, downcharter &amp; living-room hub</b></p>
 
-- **P2P library sync.** Every PC is an equal peer: no master server, no cloud. Songs, users, requests and play history sync between peers, with SHA-256 verification of song files.
-- **Song search and downloads** from [enchor.us](https://www.enchor.us), queued in the background.
-- **5-fret downcharter.** A clean-room generator that adds missing Hard, Medium and Easy difficulties.
-- **Phones, TVs and handhelds.** Mobile-friendly web app with a QR code, `serverus.local` (mDNS) access and Xbox gamepad navigation.
-- **Accounts and moderation.** Users request songs; admins approve them.
+<p align="center">
+  <img src="https://img.shields.io/badge/release-v1.0.0-2dd4bf" alt="Release v1.0.0">
+  <img src="https://img.shields.io/badge/Go-1.26%2B-00ADD8?logo=go&amp;logoColor=white" alt="Go 1.26+">
+  <img src="https://img.shields.io/badge/platform-Windows-0078D4" alt="Platform: Windows">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="License: MIT"></a>
+</p>
 
-## Build
+## Why Serverus exists
 
-Requires Windows (x64), [Go](https://go.dev/dl/) 1.26+ and [Node.js](https://nodejs.org/) with npm.
+Clone Hero is at its best with a full library and friends around, and keeping that going across machines is tedious:
+
+- **Several PCs and handhelds, one library.** Add a song once and the other machines get it, with no USB drives to juggle.
+- **Play from the couch.** Control everything on the TV with an Xbox gamepad, or from your phone.
+- **Friends want their songs.** They request from their own phones, and you approve.
+- **Not everyone plays on Expert.** Many charts ship with only that difficulty. Serverus generates the missing ones, so everyone can play together.
+
+## Key features
+
+| | |
+|---|---|
+| **P2P mesh sync** | Every PC is an equal peer: no master server, no cloud. Songs, users, requests and play history sync, and song files are verified with SHA-256. A `read_only` mirror receives changes and never publishes its own. |
+| **Two-phase incremental scanner** | Songs are listed as soon as their metadata is read; only new and changed songs are then hashed. |
+| **Search and download** | Find songs on [enchor.us](https://www.enchor.us) and download them in the background. |
+| **5-fret downcharter** | A clean-room generator that adds missing Hard, Medium and Easy difficulties. |
+| **Living-room friendly** | TV and gamepad navigation, a mobile web app you open with a QR code, and `serverus.local` (mDNS) access. |
+| **Roles and notifications** | Users request songs, admins approve them, and in-app notifications keep both informed. |
+| **Safe deletions** | If 5 or more songs disappear at once, the deletion waits for an admin to confirm it or restore them from peers. |
+| **Silent tray app** | Runs in the Windows system tray, with no terminal window. |
+| **Single binary** | One executable with the web app built in. Go standard library plus pure-Go SQLite, with no CGO. |
+
+## Installation (Windows)
+
+Windows 10 or 11, 64-bit.
+
+| File | Use it for |
+|---|---|
+| `Serverus-Setup-1.0.0.exe` | **Installer (recommended).** Adds shortcuts and the firewall rule. |
+| `Serverus.exe` | **Portable.** Put it in its own folder and run it. |
+| `SHA256SUMS.txt` | Checksums of both. |
+
+The installer asks for administrator rights. It installs to `Program Files\Serverus`, adds a Start Menu shortcut and a Windows Firewall rule for **Private** networks, and offers two optional tasks:
+
+- **Create a desktop shortcut.**
+- **Start Serverus in the background when Windows starts:** only the tray icon appears, with no browser and no window.
+
+A newer installer upgrades in place. Uninstalling keeps your settings and database unless you choose to delete them, and never touches your songs folder.
+
+## Verifying downloads
+
+Run this in the folder holding the download (use `Serverus.exe` for the portable version):
 
 ```powershell
-.\scripts\build.ps1
+(Get-FileHash .\Serverus-Setup-1.0.0.exe -Algorithm SHA256).Hash.ToLower()
 ```
 
-This builds the web UI and produces `dist\Serverus.exe`, a standalone executable. If PowerShell blocks the script, run `powershell -ExecutionPolicy Bypass -File .\scripts\build.ps1`.
+The result must match that file's line in `SHA256SUMS.txt`.
 
-The icons and Windows version info are committed. To regenerate them after changing the design or version, run `go run ./scripts/genassets` from the repository root.
+**Why does Windows say "Unknown publisher"?** Serverus is not signed with a commercial Authenticode certificate, so the UAC prompt and SmartScreen cannot name a publisher. Verify the checksum before running it, or [build it from source](#building-from-source-and-packaging).
 
 ## First-time setup
 
 1. Install Clone Hero and launch it once, so Serverus can find your songs folder.
-2. Put `Serverus.exe` in its own folder and run it. It keeps `config.json`, its database and logs in the folder it is started from. Keep the console window open while you use it.
-3. Your browser opens <http://localhost:8080> automatically. Launching Serverus again while it is running just reopens that page. Start it with `--no-browser` to skip opening the browser.
-4. In the setup wizard, choose **Create Network** (your first PC) or **Join Network** (every other PC), then pick your songs folder and sync mode:
+2. Start Serverus. Your browser opens <http://localhost:8080>.
+3. In the setup wizard, choose **Create Network** (your first PC) or **Join Network** (every other PC), then pick your songs folder and sync mode:
    - **Read and write** (default): publishes and receives changes.
    - **Read only (mirror)**: receives changes and never publishes its own.
 
-### Windows Firewall
+With the portable version, allow Serverus on **Private networks** when Windows asks. Without this, phones and LAN peers cannot connect. Make sure your home network is set to *Private* in Windows; you do not need to allow Public networks.
 
-When Windows asks, allow Serverus on **Private networks**. Without this, phones and LAN peers cannot connect. Make sure your home network is set to *Private* in Windows; you do not need to allow Public networks.
+## The tray icon
+
+Serverus keeps running in the system tray after you close the browser. Windows may put the icon behind the **^** arrow on the taskbar.
+
+- **Click** the icon to open Serverus.
+- **Right-click** it for **Open Serverus**, **Open Log File** and **Quit Serverus**.
+
+Launching Serverus again while it is running just reopens the web app.
 
 ## Using Serverus
 
@@ -42,8 +91,6 @@ When Windows asks, allow Serverus on **Private networks**. Without this, phones 
 - **Request to Join (recommended).** On the new PC, pick the network found on your LAN, or enter its address. Then, on the admin's device, open **Network** and approve the request only if the pairing codes match.
 - **Join Code.** Paste the code shown under **Network**. This also works while the other peers are off; the new PC syncs when it can reach one. Treat the code like a password.
 - **Remote peers.** Over a VPN such as NordVPN Meshnet, add the peer by address under **Network → Peers**, for example `http://my-pc.nord:8080`.
-
-If 5 or more songs disappear at once, Serverus pauses the deletion and asks an admin to confirm it or restore the songs from peers.
 
 ### Open on a phone or TV
 
@@ -59,10 +106,57 @@ Select **Phone / QR** and scan the code from a device on the same Wi-Fi. To inst
 
 Generating changes the chart file, so existing Clone Hero high scores for that song may not carry over. Rescan songs in Clone Hero afterwards.
 
+## Files, logs and troubleshooting
+
+| Version | Where `config.json`, the database and the logs live |
+|---|---|
+| Installed | `%LOCALAPPDATA%\Serverus`, separately for each Windows account |
+| Portable | The folder it is started from (`%LOCALAPPDATA%\Serverus` if that is read-only) |
+
+- `serverus.log` is the log. It rotates to `serverus.log.1` at 5 MiB.
+- `serverus.log.crash` receives the trace if Serverus crashes; it is normally empty.
+- To move from the portable version to the installed one, quit Serverus and copy `config.json` and `serverus.db` to `%LOCALAPPDATA%\Serverus`.
+
+Command-line options:
+
+| Option | Effect |
+|---|---|
+| `--no-browser` | Do not open the browser on startup. |
+| `--log-stderr` | Also print the log to the terminal (for development). |
+| `--config <path>`, `--db <path>` | Use another config file or database. |
+
 ### Forgot a password
 
-Stop Serverus, then run this from its folder:
+Quit Serverus from the tray, then run this. A window opens to ask for the new password.
 
 ```powershell
+# Installed
+& "$env:ProgramFiles\Serverus\Serverus.exe" -reset-password -user <name>
+
+# Portable, from its folder
 .\Serverus.exe -reset-password -user <name>
 ```
+
+## Building from source and packaging
+
+Requires Windows (x64), [Go](https://go.dev/dl/) 1.26+ and [Node.js](https://nodejs.org/) with npm.
+
+```powershell
+.\scripts\build.ps1              # dist\Serverus.exe
+.\scripts\build.ps1 -Installer   # also dist\Serverus-Setup-1.0.0.exe
+```
+
+Both write `dist\SHA256SUMS.txt`. The installer needs [Inno Setup](https://jrsoftware.org/isdl.php) 6.3 or newer. If PowerShell blocks the script, run `powershell -ExecutionPolicy Bypass -File .\scripts\build.ps1`.
+
+```powershell
+go test ./...
+```
+
+The icons, installer images, social preview and Windows version info are committed. To regenerate them, run `go run ./scripts/genassets` from the repository root. After changing the banner's wording, run `scripts\genassets\textmask.ps1` first.
+
+## Credits
+
+- Songs come from [enchor.us](https://www.enchor.us).
+- The downcharter is a clean-room Go implementation, inspired by [EMHX-downcharter-generator](https://github.com/IagoHale/EMHX-downcharter-generator) by IagoHale.
+
+Serverus is made by JuJoAr Labs. It is not affiliated with Clone Hero.

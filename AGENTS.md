@@ -1,7 +1,7 @@
 # AGENTS.md — Serverus
 
 ## Status
-**v1.0 complete** (Phases 1–4, plus the downcharter from Phase 5). Planned work is in the v1.1 Backlog below. Build releases with `scripts/build.ps1`; icons and Windows metadata come from `scripts/genassets`.
+**v1.0 complete** (Phases 1–4, plus the downcharter from Phase 5). Planned work is in the Future Roadmap below. Build releases with `scripts/build.ps1` (which also writes `dist/SHA256SUMS.txt`); icons, installer images, the social preview and Windows metadata come from `scripts/genassets`.
 
 ## Project Vision
 **Serverus** is a self-hosted, single-binary platform (*source of truth*) to manage, request, and synchronize rhythm game song libraries across multiple devices.
@@ -15,7 +15,10 @@
   - If `config.json` is missing (`mode: "unconfigured"`), launching Serverus starts a local HTTP server and opens it in the default browser (`--no-browser` to skip), letting the user **Create Network** (new network, first admin, Join Code) or **Join Network** (paste a Join Code), then pick from auto-detected Clone Hero song folders (reading `settings.ini`, Windows Registry, `PlayerData\Songs`, and standard `Documents` paths) or browse via the modern native OS Explorer folder picker (`IFileOpenDialog` / `FOS_PICKFOLDERS` on Windows).
   - Each node chooses its own `sync_mode`: `read_write` (default; publishes and receives changes) or `read_only` (mirror; receives changes and never publishes its own).
   - Peers are found by LAN auto-discovery or added manually by address (VPN / NordVPN Meshnet). Joining works online, or offline by pre-linking so the node syncs when a peer becomes reachable.
-  - Once configured, subsequent launches start directly in the saved mode.- **Same-Machine Optimization:** A node running on the PC used to play points its `clone-hero` songs directory directly at the game's `Songs` folder, so no second copy of the library is needed.
+  - Once configured, subsequent launches start directly in the saved mode.
+- **Background App (Windows):** Release builds use the GUI subsystem, so no terminal window ever opens; a system tray icon opens the app, opens the log or quits. Child processes must be started without a console (`noConsole` in `internal/server`). Logs go to a rotating `serverus.log` (`--log-stderr` also prints them).
+- **Data Directory (Windows):** An installed copy (marked by `installed.ini`) or one in a read-only folder uses `%LOCALAPPDATA%\Serverus`, per user; a portable copy uses the folder it is started from.
+- **Same-Machine Optimization:** A node running on the PC used to play points its `clone-hero` songs directory directly at the game's `Songs` folder, so no second copy of the library is needed.
 
 ---
 
@@ -68,14 +71,43 @@
   - **Full cluster sync:** UUID `sync_id` + `updated_at` + `tombstones` for songs, users, requests, play history, and internal in-app notifications. Song files are transferred with SHA-256 verification; matching songs are not downloaded again.
   - **Deletion propagation** (including manual folder/file deletes in OS Explorer) with a **bulk-delete safety brake:** if >= 5 songs disappear in a single scan/batch, pause propagation and prompt the admin in the UI to confirm or to restore from peers.
   - **Reliability:** `internal/diskspace` (256 MiB safety margin, `507` / disk-full cleanup, pause sync while a drive is full), login and registration rate limiting, `--reset-password` CLI recovery, and an in-app notification center (admin and user alerts).
-  - **Packaging:** optional `device_name` and `currentsong.txt` watcher on any node, and `scripts/build.ps1` embedding `web/dist` via `//go:embed` into a standalone `dist/Serverus.exe` with icon and version info. On Windows, startup opens the browser (`--no-browser` to skip) and a second launch reopens the running instance. (`--app` / `--kiosk` did not ship in v1.0; see the v1.1 Backlog.)
-- [ ] **Phase 5+ (Expansion):** `beat-saber` provider (BeatSaver), remote access guide (NordVPN Meshnet / Cloudflare Tunnel), custom backgrounds manager (direct URLs/uploads + optional `yt-dlp` adapter for YouTube placing assets into Clone Hero's `Custom\Video Backgrounds` and `Custom\Image Backgrounds` and syncing `Custom\`), optional external webhook alerts (Discord / ntfy.sh), optional Discord bot integration (letting members of a Discord server request songs without a Serverus account), optional OAuth/SMTP if ever needed, and optional local EMHX downcharter (`internal/downcharter`) to detect missing difficulties on download and generate Easy/Medium/Hard charts (verifying upstream license compatibility or using a clean-room Go implementation, crediting `IagoHale/EMHX-downcharter-generator`). The downcharter shipped in v1.0.
+  - **Packaging:** optional `device_name` and `currentsong.txt` watcher on any node, and `scripts/build.ps1` embedding `web/dist` via `//go:embed` into a standalone `dist/Serverus.exe` with icon and version info. On Windows, startup opens the browser (`--no-browser` to skip) and a second launch reopens the running instance. Runs in the system tray without a console, ships with an English Inno Setup installer (`scripts/installer.iss`) and SHA-256 checksums. (`--app` / `--kiosk` did not ship in v1.0; see the Future Roadmap.)
+- [ ] **Phase 5+ (Expansion):** see the Future Roadmap. Its local EMHX downcharter (`internal/downcharter`, a clean-room Go implementation crediting `IagoHale/EMHX-downcharter-generator`) shipped in v1.0.
 
 ---
 
-## v1.1 Backlog
-- User-selectable UI themes (Light / Dark / additional dark studio variants) in the Account Menu.
-- Download cancellation and live download speed metrics.
-- Peer latency display in Network.
-- Instrument / difficulty badges in Search results.
-- `--app` / `--kiosk` frameless launcher flag (for handheld launchers such as Scarlett, with Serverus still running in the background).
+## Future Roadmap
+
+### v1.1
+- **Rich `enchor.us` Result Cards (Collapsed & Expandable):**
+  - Collapsed card: album art thumbnail, Title/Artist, Album, Genre, Year, Charter, instrument + difficulty + intensity rating badges, Download and overflow actions.
+  - Expandable details drawer: song length (with intro/silence offset), Average NPS, Maximum NPS, Note Count, and chart feature flags (Solo Sections, Lyrics, Forced Notes, Tap Notes, Open Notes, Video Background).
+- **UI Themes:** User-selectable themes (Light, Dark / Studio Teal, and additional dark studio variants) in the Account Menu.
+- **Multi-language Support (i18n):** Extensible localization architecture supporting multiple languages across both the web UI (selectable in the Account Menu, defaulting to the browser locale) and the Windows installer.
+- **Accessibility:** High-contrast theme option, `prefers-reduced-motion` support, full ARIA/screen-reader polish across modals, popovers and lists, and better keyboard/gamepad focus ergonomics.
+- **Downloads:** Download cancellation and live download speed metrics.
+- **Network Diagnostics:** Peer latency display in the Network view.
+- **Launcher Modes:** `--app` and `--kiosk` browser modes for dedicated living-room and handheld setups (such as Scarlett), with Serverus still running in the background.
+
+### v1.2
+- **`enchor.us` Advanced Search (collapsible panel):**
+  - Instrument and Difficulty selectors.
+  - `Search by` fields (Name, Artist, Album, Genre, Year, Charter), each with `Exact` and `Exclude` flags.
+  - Min/Max and metadata filters: Length (minutes), Intensity, Average NPS, Max NPS, Year, Modified After date, Hash, Track Hash.
+  - Tri-state feature toggles: Forced Notes, Open Notes, Tap Notes, Solo Sections, Lyrics, Vocals, Chart Issues, Video Background, Modchart, Roll Lanes, 2x Kick.
+- **Chart Preview:** Embedded chart/audio preview player inside the expanded result card (play/pause, volume, timeline scrubber, fullscreen).
+- **Release Automation:** Optional GitHub Actions release workflow with automated checksums and build attestations.
+
+### v1.3
+- **Shareable Score Cards:**
+  - Read Clone Hero local scores / session results (read-only, never modifying Clone Hero score files) and generate crisp, studio-styled PNG score cards optimized for sharing on Discord, WhatsApp, and social media.
+  - Card contents: album art, song title/artist/charter, instrument and difficulty badge, score, accuracy %, stars / Full Combo (FC) badge, max streak, player name, and subtle Serverus 5-fret branding.
+  - One-click **Download PNG**, **Copy Image**, and mobile native share (`navigator.share`) directly from the Recent / Library views.
+
+### Later (unscheduled)
+- Remote access guide (NordVPN Meshnet / Cloudflare Tunnel).
+- `beat-saber` provider (BeatSaver).
+- Custom backgrounds manager: direct URLs/uploads plus an optional `yt-dlp` adapter for YouTube, placing assets into Clone Hero's `Custom\Video Backgrounds` and `Custom\Image Backgrounds` and syncing `Custom\`.
+- Optional external webhook alerts (Discord / ntfy.sh).
+- Optional Discord bot, letting members of a Discord server request songs without a Serverus account.
+- Optional OAuth/SMTP, if ever needed.

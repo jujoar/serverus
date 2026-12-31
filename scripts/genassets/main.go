@@ -1,4 +1,5 @@
-// Command genassets writes the Serverus icons and the Windows resource object.
+// Command genassets writes the Serverus icons, the Windows resource object, the
+// installer's wizard images and the GitHub social preview.
 // Run it from the repository root: go run ./scripts/genassets
 package main
 
@@ -7,6 +8,7 @@ import (
 	"fmt"
 	"image"
 	"image/png"
+	"maps"
 	"os"
 	"path/filepath"
 )
@@ -107,7 +109,18 @@ func generate() error {
 		}
 		files["web/public/"+name] = data
 	}
+	maps.Copy(files, wizardImages())
+	preview, err := socialPreview()
+	if err != nil {
+		return err
+	}
+	if files["docs/social-preview.png"], err = encode(preview); err != nil {
+		return err
+	}
 	for name, data := range files {
+		if err := os.MkdirAll(filepath.Dir(filepath.FromSlash(name)), 0o755); err != nil {
+			return err
+		}
 		if err := os.WriteFile(filepath.FromSlash(name), data, 0o644); err != nil {
 			return err
 		}

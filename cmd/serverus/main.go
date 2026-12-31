@@ -6,13 +6,14 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
-	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
+	"runtime"
 	"syscall"
-	"time"
 
 	"serverus/internal/config"
 	"serverus/internal/db"
@@ -20,51 +21,91 @@ import (
 	"serverus/internal/providers"
 )
 
-const shutdownTimeout = 10 * time.Second
-
 func main() {
 	configPath := flag.String("config", "config.json", "path to the config file")
 	dbPath := flag.String("db", "serverus.db", "path to the SQLite database")
 	reset := flag.Bool("reset-password", false, "set a new password for -user, then exit")
 	username := flag.String("user", "", "username for -reset-password")
 	noBrowser := flag.Bool("no-browser", false, "do not open the browser on startup")
+	logStderr := flag.Bool("log-stderr", runtime.GOOS != "windows", "also log to stderr")
 	flag.Parse()
 
-	var err error
-	if *reset {
-		err = resetPassword(context.Background(), *dbPath, *username, os.Stdin, os.Stdout)
-	} else {
-		browse := openBrowser
-		if *noBrowser {
-			browse = nil
-		}
-		err = run(*configPath, *dbPath, browse)
+	if *logStderr {
+		useParentConsole(&os.Stderr)
 	}
-	if err != nil {
+	fail := func(err error) {
 		fmt.Fprintf(os.Stderr, "serverus: %v\n", err)
+		if !*logStderr {
+			showError("Serverus stopped: " + err.Error())
+		}
 		os.Exit(1)
+	}
+	// Paths given on the command line stay relative to where it was typed.
+	var pathErr error
+	flag.Visit(func(f *flag.Flag) {
+		if f.Name == "config" || f.Name == "db" {
+			abs, err := filepath.Abs(f.Value.String())
+			pathErr = errors.Join(pathErr, err, f.Value.Set(abs))
+		}
+	})
+	if err := errors.Join(pathErr, useDataDir()); err != nil {
+		fail(err)
+	}
+
+	if *reset {
+		os.Exit(recoverPassword(*dbPath, *username))
+	}
+	o := options{configPath: *configPath, dbPath: *dbPath, browse: openBrowser, tray: true}
+	if *noBrowser {
+		o.browse = nil
+	}
+	if *logStderr {
+		o.console = os.Stderr
+	}
+	if err := run(o); err != nil {
+		fail(err)
 	}
 }
 
-// run serves until interrupted. A nil browse leaves the browser alone.
-func run(configPath, dbPath string, browse func(string)) (err error) {
-	cfg, err := loadConfig(configPath)
+// recoverPassword runs -reset-password and returns the exit code.
+func recoverPassword(dbPath, username string) (code int) {
+	in, out, done := recoveryConsole()
+	defer done()
+	if err := resetPassword(context.Background(), dbPath, username, in, out); err != nil {
+		fmt.Fprintf(out, "\nserverus: %v\n", err)
+		return 1
+	}
+	return 0
+}
+
+// options is how run was launched.
+type options struct {
+	configPath, dbPath string
+	browse             func(string) // nil leaves the browser alone
+	console            io.Writer    // nil logs to the file only
+	tray               bool         // show the system tray icon
+}
+
+// run serves until interrupted or quit from the tray.
+func run(o options) (err error) {
+	cfg, err := loadConfig(o.configPath)
 	if err != nil {
 		return err
 	}
 	// Checked first, so a second launch leaves the log and database alone.
-	running, release := alreadyRunning(cfg.Server.Host, cfg.Server.Port, browse, os.Stdout)
+	running, release := alreadyRunning(cfg.Server.Host, cfg.Server.Port, o.browse, os.Stdout)
 	if running {
 		return nil
 	}
 	defer release()
 
-	logger, logFile, err := logging.New(cfg.LogLevel, cfg.LogFilePath(), logging.DefaultMaxBytes)
+	logger, logFile, err := logging.NewWithConsole(cfg.LogLevel, cfg.LogFilePath(), logging.DefaultMaxBytes, o.console)
 	if err != nil {
 		return fmt.Errorf("init logging: %w", err)
 	}
 	defer logFile.Close() // deferred first, so it closes after everything that logs
 	slog.SetDefault(logger)
+	captureCrashes(cfg.LogFilePath())
 	defer func() {
 		if err != nil {
 			slog.Error("serverus failed", "err", err)
@@ -72,26 +113,38 @@ func run(configPath, dbPath string, browse func(string)) (err error) {
 	}()
 	warnConfig(cfg)
 
-	store, err := db.Open(dbPath)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	context.AfterFunc(ctx, stop) // a second Ctrl+C forces the exit
+
+	if o.tray {
+		logPath := cfg.LogFilePath()
+		if logPath != "" {
+			if logPath, err = filepath.Abs(logPath); err != nil {
+				return fmt.Errorf("log path: %w", err)
+			}
+		}
+		url := displayURL(cfg.Server.Host, &net.TCPAddr{Port: cfg.Server.Port})
+		// Removed after the database has closed, which the end of the session waits for.
+		defer startTray(url, logPath, stop)()
+	}
+
+	store, err := db.Open(o.dbPath)
 	if err != nil {
 		return fmt.Errorf("open database: %w", err)
 	}
 	defer store.Close()
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-	context.AfterFunc(ctx, stop) // a second Ctrl+C forces the exit
-
 	registry := providers.NewRegistry()
 	registry.Register(providers.NewEnchorProvider())
 
-	node := &app{configPath: configPath, store: store, logger: logger, registry: registry, browse: browse}
+	node := &app{configPath: o.configPath, store: store, logger: logger, registry: registry, browse: o.browse}
 	for {
 		reload, err := node.runNode(ctx, cfg)
 		if err != nil || !reload {
 			return err
 		}
-		if cfg, err = loadConfig(configPath); err != nil {
+		if cfg, err = loadConfig(o.configPath); err != nil {
 			return err
 		}
 		warnConfig(cfg)
@@ -128,43 +181,4 @@ func warnConfig(cfg *config.Config) {
 	if cfg.Mode.IsActiveNode() && len(cfg.Server.SongsDirs) == 0 {
 		slog.Warn("server mode without any songs_dirs")
 	}
-}
-
-// displayURL is the address to open in a browser on this machine.
-func displayURL(host string, addr net.Addr) string {
-	if ip := net.ParseIP(host); host == "" || (ip != nil && ip.IsUnspecified()) {
-		host = "localhost"
-	}
-	_, port, _ := net.SplitHostPort(addr.String())
-	return "http://" + net.JoinHostPort(host, port)
-}
-
-// serve handles requests on ln until ctx is canceled, then shuts down gracefully.
-func serve(ctx context.Context, ln net.Listener, handler http.Handler) error {
-	// No WriteTimeout: large song downloads can take a long time.
-	srv := &http.Server{
-		Handler:           handler,
-		ReadHeaderTimeout: 10 * time.Second,
-		IdleTimeout:       2 * time.Minute,
-		ErrorLog:          slog.NewLogLogger(slog.Default().Handler(), slog.LevelError),
-	}
-	errc := make(chan error, 1)
-	go func() { errc <- srv.Serve(ln) }()
-
-	select {
-	case err := <-errc:
-		return fmt.Errorf("serve: %w", err)
-	case <-ctx.Done():
-	}
-
-	slog.Info("shutting down")
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
-	defer cancel()
-	if err := srv.Shutdown(shutdownCtx); errors.Is(err, context.DeadlineExceeded) {
-		slog.Warn("shutdown timed out, closing open connections")
-		return srv.Close()
-	} else if err != nil {
-		return fmt.Errorf("shutdown: %w", err)
-	}
-	return nil
 }

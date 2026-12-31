@@ -23,11 +23,20 @@ var levels = map[string]slog.Level{
 // file rotated to path+".1" once it would exceed maxBytes (<= 0 means
 // DefaultMaxBytes). The closer closes the file and is never nil on success.
 func New(level, path string, maxBytes int64) (*slog.Logger, io.Closer, error) {
+	return NewWithConsole(level, path, maxBytes, os.Stderr)
+}
+
+// NewWithConsole is New writing to console instead of stderr. A nil console
+// leaves only the file.
+func NewWithConsole(level, path string, maxBytes int64, console io.Writer) (*slog.Logger, io.Closer, error) {
 	lvl, ok := levels[strings.ToLower(level)]
 	if !ok {
 		return nil, nil, fmt.Errorf("unknown log level %q", level)
 	}
-	var out io.Writer = os.Stderr
+	out := io.Discard
+	if console != nil {
+		out = lossy{console}
+	}
 	var closer io.Closer = io.NopCloser(nil)
 	if path != "" {
 		if maxBytes <= 0 {
@@ -40,10 +49,24 @@ func New(level, path string, maxBytes int64) (*slog.Logger, io.Closer, error) {
 		if err := f.open(); err != nil {
 			return nil, nil, fmt.Errorf("open log file: %w", err)
 		}
-		// Stderr goes first so that a file error does not silence the console.
-		out, closer = io.MultiWriter(os.Stderr, f), f
+		// The console goes first so that a file error does not silence it.
+		closer = f
+		if console == nil {
+			out = f
+		} else {
+			out = io.MultiWriter(out, f)
+		}
 	}
 	return slog.New(slog.NewTextHandler(out, &slog.HandlerOptions{Level: lvl})), closer, nil
+}
+
+// lossy ignores write errors, so that a closed or missing console does not stop
+// records from reaching the file.
+type lossy struct{ w io.Writer }
+
+func (l lossy) Write(p []byte) (int, error) {
+	_, _ = l.w.Write(p)
+	return len(p), nil
 }
 
 type rotatingFile struct {

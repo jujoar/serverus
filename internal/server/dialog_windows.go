@@ -78,6 +78,7 @@ var nativeFolderPicker folderPicker = func(ctx context.Context) (string, error) 
 
 func runPowerShell(ctx context.Context, script string) (string, error) {
 	cmd := exec.CommandContext(ctx, "powershell.exe", "-NoProfile", "-STA", "-Command", script)
+	noConsole(cmd)
 	var stderr strings.Builder
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()
