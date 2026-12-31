@@ -1,18 +1,14 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
+import { useModal } from '../hooks/useModal'
 import ModalHeader from './ModalHeader'
 
 export default function DownchartPrompt({ onAnswer }: { onAnswer: (choice: boolean | null, remember?: boolean) => void }) {
-  const ref = useRef<HTMLDialogElement>(null)
   const primary = useRef<HTMLButtonElement>(null)
   const [remember, setRemember] = useState(false)
-  // showModal gives the focus trap, Escape and backdrop natively.
-  useEffect(() => {
-    ref.current?.showModal()
-    primary.current?.focus()
-  }, [])
+  const ref = useModal(primary)
 
   return (
-    <dialog ref={ref} onClose={() => onAnswer(null)} aria-labelledby="prompt-title" className="modal">
+    <dialog ref={ref} aria-modal="true" onClose={() => onAnswer(null)} aria-labelledby="prompt-title" className="modal">
       <div className="flex flex-col gap-3">
         <ModalHeader id="prompt-title" title="Missing difficulties" onClose={() => ref.current?.close()} />
         <p>Generate missing 5-fret difficulties (Hard / Medium / Easy) after download?</p>

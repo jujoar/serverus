@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react'
 import ErrorBanner from './components/ErrorBanner'
 import GamepadFooter from './components/GamepadFooter'
 import { api, ApiError, errorText, setUnauthorizedHandler, type ConfigStatus, type User } from './api'
+import { adoptTheme } from './hooks/useTheme'
 import Shell from './Shell'
 import LoginView from './views/LoginView'
 import SetupView from './views/SetupView'
@@ -45,6 +46,9 @@ function Screen() {
     setUnauthorizedHandler(() => setUser(null))
     void load()
   }, [load])
+
+  // On login or reload, the account's theme follows the user to this device.
+  useLayoutEffect(() => adoptTheme(user?.preferences?.theme), [user])
 
   if (error) {
     return (

@@ -1,0 +1,56 @@
+import { useSyncExternalStore } from 'react'
+
+export const THEMES = [
+  ['studio-teal', 'Studio Teal'],
+  ['light', 'Light'],
+  ['midnight-stage', 'Midnight Stage'],
+  ['obsidian-amber', 'Obsidian Amber'],
+  ['high-contrast', 'High Contrast'],
+] as const
+export type Theme = (typeof THEMES)[number][0]
+
+const KEY = 'serverus.theme'
+const listeners = new Set<() => void>()
+const moreContrast = window.matchMedia('(prefers-contrast: more)')
+
+// The saved theme; the system's contrast setting only decides until one is picked.
+// The inline script in index.html repeats this for the first frame: keep them in step.
+function current(): Theme {
+  const stored = localStorage.getItem(KEY)
+  const saved = THEMES.find(([id]) => id === stored)?.[0]
+  return saved ?? (moreContrast.matches ? 'high-contrast' : 'studio-teal')
+}
+
+function apply() {
+  const root = document.documentElement
+  root.dataset.theme = current()
+  // The browser and PWA chrome follow the page background.
+  const canvas = getComputedStyle(root).getPropertyValue('--bg-canvas').trim()
+  if (canvas) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', canvas)
+  listeners.forEach((notify) => notify())
+}
+
+/** Applies the theme, then follows other tabs and the system contrast setting. */
+export function initTheme() {
+  apply()
+  moreContrast.addEventListener('change', apply)
+  window.addEventListener('storage', apply)
+}
+
+function setTheme(theme: Theme) {
+  localStorage.setItem(KEY, theme)
+  apply()
+}
+
+/** Applies the theme saved in the account, if there is one, over this device's. */
+export function adoptTheme(saved?: string) {
+  const theme = THEMES.find(([id]) => id === saved)?.[0]
+  if (theme) setTheme(theme)
+}
+
+function subscribe(notify: () => void) {
+  listeners.add(notify)
+  return () => void listeners.delete(notify)
+}
+
+export const useTheme = () => [useSyncExternalStore(subscribe, current), setTheme] as const

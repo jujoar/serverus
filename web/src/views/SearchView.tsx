@@ -48,7 +48,7 @@ export default function SearchView({ isAdmin }: { isAdmin: boolean }) {
           {results.length ? `${results.length} ${results.length === 1 ? 'result' : 'results'}` : 'No results.'}
         </p>
       )}
-      <ul className="flex flex-col gap-2">
+      <ul className="flex flex-col gap-2" aria-label="Search results">
         {results?.map((r, i) => (
           <SearchCard key={`${r.provider_song_id}-${i}`} song={r} isAdmin={isAdmin} />
         ))}

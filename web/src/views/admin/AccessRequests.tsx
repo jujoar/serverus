@@ -43,14 +43,14 @@ export default function AccessRequests({ pending, onReviewed }: { pending: numbe
                     <option value="user">user</option>
                     <option value="admin">admin</option>
                   </select>
-                  <button className="btn-primary" disabled={busy} data-focusable onClick={() => void review(() => api.approveAccountRequest(r.id, role))}>Approve</button>
+                  <button className="btn-primary" disabled={busy} data-focusable aria-label={`Approve ${r.username}`} onClick={() => void review(() => api.approveAccountRequest(r.id, role))}>Approve</button>
                   {r.status === 'pending' && (
-                    <button className="btn-secondary flex-1 sm:flex-none" data-focusable disabled={busy} onClick={() => void review(() => api.denyAccountRequest(r.id))}>Deny</button>
+                    <button className="btn-secondary flex-1 sm:flex-none" data-focusable aria-label={`Deny ${r.username}`} disabled={busy} onClick={() => void review(() => api.denyAccountRequest(r.id))}>Deny</button>
                   )}
                 </>
               )}
               {r.status === 'approved' && (
-                <button className="btn-secondary flex-1 text-danger sm:flex-none" data-focusable disabled={busy} onClick={() => setDoomed(r)}>Revoke</button>
+                <button className="btn-secondary flex-1 text-danger sm:flex-none" data-focusable aria-label={`Revoke ${r.username}`} disabled={busy} onClick={() => setDoomed(r)}>Revoke</button>
               )}
             </li>
           )

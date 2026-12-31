@@ -88,7 +88,7 @@ export default function LibraryView({ isAdmin }: { isAdmin: boolean }) {
           {shown.length === songs.length ? '' : `${shown.length} of `}{songs.length} {songs.length === 1 ? 'song' : 'songs'}
         </p>
       )}
-      <ul className="flex flex-col gap-2">
+      <ul className="flex flex-col gap-2" aria-label="Songs">
         {shown?.map((song) => (
           <li key={song.id} className="card grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-3 sm:flex">
             <div className="min-w-0 sm:flex-1">
@@ -100,9 +100,9 @@ export default function LibraryView({ isAdmin }: { isAdmin: boolean }) {
             {isAdmin && (
               <div className="col-span-2 flex shrink-0 gap-2">
                 {writable && (
-                  <button className="btn-secondary flex-1 px-3 text-sm whitespace-nowrap" data-focusable disabled={busy} onClick={() => setCharting(song)}>Generate Difficulties</button>
+                  <button className="btn-secondary flex-1 px-3 text-sm whitespace-nowrap" data-focusable aria-label={`Generate Difficulties for ${song.title}`} disabled={busy} onClick={() => setCharting(song)}>Generate Difficulties</button>
                 )}
-                <button className="btn-secondary ml-auto px-3 text-sm text-danger" data-focusable data-quick-delete disabled={busy} onClick={() => setDoomed(song)}>Delete</button>
+                <button className="btn-secondary ml-auto px-3 text-sm text-danger" data-focusable data-quick-delete aria-label={`Delete ${song.title}`} disabled={busy} onClick={() => setDoomed(song)}>Delete</button>
               </div>
             )}
           </li>

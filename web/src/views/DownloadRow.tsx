@@ -24,7 +24,7 @@ export default function DownloadRow({ download: d, onRetry }: { download: Downlo
       {d.downchart && !d.note && active && <p className="text-sm text-muted">Missing difficulties will be generated.</p>}
       {d.status === 'failed' && <p className="text-sm break-words text-danger">{d.error_message}</p>}
       {onRetry && (
-        <button type="button" className="btn-secondary self-end text-sm" data-focusable onClick={onRetry}>Retry</button>
+        <button type="button" className="btn-secondary self-end text-sm" data-focusable aria-label={`Retry ${name}`} onClick={onRetry}>Retry</button>
       )}
     </li>
   )

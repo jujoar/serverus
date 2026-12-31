@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { api, errorText } from '../api'
+import { useModal } from '../hooks/useModal'
 import ErrorBanner from './ErrorBanner'
 import ModalHeader from './ModalHeader'
 
@@ -10,13 +11,11 @@ const FIELDS = [
 ] as const
 
 export default function PasswordDialog({ username, onClose }: { username: string; onClose: () => void }) {
-  const ref = useRef<HTMLDialogElement>(null)
+  const ref = useModal()
   const [values, setValues] = useState({ current: '', next: '', confirm: '' })
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState(false)
-
-  useEffect(() => ref.current?.showModal(), [])
 
   const short = values.next !== '' && values.next.length < 8
   const mismatch = values.confirm !== '' && values.confirm !== values.next
@@ -37,7 +36,7 @@ export default function PasswordDialog({ username, onClose }: { username: string
   }
 
   return (
-    <dialog ref={ref} className="modal" aria-labelledby="password-title" onClose={onClose}>
+    <dialog ref={ref} className="modal" aria-modal="true" aria-labelledby="password-title" onClose={onClose}>
       <form onSubmit={submit} className="flex flex-col gap-3">
         <ModalHeader id="password-title" title="Change password" onClose={() => ref.current?.close()} />
         {done ? (

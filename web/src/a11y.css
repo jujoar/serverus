@@ -1,0 +1,42 @@
+/* Focus, motion and contrast rules. Unlayered, so they win over utilities. */
+
+/* One ring for keyboard and gamepad. :root[data-gamepad] covers focus moved by script, which may not match :focus-visible. */
+:focus-visible, :root[data-gamepad] :focus {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 7px color-mix(in srgb, var(--focus-ring) 28%, transparent);
+  scroll-margin-block: 6rem; /* clear of the bottom bar and button hints */
+}
+/* The step heading takes focus only to be read out. */
+h2[tabindex="-1"]:focus { box-shadow: none; outline: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after, ::backdrop { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  /* Without the sweep, stripes say "working" instead of a bar that looks partly done. */
+  .meter:indeterminate { background: repeating-linear-gradient(45deg, var(--accent-primary) 0 6px, var(--bg-canvas) 6px 12px) !important; }
+}
+
+/* High contrast: solid 2px edges; no faint tints, halos or faded text. */
+:root[data-theme="high-contrast"] {
+  & :focus-visible, &[data-gamepad] :focus { outline-width: 4px; box-shadow: none; }
+
+  & :is(.border, .card, .lcd, .badge, .input, .modal, .popover, .segmented, .icon-btn, .btn-toggle, .btn-secondary, .btn-danger, .btn-ghost) { border-width: 2px; }
+  & .border-t:not(nav), & hr { border-top-width: 2px; }
+  & .border-b { border-bottom-width: 2px; }
+  & .notice { border-width: 2px 2px 2px 6px; }
+  & :is(.btn-ghost, .btn-secondary, .icon-btn) { border-color: var(--border-strong); }
+  & .meter { box-shadow: inset 0 0 0 2px var(--border-strong); }
+
+  /* Translucent borders such as border-accent/50 become solid. */
+  & [class*="border-accent/"] { border-color: var(--accent-primary); }
+  & [class*="border-success/"] { border-color: var(--status-success); }
+  & [class*="border-warning/"] { border-color: var(--status-warning); }
+  & [class*="border-info/"] { border-color: var(--status-info); }
+  & :is([class*="border-danger/"], .btn-danger) { border-color: var(--status-danger); }
+
+  /* Selection must not rest on a background tint or an inset shadow. */
+  & .seg { border: 2px solid transparent; }
+  & :is(.seg[aria-pressed="true"], [data-tab][aria-current="page"], .icon-btn[aria-current="page"], .btn-toggle[aria-pressed="true"], .btn-toggle[aria-checked="true"]) { border: 2px solid var(--accent-primary); }
+
+  & :is(button, input, select):disabled { background: var(--bg-canvas); color: var(--text-muted); border: 2px dashed var(--text-muted); }
+}

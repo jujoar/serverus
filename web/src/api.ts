@@ -2,7 +2,7 @@
 import type {
   AccessUrls, AccountRequest,ConfigStatus, CreateNetworkBody, Download, JoinNetworkBody, LanNode, MeshInfo, MeshStatus,
   JoinRequest, JoinStatus, Notice, PendingJoin, PendingTabs, Play, RequestJoinBody, ReviewStatus, Role, ScanStatus, SearchResult, SetupDefaults, Song, SongRef, SongRequest,
-  SyncMode, User, DownchartReport, DownchartResult,
+  SyncMode, User, DownchartReport, DownchartResult, Preferences,
 } from './types'
 
 export type * from './types'
@@ -81,6 +81,7 @@ export const api = {
     call<{ user: User }>('POST', '/api/auth/login', { username, password }),
   logout: () => call<{ status: string }>('POST', '/api/auth/logout'),
   me: () => call<User>('GET', '/api/auth/me'),
+  updatePreferences: (change: Partial<Preferences>) => call<Preferences>('PATCH', '/api/me/preferences', change),
   changePassword: (current_password: string, new_password: string) =>
     call<{ status: string }>('POST', '/api/auth/password', { current_password, new_password }),
   register: (username: string, password: string, requested_role: Role) =>

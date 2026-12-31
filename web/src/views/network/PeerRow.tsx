@@ -30,7 +30,7 @@ export default function PeerRow({ peer, syncing, busy, onRemove }: Props) {
           <dt>Last sync</dt>
           <dd>{when(peer.last_sync_at)}</dd>
         </dl>
-        <button className="btn-secondary text-sm text-danger" data-focusable disabled={busy} onClick={onRemove}>Remove</button>
+        <button className="btn-secondary text-sm text-danger" data-focusable aria-label={`Remove ${peer.node_name || peer.address}`} disabled={busy} onClick={onRemove}>Remove</button>
       </div>
     </li>
   )

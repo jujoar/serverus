@@ -56,7 +56,9 @@ export function back() {
   const dialog = openDialog()
   if (dialog) return dialog.close()
   const el = focused()
-  if (el?.matches('input, select, textarea')) el.blur()
+  if (el?.matches('input, select, textarea')) return el.blur()
+  // A view opened over the tabs, such as Settings.
+  document.querySelector<HTMLButtonElement>('[data-back]')?.click()
 }
 
 /** Clicks the delete button of the focused card; it always asks for confirmation. */
@@ -68,7 +70,7 @@ export function quickDelete() {
 export function switchTab(step: number) {
   if (openDialog()) return
   const tabs = [...document.querySelectorAll<HTMLElement>('[data-tab]')]
-  const current = tabs.findIndex((t) => t.getAttribute('aria-current') === 'page')
+  const current = tabs.findIndex((t) => t.dataset.tab === 'current')
   if (current < 0) return
   const next = tabs[(current + step + tabs.length) % tabs.length]
   next.click()

@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { api, errorText, type DownchartReport, type DownchartResult, type InstrumentReport, type Song } from '../api'
 import ErrorBanner from '../components/ErrorBanner'
 import Icon from '../components/Icon'
 import ModalHeader from '../components/ModalHeader'
+import { useModal } from '../hooks/useModal'
 
 const list = (levels: string[]) => levels.join(', ') || 'none'
 const unique = (values: string[]) => [...new Set(values)]
@@ -32,14 +33,13 @@ function Instrument({ report }: { report: InstrumentReport }) {
 }
 
 export default function DownchartDialog({ song, onClose, onChanged }: { song: Song; onClose: () => void; onChanged: () => void }) {
-  const ref = useRef<HTMLDialogElement>(null)
+  const ref = useModal()
   const [report, setReport] = useState<DownchartReport>()
   const [done, setDone] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
-    ref.current?.showModal()
     api.inspectDownchart(song.id).then(setReport, (e) => setError(errorText(e)))
   }, [song.id])
 
@@ -59,7 +59,7 @@ export default function DownchartDialog({ song, onClose, onChanged }: { song: So
   const missing = report?.files.some((f) => f.instruments.some((i) => i.missing.length > 0))
 
   return (
-    <dialog ref={ref} onClose={onClose} aria-labelledby="downchart-title" className="modal downchart-modal">
+    <dialog ref={ref} aria-modal="true" onClose={onClose} aria-labelledby="downchart-title" className="modal downchart-modal">
       <div className="flex flex-col gap-2">
         <ModalHeader id="downchart-title" title="Generate difficulties" onClose={() => ref.current?.close()} />
         <p className="-mt-1 break-words text-muted">{song.title}</p>

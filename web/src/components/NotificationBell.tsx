@@ -42,6 +42,8 @@ export default function NotificationBell({ inbox, onNavigate }: { inbox: Inbox; 
         data-focusable
         aria-label={`Notifications, ${unread} unread`}
         aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-controls={open ? 'notices-dialog' : undefined}
         onClick={() => {
           refresh()
           setOpen(true)
@@ -51,7 +53,7 @@ export default function NotificationBell({ inbox, onNavigate }: { inbox: Inbox; 
         {unread > 0 && <span className="count-badge" aria-hidden>{unread > 99 ? '99+' : unread}</span>}
       </button>
       {open && (
-        <dialog ref={ref} className="popover" aria-labelledby="notices-title" onClose={() => setOpen(false)} onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}>
+        <dialog ref={ref} id="notices-dialog" aria-modal="true" className="popover" aria-labelledby="notices-title" onClose={() => setOpen(false)} onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}>
           <div className="flex max-h-[inherit] flex-col">
             <div className="border-b border-line p-3">
               <ModalHeader id="notices-title" title="Notifications" closeRef={closeRef} onClose={() => ref.current?.close()}>

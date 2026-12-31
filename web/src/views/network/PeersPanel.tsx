@@ -37,7 +37,7 @@ export default function PeersPanel({ info, syncing, refresh }: { info: MeshInfo;
           <li key={a} className="flex flex-wrap items-center gap-2 rounded-md border border-line bg-page p-3">
             <span className="mr-auto min-w-0 break-all">{a}</span>
             <span className="badge border-warning/50 text-warning">not reached yet</span>
-            <button className="btn-secondary text-danger text-sm" data-focusable disabled={busy} onClick={() => remove(a)}>Remove</button>
+            <button className="btn-secondary text-danger text-sm" data-focusable aria-label={`Remove ${a}`} disabled={busy} onClick={() => remove(a)}>Remove</button>
           </li>
         ))}
       </ul>
@@ -45,7 +45,7 @@ export default function PeersPanel({ info, syncing, refresh }: { info: MeshInfo;
       {discovered.map((n) => (
         <div key={n.node_id} className="flex flex-wrap items-center gap-2 rounded-md border border-line bg-page p-3">
           <span className="mr-auto min-w-0 break-all">{n.node_name} · {n.url}</span>
-          <button className="btn-secondary text-sm" data-focusable disabled={busy} onClick={() => void add(n.url)}>Add &amp; sync</button>
+          <button className="btn-secondary text-sm" data-focusable aria-label={`Add & sync ${n.node_name}`} disabled={busy} onClick={() => void add(n.url)}>Add &amp; sync</button>
         </div>
       ))}
       <form onSubmit={submit} className="flex flex-col gap-2">

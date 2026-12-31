@@ -18,8 +18,8 @@ export default function JoinRequestsPanel({ hint, onReviewed }: { hint: number; 
           </span>
           <span className="lcd py-3 text-center text-3xl font-bold tracking-[0.2em] break-all">{r.verification_code}</span>
           <div className="flex gap-2">
-            <button className="btn-primary flex-1" data-focusable disabled={busy} onClick={() => review(r.id, 'approve')}>Approve</button>
-            <button className="btn-danger flex-1" data-focusable disabled={busy} onClick={() => review(r.id, 'deny')}>Deny</button>
+            <button className="btn-primary flex-1" data-focusable aria-label={`Approve ${r.node_name}`} disabled={busy} onClick={() => review(r.id, 'approve')}>Approve</button>
+            <button className="btn-danger flex-1" data-focusable aria-label={`Deny ${r.node_name}`} disabled={busy} onClick={() => review(r.id, 'deny')}>Deny</button>
           </div>
         </div>
       ))}

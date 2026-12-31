@@ -45,7 +45,7 @@ export default function RecentView({ isAdmin }: { isAdmin: boolean }) {
               </div>
               {isAdmin && (play.song_id === null
                 ? <span className="badge self-start sm:self-center">Removed from library</span>
-                : <button className="btn-secondary shrink-0 self-end text-sm text-danger sm:self-center" data-focusable data-quick-delete disabled={busy} onClick={() => setDoomed(play)}>Delete song</button>)}
+                : <button className="btn-secondary shrink-0 self-end text-sm text-danger sm:self-center" data-focusable data-quick-delete aria-label={`Delete song ${play.title}`} disabled={busy} onClick={() => setDoomed(play)}>Delete song</button>)}
             </li>
           )
         })}

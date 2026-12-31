@@ -20,6 +20,13 @@ export interface User {
   role: Role
   active: boolean
   created_at: string
+  preferences?: Preferences // only on the logged-in user
+}
+
+/** A user's own settings; empty means unset. */
+export interface Preferences {
+  theme: string
+  language: '' | 'en' | 'es' | 'pt' | 'fr' | 'ja'
 }
 
 export interface Song {

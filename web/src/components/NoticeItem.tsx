@@ -26,6 +26,7 @@ function Decision({ notice, busy, onReview }: { notice: Notice; busy: boolean; o
           key={verdict}
           className={`min-h-11 text-sm capitalize ${verdict === 'approve' ? 'btn-primary' : 'btn-secondary'}`}
           data-focusable
+          aria-label={`${verdict === 'approve' ? 'Approve' : 'Deny'}: ${notice.title}: ${notice.body}`}
           disabled={busy}
           onClick={(e) => {
             e.stopPropagation()

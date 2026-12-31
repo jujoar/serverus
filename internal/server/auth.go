@@ -152,7 +152,7 @@ func (s *server) login(w http.ResponseWriter, r *http.Request) {
 		internalError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"user": viewUser(user), "token": token})
+	writeJSON(w, http.StatusOK, map[string]any{"user": viewSessionUser(user), "token": token})
 }
 
 // logout succeeds without a session too, so that a stale cookie is always cleared.
@@ -169,5 +169,5 @@ func (s *server) logout(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) me(w http.ResponseWriter, r *http.Request) {
 	u, _ := auth.UserFromContext(r.Context())
-	writeJSON(w, http.StatusOK, viewUser(u))
+	writeJSON(w, http.StatusOK, viewSessionUser(u))
 }

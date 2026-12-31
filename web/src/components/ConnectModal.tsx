@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import QRCode from 'qrcode'
 import type { AccessUrls } from '../api'
 import { useAccessUrls } from '../hooks/useAccessUrls'
+import { useModal } from '../hooks/useModal'
 import CopyButton from './CopyButton'
 import ErrorBanner from './ErrorBanner'
 import ModalHeader from './ModalHeader'
@@ -41,17 +42,15 @@ function QrCode({ url }: { url: string }) {
 }
 
 export default function ConnectModal({ onClose }: { onClose: () => void }) {
-  const ref = useRef<HTMLDialogElement>(null)
+  const ref = useModal()
   const { data, error, refresh } = useAccessUrls()
   const [picked, setPicked] = useState('')
-  // showModal gives the focus trap, Escape and backdrop natively.
-  useEffect(() => ref.current?.showModal(), [])
 
   const list = data ? options(data) : []
   const url = list.find((o) => o.url === picked)?.url ?? list[0]?.url
 
   return (
-    <dialog ref={ref} onClose={onClose} aria-labelledby="connect-title" className="modal connect-modal">
+    <dialog ref={ref} id="connect-dialog" aria-modal="true" onClose={onClose} aria-labelledby="connect-title" className="modal connect-modal">
       <div className="flex flex-col gap-3">
         <ModalHeader id="connect-title" title="Open on your phone" onClose={() => ref.current?.close()} />
         <ErrorBanner message={error} onRetry={refresh} />

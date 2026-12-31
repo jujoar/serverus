@@ -30,13 +30,13 @@ export default function Users({ selfId }: { selfId: number }) {
               <span className={`badge ${u.role === 'admin' ? 'border-accent/50 text-accent' : ''}`}>{u.role}</span>
               <span className={`badge ${u.active ? 'border-success/50 text-success' : 'border-warning/50 text-warning'}`}>{u.active ? 'active' : 'disabled'}</span>
               <div className="flex w-full flex-wrap justify-end gap-2 text-sm">
-                <button className="btn-secondary flex-1 sm:flex-none" data-focusable disabled={locked} onClick={() => void run(() => api.updateUser(u.id, { role: u.role === 'admin' ? 'user' : 'admin' }))}>
+                <button className="btn-secondary flex-1 sm:flex-none" data-focusable aria-label={`Make ${u.role === 'admin' ? 'user' : 'admin'}: ${u.username}`} disabled={locked} onClick={() => void run(() => api.updateUser(u.id, { role: u.role === 'admin' ? 'user' : 'admin' }))}>
                   Make {u.role === 'admin' ? 'user' : 'admin'}
                 </button>
-                <button className="btn-secondary flex-1 sm:flex-none" data-focusable disabled={locked} onClick={() => void run(() => api.updateUser(u.id, { active: !u.active }))}>
+                <button className="btn-secondary flex-1 sm:flex-none" data-focusable aria-label={`${u.active ? 'Disable' : 'Enable'} ${u.username}`} disabled={locked} onClick={() => void run(() => api.updateUser(u.id, { active: !u.active }))}>
                   {u.active ? 'Disable' : 'Enable'}
                 </button>
-                <button className="btn-secondary flex-1 text-danger sm:flex-none" data-focusable data-quick-delete disabled={locked} onClick={() => setDoomed(u)}>Delete</button>
+                <button className="btn-secondary flex-1 text-danger sm:flex-none" data-focusable data-quick-delete aria-label={`Delete ${u.username}`} disabled={locked} onClick={() => setDoomed(u)}>Delete</button>
               </div>
             </li>
           )

@@ -58,7 +58,7 @@ export default function SearchCard({ song, isAdmin }: { song: SearchResult; isAd
           {song.missing_difficulties && <span className="badge border-warning/50 text-warning">Missing difficulties</span>}
         </p>
       </div>
-      <button className="btn-primary shrink-0 sm:w-32" data-focusable disabled={state !== 'idle'} onClick={() => void add()}>
+      <button className="btn-primary shrink-0 sm:w-32" data-focusable aria-label={`${isAdmin ? 'Download' : 'Request'} ${song.title}`} disabled={state !== 'idle'} onClick={() => void add()}>
         <Icon name={state === 'done' ? 'check' : isAdmin ? 'Downloads' : 'Library'} />
         {isAdmin ? 'Download' : 'Request'}
       </button>

@@ -40,13 +40,13 @@ export default function SongRequests({ pending, onReviewed }: { pending: number;
             </div>
             {r.status !== 'pending' && <StatusBadge status={r.status} />}
             {r.status !== 'approved' && (
-              <button className="btn-primary flex-1 sm:flex-none" data-focusable disabled={busy} onClick={() => approve(r.id)}>Approve</button>
+              <button className="btn-primary flex-1 sm:flex-none" data-focusable aria-label={`Approve ${r.title}`} disabled={busy} onClick={() => approve(r.id)}>Approve</button>
             )}
             {r.status === 'pending' && (
-              <button className="btn-secondary flex-1 sm:flex-none" data-focusable disabled={busy} onClick={() => review(() => api.denySongRequest(r.id))}>Deny</button>
+              <button className="btn-secondary flex-1 sm:flex-none" data-focusable aria-label={`Deny ${r.title}`} disabled={busy} onClick={() => review(() => api.denySongRequest(r.id))}>Deny</button>
             )}
             {r.status === 'approved' && (
-              <button className="btn-secondary flex-1 sm:flex-none" data-focusable disabled={busy} onClick={() => review(() => api.revokeSongRequest(r.id))}>Revert to Denied</button>
+              <button className="btn-secondary flex-1 sm:flex-none" data-focusable aria-label={`Revert to Denied: ${r.title}`} disabled={busy} onClick={() => review(() => api.revokeSongRequest(r.id))}>Revert to Denied</button>
             )}
           </li>
         ))}

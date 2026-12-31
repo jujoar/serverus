@@ -1,5 +1,6 @@
-import { useEffect, useRef } from 'react'
+import { useRef } from 'react'
 import Icon from '../components/Icon'
+import { useModal } from '../hooks/useModal'
 
 interface Props {
   title: string
@@ -12,16 +13,11 @@ interface Props {
 
 /** Confirms a destructive action; Cancel holds the initial focus. */
 export default function ConfirmDialog({ title, message, busy, confirmLabel = 'Delete', onCancel, onConfirm }: Props) {
-  const ref = useRef<HTMLDialogElement>(null)
   const cancel = useRef<HTMLButtonElement>(null)
-  // showModal gives the focus trap, Escape and backdrop natively.
-  useEffect(() => {
-    ref.current?.showModal()
-    cancel.current?.focus()
-  }, [])
+  const ref = useModal(cancel)
 
   return (
-    <dialog ref={ref} onClose={onCancel} aria-labelledby="confirm-title" aria-describedby="confirm-message" className="modal">
+    <dialog ref={ref} aria-modal="true" onClose={onCancel} aria-labelledby="confirm-title" aria-describedby="confirm-message" className="modal">
       <div className="flex gap-3">
         <span className="grid size-10 shrink-0 place-items-center rounded-full bg-danger-bg text-danger">
           <Icon name="warning" />
