@@ -1,0 +1,201 @@
+name: Release
+
+# A v*.*.* tag builds a DRAFT release, to be reviewed and published by hand.
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Only build and upload the files, without creating a release
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+# A pwsh step only reports the exit code of its last command, so each check has
+# a step of its own.
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      # Quality gate, as in ci.yml.
+      - name: Install web dependencies
+        working-directory: web
+        run: npm ci
+      - name: Type check
+        working-directory: web
+        run: npx tsc --noEmit
+      - name: Check translations
+        working-directory: web
+        run: npm run check:i18n
+      - name: Build the web UI
+        working-directory: web
+        run: npm run build
+      - name: Vet
+        run: go vet ./...
+      - name: Test
+        run: go test -count=1 ./...
+
+      # Fails a mistagged or repeated release before the packaging.
+      - name: Check the version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          function Get-Version($path, $pattern) {
+            $found = Select-String -Path $path -Pattern $pattern | Select-Object -First 1
+            if (-not $found) { throw "No version found in $path" }
+            $found.Matches[0].Groups[1].Value
+          }
+          $version = Get-Version 'scripts\build.ps1' '\$Version\s*=\s*''([^'']+)'''
+          $installer = Get-Version 'scripts\installer.iss' '#define AppVersion "([^"]+)"'
+          if ($installer -ne $version) { throw "build.ps1 has $version but installer.iss has $installer" }
+          $tag = "v$version"
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME.Substring(1) -ne $version) {
+            throw "Tag $env:GITHUB_REF_NAME does not match version $version"
+          }
+          if ($env:DRY_RUN -ne 'true') {
+            $releases = gh release list --limit 200 --json tagName | ConvertFrom-Json
+            if ($LASTEXITCODE -ne 0) { throw 'Could not list the releases' }
+            if ($releases.tagName -contains $tag) { throw "A release or draft for $tag already exists. Delete it first." }
+            # Run from a branch, the draft would create the tag, so it must be new.
+            if ($env:GITHUB_REF_TYPE -ne 'tag') {
+              $refs = gh api "repos/$env:GITHUB_REPOSITORY/git/matching-refs/tags/$tag" | ConvertFrom-Json
+              if ($LASTEXITCODE -ne 0) { throw 'Could not list the tags' }
+              if ($refs.ref -contains "refs/tags/$tag") { throw "Tag $tag already exists. Run from that tag, or bump the version." }
+            }
+          }
+          "VERSION=$version" >> $env:GITHUB_ENV
+          "TAG=$tag" >> $env:GITHUB_ENV
+
+      - name: Find Inno Setup 6 and its language files
+        run: |
+          $needed = 'ISCC.exe', 'Default.isl', 'Languages\Spanish.isl', 'Languages\Japanese.isl',
+            'Languages\BrazilianPortuguese.isl', 'Languages\French.isl'
+          function Find-Inno {
+            ${env:ProgramFiles(x86)}, $env:ProgramFiles |
+              ForEach-Object { Join-Path $_ 'Inno Setup 6' } |
+              Where-Object { $dir = $_; -not ($needed | Where-Object { -not (Test-Path (Join-Path $dir $_)) }) } |
+              Select-Object -First 1
+          }
+          $inno = Find-Inno
+          if (-not $inno) {
+            # The newest version Chocolatey had when this was written.
+            choco install innosetup --version=6.7.1 --force --allow-downgrade --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { throw "choco failed (exit code $LASTEXITCODE)" }
+            $inno = Find-Inno
+          }
+          if (-not $inno) { throw "No Inno Setup 6 with all of: $($needed -join ', ')" }
+          Write-Host "Using $inno"
+          # build.ps1 takes the first ISCC.exe on PATH.
+          $inno >> $env:GITHUB_PATH
+
+      - name: Build the release files
+        run: .\scripts\build.ps1 -Installer
+
+      - name: Verify the release files
+        run: |
+          $exes = 'Serverus.exe', "Serverus-Setup-$env:VERSION.exe"
+          foreach ($name in $exes + 'SHA256SUMS.txt') {
+            if (-not (Test-Path "dist\$name" -PathType Leaf)) { throw "dist\$name is missing" }
+          }
+          $sums = @(Get-Content dist\SHA256SUMS.txt)
+          if ($sums.Count -ne $exes.Count) { throw "SHA256SUMS.txt lists $($sums.Count) files, not $($exes.Count)" }
+          foreach ($name in $exes) {
+            $hash = (Get-FileHash "dist\$name" -Algorithm SHA256).Hash
+            # -notcontains ignores case, so the lowercase hash in the file matches.
+            if ($sums -notcontains "$hash  $name") { throw "Checksum mismatch for $name" }
+            # Catches an exe whose resources were not regenerated (scripts/genassets).
+            $built = (Get-Item "dist\$name").VersionInfo.ProductVersion.Trim()
+            if ($built -ne $env:VERSION) { throw "$name reports version $built, not $env:VERSION" }
+          }
+
+      - name: Create the draft release
+        id: release
+        if: env.DRY_RUN != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $files = 'dist\Serverus.exe', "dist\Serverus-Setup-$env:VERSION.exe", 'dist\SHA256SUMS.txt'
+          $target = @(if ($env:GITHUB_REF_TYPE -eq 'tag') { '--verify-tag' } else { '--target'; $env:GITHUB_SHA })
+          $output = gh release create $env:TAG $files --draft --generate-notes --title "Serverus $env:TAG" @target
+          if ($LASTEXITCODE -ne 0) { throw "gh release create failed (exit code $LASTEXITCODE)" }
+          "url=$(@($output)[-1])" >> $env:GITHUB_OUTPUT
+
+      - name: Upload the dry run files
+        id: artifact
+        if: env.DRY_RUN == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: serverus-${{ env.VERSION }}-dry-run
+          path: |
+            dist/Serverus.exe
+            dist/Serverus-Setup-${{ env.VERSION }}.exe
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Write the job summary
+        env:
+          DRAFT_URL: ${{ steps.release.outputs.url }}
+          ARTIFACT_URL: ${{ steps.artifact.outputs.artifact-url }}
+        run: |
+          $summary = @("## Serverus $env:VERSION", '')
+          if ($env:DRAFT_URL) {
+            $edit = $env:DRAFT_URL -replace '/releases/tag/', '/releases/edit/'
+            $summary += "**[Review and publish the draft release]($edit)** ([preview]($env:DRAFT_URL))"
+          } else {
+            $summary += "Dry run: no release was created. [Download the files]($env:ARTIFACT_URL) (kept for 7 days)."
+          }
+          $summary += '', '| File | Size |', '|---|---:|'
+          foreach ($name in 'Serverus.exe', "Serverus-Setup-$env:VERSION.exe", 'SHA256SUMS.txt') {
+            $summary += '| {0} | {1:N0} bytes |' -f $name, (Get-Item "dist\$name").Length
+          }
+          $summary += '', '### SHA256SUMS.txt', '```text'
+          $summary += Get-Content dist\SHA256SUMS.txt
+          $summary += '```'
+          $summary | Add-Content $env:GITHUB_STEP_SUMMARY
+          $summary | Write-Host
+
+      - name: Send the release notification
+        if: env.DRY_RUN != 'true'
+        env:
+          WEBHOOK_URL: ${{ secrets.RELEASE_WEBHOOK_URL }}
+          DRAFT_URL: ${{ steps.release.outputs.url }}
+        run: |
+          if (-not $env:WEBHOOK_URL) { Write-Host 'RELEASE_WEBHOOK_URL is not set; skipping.'; return }
+          $message = "Serverus $env:TAG draft release is ready to review: $env:DRAFT_URL"
+          # The release already exists, so a failed alert only warns.
+          try {
+            if (([uri]$env:WEBHOOK_URL).Host -like '*ntfy*') {
+              $request = @{ Body = $message } # ntfy shows the body as it comes
+            } else {
+              # Discord reads "content"; Slack and most others read "text".
+              $body = @{ content = $message; text = $message } | ConvertTo-Json
+              $request = @{ Body = $body; ContentType = 'application/json' }
+            }
+            Invoke-RestMethod -Uri $env:WEBHOOK_URL -Method Post -TimeoutSec 30 @request | Out-Null
+          } catch {
+            Write-Host "::warning::The release notification failed: $($_.Exception.Message)"
+          }

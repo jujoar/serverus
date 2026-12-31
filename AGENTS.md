@@ -1,7 +1,7 @@
 # AGENTS.md — Serverus
 
 ## Status
-**v1.1.0 complete** (v1.0: Phases 1–4 plus the downcharter from Phase 5; v1.1: see the Future Roadmap), pending a manual pass with a real screen reader and a physical Xbox pad. Planned work is in the Future Roadmap below. Build releases with `scripts/build.ps1` (which also writes `dist/SHA256SUMS.txt`); icons, installer images, the social preview and Windows metadata come from `scripts/genassets`.
+**v1.1.0 complete** (v1.0: Phases 1–4 plus the downcharter from Phase 5; v1.1: see the Future Roadmap), pending a manual pass with a real screen reader and a physical Xbox pad. **v1.2 in progress** (CI and release workflows done; the version stays `1.1.0` until the final v1.2 phase). Planned work is in the Future Roadmap below. Build releases with `scripts/build.ps1` (which also writes `dist/SHA256SUMS.txt`); icons, installer images, the social preview and Windows metadata come from `scripts/genassets`.
 
 ## Project Vision
 **Serverus** is a self-hosted, single-binary platform (*source of truth*) to manage, request, and synchronize rhythm game song libraries across multiple devices.
@@ -85,7 +85,7 @@
 - **Rich `enchor.us` Result Cards (done, v1.1 Phase 3):** Collapsible cards with album art, metadata and instrument/difficulty/intensity badges; the details panel shows duration and offset, average NPS, maximum NPS and note count per instrument and difficulty, and chart feature chips. Metadata is parsed in `internal/providers/enchor_metadata.go`; enchor.us sends no average NPS, so it is derived as on their site (notes / first-to-last-note time). The card's action row holds the download status, speed and Cancel.
 - **UI Themes (done, v1.1 Phase 1):** Five themes (Studio Teal default, Light, Midnight Stage, Obsidian Amber, High Contrast), picked in Settings. Tokens live in `web/src/themes.css`; a new theme also needs its id in `web/src/hooks/useTheme.ts`, in the inline script of `web/index.html` and in `internal/server/preferences.go`.
 - **Settings View & Preference Sync (done, v1.1 Phase 1.5):** A full-width Settings view (header gear button or Account Menu) holds theme, UI scale, the difficulty preference, password change and node info. Theme and language are stored per user (`GET`/`PATCH /api/me/preferences`, also in `/api/auth/me` and login), writable on read-only nodes and not replicated between mesh nodes. UI scale stays in each browser.
-- **Multi-language Support (i18n) (done, v1.1 Phases 2 and 6):** English, Spanish, Japanese, Portuguese and French, selectable in Settings and saved in the `language` preference (empty follows the browser locale). The typed module is `web/src/i18n/`: all UI copy goes through `t()`, with a key in `en/` and in every other dictionary; a new language also needs `Preferences['language']` in `web/src/types.ts` and `internal/server/preferences.go`. The Windows installer is localized too (below). Still open: server-generated text (API errors, notifications, download notes, downchart warnings, sync errors), which is still English.
+- **Multi-language Support (i18n) (done, v1.1 Phases 2 and 6):** English, Spanish, Japanese, Portuguese and French, selectable in Settings and saved in the `language` preference (empty follows the browser locale). The typed module is `web/src/i18n/`: all UI copy goes through `t()`, with a key in `en/` and in every other dictionary; `npm run check:i18n` (in `web/`) verifies keys, placeholders and empty text. A new language also needs `Preferences['language']` in `web/src/types.ts` and `internal/server/preferences.go`. The Windows installer is localized too (below). Still open: server-generated text (API errors, notifications, download notes, downchart warnings, sync errors), which is still English.
 - **Accessibility & Gamepad (done, v1.1 Phases 1 and 5):** High-contrast theme, `prefers-reduced-motion`, a shared focus ring, ARIA on dialogs and live regions, a skip link, and row-aware D-pad navigation. Still open: a pass with a real screen reader and a physical Xbox pad.
   - `web/src/hooks/useFocusKeeper.ts` keeps focus off `<body>` when a control is removed or briefly disabled. Long-running or idle buttons use `aria-disabled` instead of `disabled`, with a guard in the handler.
   - A list row that may hold no control takes `data-row` and `tabIndex={-1}`, so that the D-pad can reach it.
@@ -95,21 +95,24 @@
 - **Packaging (done, v1.1 Phase 6):** `scripts/installer.iss` installs and uninstalls in the five UI languages (`/LANG=english|spanish|japanese|portuguese|french`; Portuguese is Brazilian). It must stay UTF-8 with BOM; new installer text needs a `[CustomMessages]` key in every language. Choosing to delete data on uninstall also removes `browser-profile`, closing an open `--app`/`--kiosk` window first. A release bumps the version in `scripts/genassets/main.go` (then run it), `scripts/build.ps1`, `scripts/installer.iss`, `web/src/views/settings/About.tsx` and `README.md`.
 
 ### v1.2
+- **GitHub Actions CI/CD (done, v1.2 Phase 1):**
+  - `.github/workflows/ci.yml` runs on Windows for pushes to `main` and `release/**` and pull requests to `main`: type check, `check:i18n`, web build, `go vet`, `go test` and a smoke build.
+  - `.github/workflows/release.yml` runs on `v*.*.*` tags: the same checks, a tag/version match, the installer build and checksum verification, then a **draft** GitHub Release that is published by hand. A manual run is a dry run by default (files uploaded as an Actions artifact, no release). The optional `RELEASE_WEBHOOK_URL` secret sends an alert with the draft's link.
+  - Not included: build attestations.
 - **`enchor.us` Advanced Search (collapsible panel):**
   - Instrument and Difficulty selectors.
   - `Search by` fields (Name, Artist, Album, Genre, Year, Charter), each with `Exact` and `Exclude` flags.
   - Min/Max and metadata filters: Length (minutes), Intensity, Average NPS, Max NPS, Year, Modified After date, Hash, Track Hash.
   - Tri-state feature toggles: Forced Notes, Open Notes, Tap Notes, Solo Sections, Lyrics, Vocals, Chart Issues, Video Background, Modchart, Roll Lanes, 2x Kick.
-- **Chart Preview:** Embedded chart/audio preview player inside the expanded result card (play/pause, volume, timeline scrubber, fullscreen).
-- **Release Automation:** Optional GitHub Actions release workflow with automated checksums and build attestations.
+- **Audio Preview Player:** Embedded player for `enchor.us` result cards and local library songs (play/pause, volume, timeline scrubber).
 
-### v1.3
-- **Shareable Score Cards:** Turn Clone Hero local scores and session results into crisp, studio-styled images for Discord, WhatsApp and social media. Clone Hero score files are only ever read, never modified.
+### v1.3 — Shareable Score Cards & Leaderboards
+- **Shareable Score Cards (zero-mod):** Turn Clone Hero local scores and session results into crisp, studio-styled images for Discord, WhatsApp and social media. Clone Hero score files are only ever read, never modified.
   - **Access & Roles:** Every authenticated user, `user` and `admin` alike (not admin-only), so any player can celebrate and share a score after playing. Entry points are the Recent and Library views.
   - **Data Ingestion (Zero-Mod Core, Mod-Ready Schema):**
     - Read `scoredata.bin` (high score, accuracy %, stars, instrument, difficulty, modifiers) and `profiles.ini` (real player profile names), matching chart MD5 hashes against the Serverus library for song metadata and album art.
-    - Support local party sessions of 1–4 players and cross-node mesh leaderboards.
-    - Keep the ingestion schema mod-ready (`POST /api/scores/ingest`) for v1.4+ per-match telemetry: notes hit/missed, best streak, average multiplier and overstrums.
+    - Support local party sessions of 1–4 players, entered in the app, and cross-node mesh leaderboards.
+    - Keep the ingestion schema mod-ready (`POST /api/scores/ingest`) for a future companion mod's per-match telemetry: notes hit/missed, best streak, average multiplier and overstrums.
   - **Live Preview & Custom Fields:**
     - Preview the rendered card before generating, exporting or sharing it.
     - Toggle what it shows: album art, title/artist/charter, player names, score, accuracy %, difficulty/instrument, stars/Full Combo badge, performance breakdown and best streak (when telemetry exists), modifiers, date/node branding.
@@ -118,18 +121,6 @@
     - Aspect ratios: Stories 9:16 (`1080×1920`), Square 1:1 (`1080×1080`) and Landscape 16:9 (`1200×675`).
     - Selectable art templates combining the Serverus and Clone Hero / Guitar Hero identity (5-fret palette, Serverus mark): *Arcade Neon Leaderboard*, *Stage Telemetry* (homage to the Clone Hero results screen), *Serverus Signature* and *Gig Ticket / Rock Poster*.
 
-### v1.4+ / Later (unscheduled)
-- **Clone Hero Auto-Scan Companion Mod:** An optional, decoupled BepInEx mod that starts a Clone Hero song scan whenever Serverus finishes a download, downchart or mesh sync.
-  - Inspired by [LucasBouet/chorus-mod](https://github.com/LucasBouet/chorus-mod). Before implementing, verify its license and compatibility with Clone Hero's runtime (Mono or IL2CPP).
-  - Scans only in safe menu states, never mid-song; a pending scan waits until the player is back in the menus.
-  - Serverus core gains no dependency: only a lightweight opt-in trigger/revision hook, and a toggle with a status indicator in Settings.
-- Remote access guide (NordVPN Meshnet / Cloudflare Tunnel).
-- `beat-saber` provider (BeatSaver).
-- Custom backgrounds manager: direct URLs/uploads plus an optional `yt-dlp` adapter for YouTube, placing assets into Clone Hero's `Custom\Video Backgrounds` and `Custom\Image Backgrounds` and syncing `Custom\`.
-- Optional external webhook alerts (Discord / ntfy.sh).
-- Optional Discord bot, letting members of a Discord server request songs without a Serverus account.
-- Optional OAuth/SMTP, if ever needed.
-
 ### v2.0 — Community Catalog & Clone Hero Customization Studio
 - **Spreadsheet-Backed Community Catalog (Zero Go Bloat):** Parse public community spreadsheets covering setlists, performance/music video packs, custom highways (static and animated), venues and fret color profiles. Extract real cell hyperlinks, pack names, notes and credits with pure Go `.xlsx`/HTML parsing, never plain CSV, which strips URLs.
   - **Credit-First UI (mandatory):** Every catalog card, install confirmation and download item prominently shows the exact pack/asset name, its category and notes (DLC coverage, offset notes, SD/HD), the developer/creator credit taken directly from the source, and a link back to the original community sheet.
@@ -137,7 +128,25 @@
   - Admins get one-click **Download & Install**; users browse with full credits and submit pack/custom requests through the existing approval workflow.
   - Download, extract, merge video backgrounds into matching song folders (setting `video_start_time` in `song.ini` when applicable), or install highways, venues and color profiles into Clone Hero's `Custom/` folders, showing "Matches X songs in your library".
   - For quota-limited or captcha hosts (Google Drive, Mega): open the credited source link and offer a drop zone, where dragging the downloaded `.zip` runs the same install and folder merge.
+- **Visual 5-Fret Highway Preview (Browser Canvas 2D):** An interactive, audio-synced highway renderer in the browser, to inspect downcharted and local charts (Expert against Easy, Medium and Hard) and to live-preview Custom Highways and 5-fret color profiles without launching Clone Hero.
 - **Clone Hero Customization Studio:**
   - Per-song background manager (`video.mp4`/`webm`, `background.png` and `video_start_time` calibration).
   - Visual gallery with live perspective preview for Custom Highways and global Venues/Backgrounds, plus a native 5-fret color profile (`.ini`) editor.
   - Selective P2P mesh sync, so nodes can replicate highways and profiles while optionally excluding multi-GB video packs on low-storage devices.
+
+### Desired / Future (Unscheduled / Unassigned)
+- **Clone Hero Companion Auto-Scan & Telemetry Mod (BepInEx):** An optional, decoupled mod that starts a Clone Hero song scan whenever Serverus finishes a download, downchart or mesh sync, and can report per-match telemetry to Serverus. Deferred for its C#/Unity/BepInEx scope: the Serverus core stays Go and React.
+  - Inspired by [LucasBouet/chorus-mod](https://github.com/LucasBouet/chorus-mod). Before implementing, verify its license and compatibility with Clone Hero's runtime (Mono or IL2CPP).
+  - Scans only in safe menu states, never mid-song; a pending scan waits until the player is back in the menus.
+  - Serverus core gains no dependency: only a lightweight opt-in trigger/revision hook, and a toggle with a status indicator in Settings.
+- **AI Chart Generator from YouTube URLs (optional local GPU sidecar):** Deferred, so that the core binary stays lightweight. A separate local worker would:
+  - Fetch audio and a synced `video.mp4` with `yt-dlp` and `ffmpeg`.
+  - Separate stems and chart 5-fret Guitar and Bass, extensible later to 6-fret GHL and Drums.
+  - Leave Easy, Medium and Hard to Serverus's deterministic downcharter.
+  - Add synced `PART VOCALS` karaoke, combining an online lyrics lookup (synced LRC and lyrics databases) with forced alignment or ASR.
+- Remote access guide (NordVPN Meshnet / Cloudflare Tunnel).
+- `beat-saber` provider (BeatSaver).
+- Custom backgrounds manager: direct URLs/uploads plus an optional `yt-dlp` adapter for YouTube, placing assets into Clone Hero's `Custom\Video Backgrounds` and `Custom\Image Backgrounds` and syncing `Custom\`.
+- Optional external webhook alerts (Discord / ntfy.sh).
+- Optional Discord bot, letting members of a Discord server request songs without a Serverus account.
+- Optional OAuth/SMTP, if ever needed.

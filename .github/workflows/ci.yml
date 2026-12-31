@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [main, 'release/**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# A pwsh step only reports the exit code of its last command, so each check has
+# a step of its own.
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      # The web build comes first: the Go binary embeds web/dist.
+      - name: Install web dependencies
+        working-directory: web
+        run: npm ci
+      - name: Type check
+        working-directory: web
+        run: npx tsc --noEmit
+      - name: Check translations
+        working-directory: web
+        run: npm run check:i18n
+      - name: Build the web UI
+        working-directory: web
+        run: npm run build
+
+      - name: Vet
+        run: go vet ./...
+      - name: Test
+        run: go test -count=1 ./...
+
+      - name: Smoke build
+        run: |
+          .\scripts\build.ps1
+          if (-not (Test-Path dist\Serverus.exe -PathType Leaf)) { throw 'dist\Serverus.exe was not built' }
