@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "./themes.css";
 @import "./a11y.css";
+@import "./controller.css";
 
 /* Colors come from the tokens in themes.css; restyle the UI there. */
 
@@ -135,15 +136,13 @@ body { padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
 .player-bar {
   right: calc(0.5rem + env(safe-area-inset-right));
   left: calc(0.5rem + env(safe-area-inset-left));
-  bottom: calc(4.5rem + env(safe-area-inset-bottom));
+  bottom: calc(4.5rem + var(--controller-bar, env(safe-area-inset-bottom)));
 }
 /* Room to scroll the last row and the pages out from under it. */
 body:has([data-player]) main { padding-bottom: 16rem; }
-body:has([data-gamepad-footer]) .player-bar { bottom: calc(8rem + env(safe-area-inset-bottom)); }
 @media (min-width: 40rem) {
-  .player-bar { left: auto; width: 20rem; bottom: calc(1rem + env(safe-area-inset-bottom)); }
+  .player-bar { left: auto; width: 20rem; bottom: calc(1rem + var(--controller-bar, env(safe-area-inset-bottom))); }
   body:has([data-player]) main { padding-bottom: 11rem; }
-  body:has([data-gamepad-footer]) .player-bar { bottom: calc(3.5rem + env(safe-area-inset-bottom)); }
 }
 
 /* The bar of a batch download: stuck to the top once scrolled past, so that it
@@ -177,7 +176,7 @@ body:has([data-gamepad-footer]) .player-bar { bottom: calc(8rem + env(safe-area-
 @media (max-height: 34rem) and (min-width: 34rem) {
   .connect-modal { width: min(40rem, calc(100vw - 1.5rem)); }
   .connect-body { grid-template-columns: auto 1fr; align-items: start; }
-  .connect-body > .connect-qr { grid-row: span 3; width: min(14rem, calc(100dvh - 7rem)); }
+  .connect-body > .connect-qr { grid-row: span 3; width: min(14rem, calc(100dvh - 7rem - var(--controller-bar, 0px))); }
 }
 @media (max-height: 34rem) and (min-width: 34rem) {
   .downchart-modal { width: min(40rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - 0.5rem); padding-block: 0.75rem; }

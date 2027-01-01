@@ -7,6 +7,7 @@ import { useLanguagePreference } from '../../hooks/useLanguagePreference'
 import { useThemePreference } from '../../hooks/useThemePreference'
 import { useUiScale } from '../../hooks/useUiScale'
 import { t } from '../../i18n'
+import ControllerIcons from './ControllerIcons'
 import NavTabs from './NavTabs'
 
 const SCALES = ['auto', 'desktop', 'tv'] as const
@@ -50,6 +51,7 @@ export default function Appearance() {
         </div>
         <p className="text-sm text-muted">{t('settings.scaleHint')}</p>
       </div>
+      <ControllerIcons />
       <NavTabs />
     </>
   )

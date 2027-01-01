@@ -74,5 +74,13 @@ const ja: Record<keyof typeof en, string> = {
   'gamepad.delete': '削除',
 
   'gamepad.player': 'プレーヤー',
+  'gamepad.change': '変更',
+  'gamepad.close': '閉じる',
+  'gamepad.backTo': '{tab}に戻る',
+  'gamepad.tabBar': 'タブバー',
+  'gamepad.return': '元の位置へ',
+  'controller.icons': 'コントローラーのアイコン',
+  'controller.auto': '自動（{family}）',
+  'controller.iconsHint': '自動は使用中のコントローラーに合わせます。Armoury Crate や Steam Input が別の種類を報告する場合は、ここで選んでください。',
 }
 export default ja

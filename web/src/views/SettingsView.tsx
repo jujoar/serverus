@@ -61,8 +61,8 @@ export default function SettingsView({ user, updates, launcher, section, onSecti
   return (
     <section className="flex flex-col gap-3" aria-labelledby="settings-title">
       <div className="flex items-center gap-3">
-        {/* data-back is what the gamepad's B button clicks */}
-        <button type="button" className="btn-secondary min-h-11 gap-1 pr-4 pl-2" data-focusable data-back onClick={onBack}>
+        {/* data-back is what the gamepad's B button clicks, data-close-settings its Menu */}
+        <button type="button" className="btn-secondary min-h-11 gap-1 pr-4 pl-2" data-focusable data-back data-close-settings onClick={onBack}>
           <Icon name="back" /> {t('action.back')}
         </button>
         <h2 id="settings-title" className="text-xl font-bold">{t('settings.title')}</h2>

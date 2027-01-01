@@ -74,5 +74,13 @@ const es: Record<keyof typeof en, string> = {
   'gamepad.delete': 'Eliminar',
 
   'gamepad.player': 'Reproductor',
+  'gamepad.change': 'Cambiar',
+  'gamepad.close': 'Cerrar',
+  'gamepad.backTo': 'Volver a {tab}',
+  'gamepad.tabBar': 'Barra de pestañas',
+  'gamepad.return': 'Regresar',
+  'controller.icons': 'Iconos del mando',
+  'controller.auto': 'Auto ({family})',
+  'controller.iconsHint': 'Auto sigue al mando en uso. Elige uno si Armoury Crate o Steam Input indican otro.',
 }
 export default es

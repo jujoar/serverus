@@ -16,6 +16,8 @@ export function useShellNav(isAdmin: boolean, networkPending: number) {
   const [section, setSection] = useState<Section>()
   const gear = useRef<HTMLButtonElement>(null)
   const scrolled = useRef(0)
+  // What had the focus when Settings opened, to return to.
+  const cameFrom = useRef<HTMLElement>(null)
 
   const [shown] = useNavTabs()
   // A hidden tab a notification led to, listed until it is left.
@@ -52,6 +54,7 @@ export function useShellNav(isAdmin: boolean, networkPending: number) {
     if (!settings || to) setSection(to)
     if (!settings) {
       scrolled.current = window.scrollY
+      cameFrom.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null
       stop()
     }
     setVisit(undefined)
@@ -63,7 +66,8 @@ export function useShellNav(isAdmin: boolean, networkPending: number) {
     setSettings(false)
     // Once the tab is visible again.
     requestAnimationFrame(() => {
-      gear.current?.focus({ preventScroll: true })
+      const from = cameFrom.current
+      ;(from?.isConnected && from.checkVisibility() ? from : gear.current)?.focus({ preventScroll: true })
       window.scrollTo(0, scrolled.current)
     })
   }

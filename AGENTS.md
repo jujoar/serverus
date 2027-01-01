@@ -1,7 +1,7 @@
 # AGENTS.md — Serverus
 
 ## Status
-**v1.5.0 complete and published** (v1.0: Phases 1–4 plus the downcharter from Phase 5; v1.1 to v1.5: see the Future Roadmap). On real hardware, only the Auto-Update from 1.3.0 to 1.5.0 on a ROG Ally has been verified so far; the real-game and other real-hardware checks are still open: see the **v1.5.0 validation checklist** below. Also pending: a manual pass with a real screen reader and a physical Xbox pad, and the "Still to check" items under v1.4.0. Planned work is in the Future Roadmap below; **v1.6.0 — Console & UX Polish** is in progress on `release/v1.6`: Phases 1 and 2 are done, and only Phase 3 is left before the wrap-up. Releases follow the Release Checklist below, with notes taken from `CHANGELOG.md`. Build them with `scripts/build.ps1` (which also writes `dist/SHA256SUMS.txt`); icons, installer images, the social preview and Windows metadata come from `scripts/genassets`.
+**v1.5.0 complete and published** (v1.0: Phases 1–4 plus the downcharter from Phase 5; v1.1 to v1.5: see the Future Roadmap). On real hardware, only the Auto-Update from 1.3.0 to 1.5.0 on a ROG Ally has been verified so far; the real-game and other real-hardware checks are still open: see the **v1.5.0 validation checklist** below. Also pending: a manual pass with a real screen reader and a physical Xbox pad, and the "Still to check" items under v1.4.0. Planned work is in the Future Roadmap below; **v1.6.0 — Console & UX Polish** is in progress on `release/v1.6`: Phases 1 to 3 are done, and only the v1.6.0 release wrap-up (Release Checklist) is left. Releases follow the Release Checklist below, with notes taken from `CHANGELOG.md`. Build them with `scripts/build.ps1` (which also writes `dist/SHA256SUMS.txt`); icons, installer images, the social preview and Windows metadata come from `scripts/genassets`.
 
 ## Project Vision
 **Serverus** is a self-hosted, single-binary platform (*source of truth*) to manage, request, and synchronize rhythm game song libraries across multiple devices.
@@ -274,7 +274,7 @@ How it works:
 1. **Settings tabs**, in this order (admin only: Clone Hero, YARG, Node):
    - **Clone Hero:** `Setlists` folder, `scoredata.bin`, `Clone Hero.exe` path and status.
    - **YARG:** channel and playlists folder, `scores.db`, `YARG.exe` path and status.
-   - **UI:** language, theme, scale and **Quick-access tabs**. The Phase 3 glyph override goes here.
+   - **UI:** language, theme, scale, **Controller icons** (Phase 3) and **Quick-access tabs**.
    - **Node:** node name and `read_only`, launch mode with Apply, launcher switch, global hotkey, delete mode.
    - **Network:** the former main tab, for everyone, with its admin parts still admin-only.
    - **Account & Sources** (`Account` for a `user`): password and sign out; for admins also Difficulties and Search sources.
@@ -286,10 +286,18 @@ How it works:
    - Clone Hero's `scoredata.bin` counts no notes, so that switch is off for its runs.
 - **Still to check:** a real phone (Instagram upload, iOS and Android downloads), a real multi-player `scores.db`, and a physical Xbox pad.
 
-#### Phase 3: Console-style controller UI (next, before the v1.6.0 wrap-up)
-1. **Dedicated bottom controller bar and authentic button glyphs:** A full-width control prompt bar, inspired by Steam Big Picture Mode, with circular colored face-button SVG glyphs and pill shoulder and trigger glyphs (e.g. Xbox green `A`, red `B`, blue `X`, yellow `Y`, `LB`/`RB`/`LT`/`RT`, `☰ Menu`) instead of plain-text hints.
-2. **Auto-detect the controller family:** From `gamepad.id` and vendor patterns, matching glyphs for **Xbox** (`A/B/X/Y`, `LB/RB`, `Menu`), **PlayStation** (`✕/○/□/△`, `L1/R1`, `Options`) or **Nintendo** (`B/A/Y/X`, `L/R`, `+`), with a manual override (`Auto / Xbox / PlayStation / Nintendo`) in `Settings → UI` for XInput wrappers such as Armoury Crate or Steam Input.
-3. **More Menu / Start button actions:** Map `Menu` / `Start` / `Options` / `+` (and `View` / `Select` where helpful) to quick console-like navigation, such as opening Settings or a quick navigation menu from anywhere.
+#### Phase 3: Console-style controller UI (done)
+With no new dependency; the glyphs are original inline SVG, with no brand logos or icon packs.
+1. **Controller bar** (`web/src/components/controller/`): across the whole bottom edge while a pad is in use. A touch or the mouse hides it, and the next pad press brings it back. Left: `Menu`, `LB`/`RB` and `View`; right: `Y`, `X`, `A`, `B`. It lists only what works where the focus is.
+2. **Controller family** (`web/src/gamepad/family.ts`): Xbox, PlayStation or Nintendo from `Gamepad.id` of the pad last used, else Xbox. XInput and Xbox names win over vendor IDs, and "Wireless Controller" means PlayStation only at the start of the name. Settings → UI overrides it per browser (`serverus.controllerIcons`, not synced).
+3. **`Menu` (button 9):** opens Settings from any tab, and closes it again, back to the control that had the focus. Nothing under a dialog.
+4. **`View` (button 8):** up to the current tab, and back to where the focus came from.
+
+How it works:
+- **Glyphs** (`web/src/gamepad/buttons.ts`) are looked up by standard button index, which is a position: on a Nintendo pad the bottom button, which selects, reads `B`. No binding differs between families.
+- **Prompts and actions share their lookups** (the `*Target` functions in `gamepadActions.ts` and `gamepadShell.ts`), so a new button or a new condition belongs there.
+- **The bar is a manual popover**, shown again over each new modal dialog, which would otherwise cover it. Its measured height is `--controller-bar`, which the page, the dialogs, the player and the phone tabs stay clear of (`web/src/controller.css`).
+- **Still to check:** physical Xbox, PlayStation and Nintendo pads (above all that each reports the standard mapping), a ROG Ally through Armoury Crate, and the real WebView2 window.
 
 ### v2.0 — Community Catalog & Clone Hero Customization Studio
 - **Spreadsheet-Backed Community Catalog (Zero Go Bloat):** Parse public community spreadsheets covering setlists, performance/music video packs, custom highways (static and animated), venues and fret color profiles. Extract real cell hyperlinks, pack names, notes and credits with pure Go `.xlsx`/HTML parsing, never plain CSV, which strips URLs.

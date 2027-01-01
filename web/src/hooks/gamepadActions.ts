@@ -89,6 +89,8 @@ export function activate() {
   el?.click()
 }
 
+const backButton = () => document.querySelector<HTMLButtonElement>('[data-back]')
+
 export function back() {
   const dialog = openDialog()
   if (dialog) return dialog.close()
@@ -99,13 +101,33 @@ export function back() {
     return el.blur()
   }
   // A view opened over the tabs, such as Settings.
-  document.querySelector<HTMLButtonElement>('[data-back]')?.click()
+  backButton()?.click()
 }
 
-/** Clicks the delete button of the focused card; it always asks for confirmation. */
+// The *Target functions say what a button would do now, for the controller bar.
+
+export function activateTarget() {
+  const el = focused()
+  if (!el || el.matches(':disabled, [aria-disabled="true"]')) return null
+  if (el instanceof HTMLSelectElement) return 'change'
+  // A row, a text field or a slider takes no click.
+  return el.matches('button, a[href], input[type="checkbox"], input[type="radio"], input[type="file"]') ? 'select' : null
+}
+
+export function backTarget() {
+  if (openDialog()) return 'close'
+  return focused()?.matches('input, textarea') || backButton()?.checkVisibility() ? 'back' : null
+}
+
+/** The delete or remove button of the focused card. */
+export function quickDeleteTarget() {
+  if (openDialog()) return null
+  return focused()?.closest('li')?.querySelector<HTMLButtonElement>('[data-quick-delete]:not(:disabled)') ?? null
+}
+
+/** Clicks it; it always asks for confirmation. */
 export function quickDelete() {
-  if (openDialog()) return
-  focused()?.closest('li')?.querySelector<HTMLButtonElement>('[data-quick-delete]:not(:disabled)')?.click()
+  quickDeleteTarget()?.click()
 }
 
 // Where Y came from, to go back there.
@@ -117,26 +139,26 @@ export function leaveLayer() {
   beforeLayer = null
 }
 
-/** Goes through the floating layers' controls, and then back. */
-export function visitLayers() {
-  if (openDialog()) return
+// The floating layer Y goes to next, if any, and whether it is the first one.
+function layerStep() {
+  if (openDialog()) return null
   const layers = [...document.querySelectorAll(LAYERS)].filter((layer) => stops(layer).length)
-  const current = focused()
-  const at = layers.findIndex((layer) => layer.contains(current))
-  if (at < 0) {
-    if (!layers.length) return
-    beforeLayer = current
-  }
-  const next = layers[at + 1]
-  focus(next ? stops(next)[0] : beforeLayer?.isConnected ? beforeLayer : stops(document)[0])
+  const at = layers.findIndex((layer) => layer.contains(focused()))
+  if (at < 0 && !layers.length) return null
+  return { next: layers[at + 1], entering: at < 0 }
 }
 
-export function switchTab(step: number) {
-  if (openDialog()) return
-  const tabs = [...document.querySelectorAll<HTMLElement>('[data-tab]')]
-  const current = tabs.findIndex((t) => t.dataset.tab === 'current')
-  if (current < 0) return
-  const next = tabs[(current + step + tabs.length) % tabs.length]
-  next.click()
-  focus(next)
+export function layerTarget() {
+  const step = layerStep()
+  if (!step) return null
+  if (!step.next) return 'return'
+  return step.next.matches('[data-player]') ? 'player' : 'panels'
+}
+
+/** Goes through the floating layers' controls, and then back. */
+export function visitLayers() {
+  const step = layerStep()
+  if (!step) return
+  if (step.entering) beforeLayer = focused()
+  focus(step.next ? stops(step.next)[0] : beforeLayer?.isConnected ? beforeLayer : stops(document)[0])
 }

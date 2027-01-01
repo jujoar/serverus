@@ -107,7 +107,7 @@ export default function Shell({ user, restartRequired, onLogout }: Props) {
       </header>
       {connecting && <ConnectModal onClose={() => setConnecting(false)} />}
 
-      <nav aria-label={t('nav.main')} className="fixed inset-x-0 bottom-0 z-10 flex gap-0.5 border-t border-line bg-page pr-[max(0.25rem,env(safe-area-inset-right))] pl-[max(0.25rem,env(safe-area-inset-left))] pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] sm:static sm:gap-1 sm:border-t-0 sm:border-b sm:px-4 sm:py-2">
+      <nav aria-label={t('nav.main')} data-main-nav className="fixed inset-x-0 bottom-0 z-10 flex gap-0.5 border-t border-line bg-page pr-[max(0.25rem,env(safe-area-inset-right))] pl-[max(0.25rem,env(safe-area-inset-left))] pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] sm:static sm:gap-1 sm:border-t-0 sm:border-b sm:px-4 sm:py-2">
         {tabs.map((name) => (
           <button
             key={name}
@@ -115,6 +115,7 @@ export default function Shell({ user, restartRequired, onLogout }: Props) {
             data-focusable
             // Marked apart from aria-current, so that LB/RB also work from Settings.
             data-tab={current === name ? 'current' : ''}
+            data-name={name}
             aria-current={!settings && current === name ? 'page' : undefined}
             onClick={() => showTab(name)}
           >

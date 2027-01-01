@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useState } from 'react'
+import ControllerBar from './components/controller/ControllerBar'
 import ErrorBanner from './components/ErrorBanner'
-import GamepadFooter from './components/GamepadFooter'
 import { api, ApiError, errorText, setUnauthorizedHandler, type ConfigStatus, type User } from './api'
 import { useFocusKeeper } from './hooks/useFocusKeeper'
 import { adoptTheme } from './hooks/useTheme'
@@ -16,7 +16,7 @@ export default function App() {
   return (
     <>
       <Screen />
-      <GamepadFooter />
+      <ControllerBar />
     </>
   )
 }

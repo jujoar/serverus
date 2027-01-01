@@ -1,12 +1,25 @@
 import { useEffect, useState } from 'react'
-import { activate, back, move, quickDelete, switchTab, visitLayers } from './gamepadActions'
+import { BUTTON } from '../gamepad/buttons'
+import { familyOf } from '../gamepad/family'
+import { activate, back, move, quickDelete, visitLayers } from './gamepadActions'
+import { switchTab, toggleSettings, toggleTabBar } from './gamepadShell'
+import { publishPad } from './padStatus'
 
 const REPEAT_DELAY = 400
 const REPEAT_EVERY = 150
+// A tap's click may follow its pointerup a moment later.
+const POINTER_SETTLE = 100
 
 // Standard mapping button indexes. Only directions repeat while held.
 const BUTTONS: Record<number, () => void> = {
-  0: activate, 1: back, 2: quickDelete, 3: visitLayers, 4: () => switchTab(-1), 5: () => switchTab(1),
+  [BUTTON.a]: activate,
+  [BUTTON.b]: back,
+  [BUTTON.x]: quickDelete,
+  [BUTTON.y]: visitLayers,
+  [BUTTON.lb]: () => switchTab(-1),
+  [BUTTON.rb]: () => switchTab(1),
+  [BUTTON.view]: toggleTabBar,
+  [BUTTON.menu]: toggleSettings,
 }
 const DIRECTIONS = [
   { button: 12, axis: 1, sign: -1, x: 0, y: -1 },
@@ -17,21 +30,41 @@ const DIRECTIONS = [
 
 const connectedPads = () => (navigator.getGamepads?.() ?? []).filter((p) => p !== null)
 
-/** Drives the UI with a gamepad; returns whether one is connected. */
+/** Drives the UI with a gamepad. Call it once. */
 export function useGamepad() {
   const [connected, setConnected] = useState(false)
 
   useEffect(() => {
-    const update = () => setConnected(connectedPads().length > 0)
-    const mouse = () => delete document.documentElement.dataset.gamepad
+    let settling: number | undefined
+    function update(e?: Event) {
+      const pads = connectedPads()
+      const added = e?.type === 'gamepaddisconnected' ? undefined : ((e as GamepadEvent | undefined)?.gamepad ?? pads[0])
+      const pad = added ?? pads[0]
+      setConnected(pads.length > 0)
+      publishPad({ connected: pads.length > 0, ...(pad && { detected: familyOf(pad.id) }), ...(added && { active: true }) })
+    }
+    // A touch or the mouse takes over: no focus ring, and no bar in the way.
+    const down = () => {
+      window.clearTimeout(settling)
+      delete document.documentElement.dataset.gamepad
+    }
+    // After the click, so that nothing moves under the pointer before it lands.
+    const up = () => {
+      settling = window.setTimeout(() => publishPad({ active: false }), POINTER_SETTLE)
+    }
     update()
     window.addEventListener('gamepadconnected', update)
     window.addEventListener('gamepaddisconnected', update)
-    window.addEventListener('pointerdown', mouse)
+    window.addEventListener('pointerdown', down)
+    window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', up)
     return () => {
+      window.clearTimeout(settling)
       window.removeEventListener('gamepadconnected', update)
       window.removeEventListener('gamepaddisconnected', update)
-      window.removeEventListener('pointerdown', mouse)
+      window.removeEventListener('pointerdown', down)
+      window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', up)
     }
   }, [])
 
@@ -41,11 +74,12 @@ export function useGamepad() {
     let first = true // the press that woke the gamepad must not act
     let frame = 0
 
-    function press(id: number, down: boolean, now: number, repeats: boolean, action: () => void) {
-      if (!down) return void held.delete(id)
+    function press(id: number, pad: Gamepad | undefined, now: number, repeats: boolean, action: () => void) {
+      if (!pad) return void held.delete(id)
       const next = held.get(id)
       if (next !== undefined && now < next) return
       held.set(id, repeats ? now + (next === undefined ? REPEAT_DELAY : REPEAT_EVERY) : Infinity)
+      publishPad({ active: true, detected: familyOf(pad.id) })
       if (first) return
       document.documentElement.dataset.gamepad = ''
       action()
@@ -59,11 +93,11 @@ export function useGamepad() {
         held.clear()
       } else {
         for (const [index, action] of Object.entries(BUTTONS)) {
-          press(Number(index), pads.some((p) => p.buttons[Number(index)]?.pressed), now, false, action)
+          press(Number(index), pads.find((p) => p.buttons[Number(index)]?.pressed), now, false, action)
         }
         for (const d of DIRECTIONS) {
-          const down = pads.some((p) => p.buttons[d.button]?.pressed || (p.axes[d.axis] ?? 0) * d.sign > 0.5)
-          press(d.button, down, now, true, () => move(d.x, d.y))
+          const pad = pads.find((p) => p.buttons[d.button]?.pressed || (p.axes[d.axis] ?? 0) * d.sign > 0.5)
+          press(d.button, pad, now, true, () => move(d.x, d.y))
         }
         first = false
       }
@@ -73,6 +107,4 @@ export function useGamepad() {
     frame = requestAnimationFrame(poll)
     return () => cancelAnimationFrame(frame)
   }, [connected])
-
-  return connected
 }
