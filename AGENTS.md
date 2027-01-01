@@ -1,7 +1,7 @@
 # AGENTS.md — Serverus
 
 ## Status
-**v1.5.0 complete** (v1.0: Phases 1–4 plus the downcharter from Phase 5; v1.1 to v1.5: see the Future Roadmap). Its real-game and real-hardware checks have **not** been run: see the **v1.5.0 validation checklist** below. Also pending: a manual pass with a real screen reader and a physical Xbox pad, and the "Still to check" items under v1.4.0. Planned work is in the Future Roadmap below. Releases follow the Release Checklist below, with notes taken from `CHANGELOG.md`. Build them with `scripts/build.ps1` (which also writes `dist/SHA256SUMS.txt`); icons, installer images, the social preview and Windows metadata come from `scripts/genassets`.
+**v1.5.0 complete and published** (v1.0: Phases 1–4 plus the downcharter from Phase 5; v1.1 to v1.5: see the Future Roadmap). On real hardware, only the Auto-Update from 1.3.0 to 1.5.0 on a ROG Ally has been verified so far; the real-game and other real-hardware checks are still open: see the **v1.5.0 validation checklist** below. Also pending: a manual pass with a real screen reader and a physical Xbox pad, and the "Still to check" items under v1.4.0. Planned work is in the Future Roadmap below, including the **Post-v1.5.0 UX/UI Backlog**. Releases follow the Release Checklist below, with notes taken from `CHANGELOG.md`. Build them with `scripts/build.ps1` (which also writes `dist/SHA256SUMS.txt`); icons, installer images, the social preview and Windows metadata come from `scripts/genassets`.
 
 ## Project Vision
 **Serverus** is a self-hosted, single-binary platform (*source of truth*) to manage, request, and synchronize rhythm game song libraries across multiple devices.
@@ -209,10 +209,11 @@ A published tag is never moved or reused: a bad release is fixed by a newer vers
   - **Still to check:** two real PCs with real score files, and a physical Xbox pad.
 - **Score card ideas not in Phase 1 (unscheduled):** player names from `profiles.ini`; party sessions of 1–4 players; cross-node leaderboards; a mod-ready `POST /api/scores/ingest` for per-match telemetry (notes hit and missed, streak, multiplier, overstrums); more art templates (*Arcade Neon Leaderboard*, *Stage Telemetry*, *Serverus Signature*, *Gig Ticket / Rock Poster*).
 
-### v1.5.0 — Setlists, YARG & Launcher (complete, version 1.5.0)
+### v1.5.0 — Setlists, YARG & Launcher (complete and published, version 1.5.0)
 Developed on `release/v1.5`. Research (2026-12-31, from upstream sources): neither game was installed, so the Clone Hero and YARG facts behind these phases come from those sources and from tests against made-up files.
 
-**v1.5.0 validation checklist (still open: none of this has been checked against a real game or device):**
+**v1.5.0 validation checklist (still open, except the items ticked):**
+- [x] **Auto-Update on real hardware:** from 1.3.0 to the published 1.5.0 on a ROG Ally.
 - [ ] **Clone Hero setlists:** whether it hashes `notes.mid` or `notes.chart` when a folder has both (Serverus writes `notes.mid`'s), whether it reloads setlists without a restart, and portable installs.
 - [ ] **YARG playlists** (stable and nightly): that it loads them, that the hashes match its own (also for `.sng`), and what it does with a playlist changed while it runs.
 - [ ] **YARG scores** (stable and nightly): the column names and types (above all `Players.Id` and `Percent`), the instrument codes (above all 14 and 23) and the star values.
@@ -248,6 +249,26 @@ Developed on `release/v1.5`. Research (2026-12-31, from upstream sources): neith
   - **One instance:** a running game is not started again; its window is brought forward if Windows allows it (`internal/process`).
   - **Hotkey** (`internal/window/hotkey*.go`): `RegisterHotKey` on the window's thread, which works without a window or WebView2. One of five two-modifier shortcuts, applied without a restart; a taken one is reported as `hotkey_conflict`. A press shows the native window (fullscreen in that launch mode; also after `--no-browser`), or, when it is in front, minimizes it and goes back to the window it came from. Without WebView2 it only opens the browser fallback. Released by `Host.Close`.
   - **UI:** a header button with a running dot, shown only with the launcher on and a game found; below 384px it is in the account menu, and below 448px `Phone / QR` moves there while the button is shown. Settings → Node & About holds both settings.
+
+### Post-v1.5.0 UX/UI Backlog (v1.5.1 / v1.6.0)
+Not started; to be planned. Under the Versioning rules a PATCH holds hotfixes only, so new or moved features belong in `v1.6.0`.
+
+1. **Reorganize the Settings tabs (de-clutter `Node & About`, Clone Hero first):** Split `Node & About` into dedicated tabs, in this order:
+   - **Clone Hero:** `Setlists` folder, `scoredata.bin`, launcher path and status.
+   - **YARG:** channel, playlists folder, `scores.db`, launcher path and status.
+   - **Node:** node identity, `read_only`, native window and startup display mode, launcher opt-in toggle, global hotkey.
+   - **About:** version, Auto-Update / What's New, Credits and full license texts.
+   - **Network:** moved from the main navigation.
+   - **UI:** see item 3.
+   - To decide: where the current *Appearance*, *Account & Security*, *Difficulties* and *Search sources* sections go.
+2. **Surface the window, display and fullscreen settings:** Make **App window** / **Fullscreen** and the display startup options easy to find and configure.
+   - Today: Settings → **Appearance**, last card, *Open Serverus on its PC as* (`web/src/views/settings/LaunchMode.tsx`). Admins only, Windows nodes only, with no localhost restriction: from another device it changes the PC being browsed.
+   - A change applies the next time Serverus opens its UI (startup, tray, second launch), not to the page in use. Explain this, and any local-PC or LAN difference, next to the setting.
+3. **Move `Network` to Settings and make the main tabs customizable (`Settings → UI`):** Take **Network** out of the main navigation bar. In a **UI** tab, each user chooses which tabs stay in the quick-access bar (e.g. hiding **Setlists** if unused), keeping keyboard, mobile and Xbox gamepad navigation clean.
+   - Network's alerts (pending joins, bulk deletes) must stay noticeable once it has no main tab.
+4. **Score Card button in `Recent` only:** Remove **Score card** from **Library** rows, leaving it on recently played songs in **Recent**. Score Card Studio stays as it is for Recent runs.
+   - Consequence: songs with no play in Recent lose their card, including showcase and typed-score cards, and songs that are only under `Scored` (played before tracking).
+5. **Canonical `SongDetail` in `Downloads`:** Downloaded songs show the full canonical detail (instrument intensity meters, `E/M/H/X` pills, duration, metadata with rich text stripped), per the Canonical Song Details rule.
 
 ### v2.0 — Community Catalog & Clone Hero Customization Studio
 - **Spreadsheet-Backed Community Catalog (Zero Go Bloat):** Parse public community spreadsheets covering setlists, performance/music video packs, custom highways (static and animated), venues and fret color profiles. Extract real cell hyperlinks, pack names, notes and credits with pure Go `.xlsx`/HTML parsing, never plain CSV, which strips URLs.
