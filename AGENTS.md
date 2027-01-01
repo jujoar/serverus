@@ -1,7 +1,7 @@
 # AGENTS.md — Serverus
 
 ## Status
-**v1.3.0 complete** (v1.0: Phases 1–4 plus the downcharter from Phase 5; v1.1 to v1.3: see the Future Roadmap), pending a manual pass with a real screen reader and a physical Xbox pad. Planned work is in the Future Roadmap below. Releases follow the Release Checklist below, with notes taken from `CHANGELOG.md`. Build them with `scripts/build.ps1` (which also writes `dist/SHA256SUMS.txt`); icons, installer images, the social preview and Windows metadata come from `scripts/genassets`.
+**v1.4.0 complete** (v1.0: Phases 1–4 plus the downcharter from Phase 5; v1.1 to v1.4: see the Future Roadmap), pending a manual pass with a real screen reader and a physical Xbox pad, and the "Still to check" items under v1.4.0. **v1.5.0** is next. Planned work is in the Future Roadmap below. Releases follow the Release Checklist below, with notes taken from `CHANGELOG.md`. Build them with `scripts/build.ps1` (which also writes `dist/SHA256SUMS.txt`); icons, installer images, the social preview and Windows metadata come from `scripts/genassets`.
 
 ## Project Vision
 **Serverus** is a self-hosted, single-binary platform (*source of truth*) to manage, request, and synchronize rhythm game song libraries across multiple devices.
@@ -160,6 +160,14 @@
   - **Rename and move** (`POST .../songs/{songId}/move`, `internal/songpath`): folders only, inside `Songs/`. Characters Windows refuses are replaced; traversal, an existing target and moving into another song are refused.
   - **Sync:** a move leaves a tombstone for the old path only. A peer that sees the same hash at a new path renames its copy (`internal/syncer/moves.go`), with no download, bin or bulk-delete pause; an older peer deletes and downloads it again. Peers still pause 5 or more deletions for an admin.
 
+### Versioning (SemVer 2.0.0)
+Versions are `MAJOR.MINOR.PATCH`, tagged `vX.Y.Z`:
+- **MAJOR:** breaking changes.
+- **MINOR:** new features that stay backwards compatible, developed on a `release/vX.Y` branch.
+- **PATCH:** hotfixes only, branched from `main` and merged back into it, with no new features.
+
+A published tag is never moved or reused: a bad release is fixed by a newer version.
+
 ### Release Checklist
 1. **Changelog:** add a `## [x.y.z] - date` section to `CHANGELOG.md`. It becomes the GitHub release notes and the in-app "What's New", which shows plain text and only the first 60 lines: one line per bullet, no tables or code blocks.
 2. **Version:** bump `scripts/genassets/main.go` (both forms, then `go run ./scripts/genassets`), `scripts/build.ps1`, `scripts/installer.iss`, `web/package.json` (and its lock file), `internal/version/version.go` (the version the app reports and compares; its test checks that the others agree) and `README.md`.
@@ -169,8 +177,8 @@
 
 `scripts/release-notes.ps1` takes the section matching the version, or else groups the commit subjects since the previous release tag (`feat`, `fix`, others; merges left out), then adds the download list and one `Full Changelog` link. It needs the full history and the tags (`fetch-depth: 0`).
 
-### v1.4.0 — Score Cards & Native Window (current release branch)
-- [x] **Phase 1: Shareable Score Cards (done, not yet released; the version stays 1.3.0 until v1.4 is wrapped up):** With the Go standard library and browser Canvas 2D only.
+### v1.4.0 — Score Cards & Native Window (complete, version 1.4.0)
+- [x] **Phase 1: Shareable Score Cards (done):** With the Go standard library and browser Canvas 2D only.
   - **Score reader** (`internal/scores`): Clone Hero v1 `scoredata.bin`, version `20211009`; any other version is reported, not guessed. Read-only and never locked against the game: opened with read, write and delete sharing, only after a `stat`, and cached until the file changes. Bytes after the declared records are stale and ignored. Default path `%USERPROFILE%\AppData\LocalLow\srylain Inc_\Clone Hero\scoredata.bin`; admins can set another per node (`GET`/`PATCH /api/node/score-data`, `score_data_path` in `config.json`, not synced): a full, local path to a file of that name.
   - **Matching:** a record's key is the MD5 of `notes.chart`/`notes.mid`, also inside `.sng`. It is computed only for the songs asked for and cached in SQLite (`012_chart_hashes.sql`), so scans are unchanged.
   - **Endpoints** (any signed-in user): `GET /api/games/{gameId}/songs/{songId}/scores` and `GET .../scores?ids=` (1–25, for the Library's badges). Scores belong to the node and do not sync.
@@ -181,14 +189,14 @@
   - **Library filters:** `All songs`, `Recently played` (`GET /api/games/{gameId}/scores/recent`, newest 50) and `Scored` (`manifest?scored=1`), which also finds songs played before tracking. Songs are hashed as needed, about 1.5 s per request; `pending` counts the rest.
   - **Recent tab** (`GET /api/games/{gameId}/plays`): the play history, so a play shows without Export Current Song. How score-file plays get there, and what is kept, is in Phase 2C.
   - **Names** (`internal/richtext`): Clone Hero markup is stripped where the API sends library songs, search results and plays. The catalog and `song.ini` keep it, and the `song.ini` editor shows it.
-- [x] **Phase 2: Native Windows app window (done, not yet released):** App window and Fullscreen launch modes in Serverus's own WebView2 window, with the external browser as the fallback. See Launch Modes above; code in `internal/window` and `cmd/serverus/` (`appwindow.go`, `handover*.go`).
+- [x] **Phase 2: Native Windows app window (done):** App window and Fullscreen launch modes in Serverus's own WebView2 window, with the external browser as the fallback. See Launch Modes above; code in `internal/window` and `cmd/serverus/` (`appwindow.go`, `handover*.go`).
   - **Still to check:** by hand, with a physical Xbox pad on a handheld (focus on open and on return from a game), F11 on a real keyboard, bringing the window forward from Steam or Armoury Crate, and an update from a published release in both installed and portable mode.
-- [x] **Phase 2B: Rich song details everywhere and missing difficulties (done, not yet released):** With the Go standard library only.
+- [x] **Phase 2B: Rich song details everywhere and missing difficulties (done):** With the Go standard library only.
   - **Details:** scans read `song_length` and the `diff_*` ratings from `song.ini` and `.sng` metadata (`014_song_charts.sql`). Which difficulties are charted is read from `notes.chart`/`notes.mid` only for the songs a response lists, about 1.5 s per request (`charts_pending` counts the rest), and cached in `chart_surveys` by the song's size, time and `downcharter.SurveyVersion`. Library, Recent and `GET .../plays` return `duration_ms`, `instruments` and `needs_downchart`.
   - **Eligibility:** `downcharter.Survey` runs the generator itself without writing, so `needs_downchart` and generation cannot disagree: 5-fret Guitar and Bass, in folders and in `.sng` files the downcharter can rewrite safely. It is always false on a read-only node.
   - **Generate** (admins): `GET`/`POST /api/games/{gameId}/songs/{songId}/downchart` previews and generates (they replace `/api/songs/{id}/downchart`). It answers `downchart_complete` when there is nothing to add, refuses a read-only node, and re-indexes at once, so peers take the new chart at their next sync.
   - **UI:** a `Missing difficulties` Library filter (`manifest?missing=1`, admins on a read/write node) with `Generate all missing`, which the browser runs one song at a time.
-- [x] **Phase 2C: Multi-device Recent (done, not yet released):** With the Go standard library only.
+- [x] **Phase 2C: Multi-device Recent (done):** With the Go standard library only.
   - **Sync** (`internal/server/publish_plays.go`, `internal/db/publish_plays.go`): each score-file play is written into `play_history`, which already syncs, with `device_id` (the node ID), the run as JSON and `new_best` (`015_play_devices.sql`). The score watcher does it in the background. A `currentsong.txt` report from the same device up to 15 minutes before (or 1 minute after) takes the score instead of a second row (`merge_plays.go`); another device's report is never taken, also if both have one name. v1.3 peers ignore the new fields; merging only fills blanks, so a relay through one loses nothing. From a `read_only` peer only the plays with its own `device_id` are merged (`internal/syncer/peers.go`): never its songs' changes, deletions or other records. Its plays from before v1.4 have no ID, so they stay on it.
   - **Retention:** every play of the last 24 hours stays; of the older ones, the newest 500 per device (`play_history`, also after a merge) and 500 in the `recent_plays` log.
   - **API:** `?device=` (a key from `devices`, or a name), `?hours=` and `?limit=` (default 50); `total` counts what the filters leave.

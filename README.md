@@ -7,7 +7,7 @@
 <p align="center"><b>Self-hosted Clone Hero library sync, downcharter &amp; living-room hub</b></p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/release-v1.3.0-2dd4bf" alt="Release v1.3.0">
+  <img src="https://img.shields.io/badge/release-v1.4.0-2dd4bf" alt="Release v1.4.0">
   <img src="https://img.shields.io/badge/Go-1.26%2B-00ADD8?logo=go&amp;logoColor=white" alt="Go 1.26+">
   <img src="https://img.shields.io/badge/platform-Windows-0078D4" alt="Platform: Windows">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="License: MIT"></a>
@@ -24,7 +24,7 @@ Clone Hero is at its best with a full library and friends around, and keeping th
 
 ## Key features
 
-**New in 1.3.0:** auto-update, deletion to the Recycle Bin with restore across your PCs, batch downloads, links from more hosts and drag-and-drop `.zip`/`.sng` import, optional live RhythmVerse search and Spotify playlist import, and the Library Doctor. See the [changelog](CHANGELOG.md).
+**New in 1.4.0:** a native app window for App window and Fullscreen, shareable score cards from your Clone Hero scores, a Recent list that follows you across devices, and the same song details everywhere, with missing difficulties one button away. See the [changelog](CHANGELOG.md).
 
 | | |
 |---|---|
@@ -41,7 +41,9 @@ Clone Hero is at its best with a full library and friends around, and keeping th
 | **Owned songs** | Results you already have are marked, and **Hide owned** leaves only new ones. |
 | **Result details** | Expand a result for duration and offset, average and maximum NPS, note counts and chart feature flags. |
 | **Audio preview** | Listen before downloading (30 seconds), or play songs in your library, including `.sng` files, from a floating player. |
-| **Library** | Cover art and numbered pages of 10, 20 or 25 songs. |
+| **Library** | Cover art and numbered pages of 10, 20 or 25 songs, with **Recently played**, **Scored** and **Missing difficulties** filters. |
+| **Score cards** | Turn a Clone Hero score into a 9:16, 1:1 or 16:9 PNG. `scoredata.bin` is only read, and a score can also be typed or left out. |
+| **Recent plays** | What was played on every device, over the last 24 hours or all history, with each song's actions. |
 | **Library Doctor** | Admins find duplicate and broken songs, edit `song.ini`, and rename or move song folders. |
 | **5-fret downcharter** | A clean-room generator that adds missing Hard, Medium and Easy difficulties. |
 | **Living-room friendly** | TV and gamepad navigation (`Y` jumps to the player), a fullscreen button, Serverus's own app window or fullscreen, saved per PC or set with `--app` and `--kiosk`, a mobile web app you open with a QR code, and `serverus.local` (mDNS) access. |
@@ -61,7 +63,7 @@ Windows 10 or 11, 64-bit.
 
 | File | Use it for |
 |---|---|
-| `Serverus-Setup-1.3.0.exe` | **Installer (recommended).** Adds shortcuts and the firewall rule. |
+| `Serverus-Setup-1.4.0.exe` | **Installer (recommended).** Adds shortcuts and the firewall rule. |
 | `Serverus.exe` | **Portable.** Put it in its own folder and run it. |
 | `SHA256SUMS.txt` | Checksums of both. |
 
@@ -79,7 +81,7 @@ A newer installer upgrades in place. From 1.3.0 on, an admin can also update fro
 Run this in the folder holding the download (use `Serverus.exe` for the portable version):
 
 ```powershell
-(Get-FileHash .\Serverus-Setup-1.3.0.exe -Algorithm SHA256).Hash.ToLower()
+(Get-FileHash .\Serverus-Setup-1.4.0.exe -Algorithm SHA256).Hash.ToLower()
 ```
 
 The result must match that file's line in `SHA256SUMS.txt`.
@@ -182,7 +184,7 @@ Requires Windows (x64), [Go](https://go.dev/dl/) 1.26+ and [Node.js](https://nod
 
 ```powershell
 .\scripts\build.ps1              # dist\Serverus.exe
-.\scripts\build.ps1 -Installer   # also dist\Serverus-Setup-1.3.0.exe
+.\scripts\build.ps1 -Installer   # also dist\Serverus-Setup-1.4.0.exe
 ```
 
 Both write `dist\SHA256SUMS.txt`. The installer needs [Inno Setup](https://jrsoftware.org/isdl.php) 6.3 or newer. If PowerShell blocks the script, run `powershell -ExecutionPolicy Bypass -File .\scripts\build.ps1`.
