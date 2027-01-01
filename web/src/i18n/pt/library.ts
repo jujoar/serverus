@@ -66,8 +66,10 @@ const pt: Record<keyof typeof en, string> = {
   'recent.empty': 'Nada foi tocado ainda. As músicas aparecem aqui automaticamente quando você as toca no Clone Hero: pelo arquivo de pontuações (scoredata.bin) ao terminar uma música, ou pelo currentsong.txt (Export Current Song) ao começá-la.',
   'recent.lastPlayed': 'Última tocada',
   'recent.removed': 'Removida da biblioteca',
-  'recent.deleteSong': 'Excluir música',
-  'recent.deleteSongNamed': 'Excluir música {title}',
+  'recent.window': 'Período',
+  'recent.last24h': 'Últimas 24 horas',
+  'recent.allHistory': 'Todo o histórico',
+  'recent.noneRecent': 'Nada foi tocado nas últimas 24 horas.',
 
   'downchart.missing': 'Faltam dificuldades',
   'downchart.preference': 'Gerar dificuldades ausentes',

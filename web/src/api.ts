@@ -197,7 +197,7 @@ export const api = {
   saveSongIni: (id: number, fields: Partial<Record<IniField, string>>, file_hash: string) =>
     call<SongIni>('PATCH', `${GAME}/songs/${id}/ini`, { fields, file_hash }),
   moveSong: (id: number, folder: string) => call<{ file_path: string }>('POST', `${GAME}/songs/${id}/move`, { folder }),
-  plays: () => call<PlayHistory>('GET', `${GAME}/plays`),
+  plays: (params: URLSearchParams) => call<PlayHistory>('GET', `${GAME}/plays?${params}`),
   songScores: (id: number) => call<SongScores>('GET', `${GAME}/songs/${id}/scores`),
   scoreSummaries: (ids: string) => call<ScoreSummaries>('GET', `${GAME}/scores?ids=${ids}`),
   recentScores: () => call<RecentScores>('GET', `${GAME}/scores/recent`),

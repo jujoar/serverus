@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"time"
 )
 
 // ScoreChart is what was last seen of one chart in Clone Hero's score file.
@@ -14,11 +15,9 @@ type ScoreChart struct {
 	Scores string // JSON
 }
 
-// The most plays kept of those seen in the score file.
-const keptPlays = 500
-
 // RecentPlay is one time a chart was seen to have been played.
 type RecentPlay struct {
+	ID       int64
 	MD5      string
 	PlayedAt int64 // Unix milliseconds
 	Plays    int
@@ -79,8 +78,10 @@ func (d *DB) SaveScoreSnapshot(ctx context.Context, path string, fresh bool, cha
 			p.MD5, p.PlayedAt, p.Plays, p.Score)
 	}
 	if len(played) > 0 {
-		exec(`DELETE FROM recent_plays WHERE id NOT IN
-			(SELECT id FROM recent_plays ORDER BY played_at DESC, id DESC LIMIT ?)`, keptPlays)
+		// The retention rule of play_history; this log is of one device.
+		exec(`DELETE FROM recent_plays WHERE id IN (SELECT id FROM recent_plays WHERE played_at < ?
+			ORDER BY played_at DESC, id DESC LIMIT -1 OFFSET ?)`,
+			time.Now().Add(-playsAlwaysKept).UnixMilli(), keptPlays)
 	}
 	if err == nil {
 		err = tx.Commit()
@@ -93,8 +94,12 @@ func (d *DB) SaveScoreSnapshot(ctx context.Context, path string, fresh bool, cha
 
 // RecentPlays lists the plays seen since tracking began, newest first.
 func (d *DB) RecentPlays(ctx context.Context) ([]RecentPlay, error) {
+	return d.recentPlays(ctx, `ORDER BY played_at DESC, id DESC`)
+}
+
+func (d *DB) recentPlays(ctx context.Context, clause string) ([]RecentPlay, error) {
 	rows, err := d.db.QueryContext(ctx,
-		`SELECT chart_md5, played_at, plays, score FROM recent_plays ORDER BY played_at DESC, id DESC`)
+		`SELECT id, chart_md5, played_at, plays, score FROM recent_plays `+clause)
 	if err != nil {
 		return nil, fmt.Errorf("recent plays: %w", err)
 	}
@@ -102,7 +107,7 @@ func (d *DB) RecentPlays(ctx context.Context) ([]RecentPlay, error) {
 	var out []RecentPlay
 	for rows.Next() {
 		var p RecentPlay
-		if err := rows.Scan(&p.MD5, &p.PlayedAt, &p.Plays, &p.Score); err != nil {
+		if err := rows.Scan(&p.ID, &p.MD5, &p.PlayedAt, &p.Plays, &p.Score); err != nil {
 			return nil, fmt.Errorf("recent plays: %w", err)
 		}
 		out = append(out, p)

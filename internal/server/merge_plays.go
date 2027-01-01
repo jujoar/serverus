@@ -1,11 +1,11 @@
 package server
 
 import (
-	"slices"
 	"time"
 
 	"serverus/internal/db"
 	"serverus/internal/providers"
+	"serverus/internal/richtext"
 )
 
 // currentsong.txt is written when a song starts and the score file when it ends,
@@ -15,50 +15,32 @@ const (
 	clockSlack  = time.Minute
 )
 
-// mergePlays joins what the score file shows with the history: a play this
-// machine, named device, also reported becomes one row, which keeps its time.
-// Both are newest first, as is the result.
-func mergePlays(history []playView, tracked []trackedPlay, device string) []playView {
-	taken := map[int]bool{}
-	var added []playView
-	for _, play := range tracked {
-		at, wait := -1, time.Duration(0)
-		for i, row := range history {
-			// How long after the row's start the score was saved.
-			d := play.at.Sub(row.PlayedAt)
-			if taken[i] || row.DeviceName != device || d < -clockSlack || d > longestSong || !samePlayed(row, play.song) {
-				continue
-			}
-			// The last start before the save; one just after it only if none is.
-			if at < 0 || (d >= 0 && (wait < 0 || d < wait)) || (d < 0 && wait < 0 && d > wait) {
-				at, wait = i, d
-			}
-		}
-		if at >= 0 {
-			taken[at] = true
-			row := &history[at]
-			row.SongID, row.Song = songRef(play.song)
-			row.Score, row.NewBest = play.score, play.newBest
+// pairPlay picks the report of a start that belongs to the score saved at at:
+// the last start before the save; one just after it only if none is. reports are
+// one device's; -1 means that none is of song.
+func pairPlay(reports []db.Play, at time.Time, song db.Song) int {
+	found, wait := -1, time.Duration(0)
+	for i, report := range reports {
+		// How long after the report's start the score was saved.
+		d := at.Sub(report.PlayedAt)
+		if d < -clockSlack || d > longestSong || !samePlayed(report.SongID, report.Title, report.Artist, report.Charter, song) {
 			continue
 		}
-		row := playView{DeviceName: device, Title: play.song.Title, Artist: play.song.Artist,
-			Charter: play.song.Charter, PlayedAt: play.at, Score: play.score, NewBest: play.newBest}
-		row.SongID, row.Song = songRef(play.song)
-		added = append(added, row)
+		if found < 0 || (d >= 0 && (wait < 0 || d < wait)) || (d < 0 && wait < 0 && d > wait) {
+			found, wait = i, d
+		}
 	}
-	out := append(history, added...)
-	slices.SortStableFunc(out, func(a, b playView) int { return b.PlayedAt.Compare(a.PlayedAt) })
-	return out
+	return found
 }
 
-// samePlayed reports whether a reported play can be of song. The names decide
-// where the report matched no song, or another copy.
-func samePlayed(row playView, song db.Song) bool {
-	if row.SongID != nil && *row.SongID == song.ID {
+// samePlayed reports whether a play listed under these names can be of song. The
+// names decide where it matched no song, or another copy.
+func samePlayed(songID int64, title, artist, charter string, song db.Song) bool {
+	if songID != 0 && songID == song.ID {
 		return true
 	}
-	return songKey(row.Title, row.Artist) == songKey(song.Title, song.Artist) &&
-		(row.Charter == "" || song.Charter == "" || providers.Fold(row.Charter) == providers.Fold(song.Charter))
+	return songKey(richtext.Strip(title), richtext.Strip(artist)) == songKey(song.Title, song.Artist) &&
+		(charter == "" || song.Charter == "" || providers.Fold(richtext.Strip(charter)) == providers.Fold(song.Charter))
 }
 
 func songRef(song db.Song) (*int64, *manifestSong) {
@@ -66,9 +48,10 @@ func songRef(song db.Song) (*int64, *manifestSong) {
 	return &listed.ID, &listed
 }
 
-// addSongs gives every row of a library song that song. A report that matched
-// none as it arrived is tried again by the names as shown, which differ from
-// those in the library where song.ini has markup.
+// addSongs gives every row of a library song that song, and its names, so that
+// an edit shows. A report that matched none as it arrived is tried again by the
+// names as shown, which differ from those in the library where song.ini has
+// markup.
 func addSongs(rows []playView, songs []db.Song) {
 	byID, byName := map[int64]db.Song{}, map[string][]db.Song{}
 	for _, song := range songs {
@@ -78,20 +61,23 @@ func addSongs(rows []playView, songs []db.Song) {
 	}
 	for i := range rows {
 		row := &rows[i]
-		if row.Song != nil {
-			continue
-		}
+		var song db.Song
+		var found bool
 		if row.SongID != nil {
-			if song, found := byID[*row.SongID]; found {
-				_, row.Song = songRef(song)
+			song, found = byID[*row.SongID]
+		} else {
+			for _, candidate := range byName[songKey(row.Title, row.Artist)] {
+				if samePlayed(0, row.Title, row.Artist, row.Charter, candidate) {
+					song, found = candidate, true
+					break
+				}
 			}
+		}
+		if !found {
+			row.SongID = nil
 			continue
 		}
-		for _, song := range byName[songKey(row.Title, row.Artist)] {
-			if samePlayed(*row, song) {
-				row.SongID, row.Song = songRef(song)
-				break
-			}
-		}
+		row.SongID, row.Song = songRef(song)
+		row.Title, row.Artist, row.Charter = song.Title, song.Artist, song.Charter
 	}
 }

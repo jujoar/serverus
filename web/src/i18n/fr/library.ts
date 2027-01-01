@@ -66,8 +66,10 @@ const fr: Record<keyof typeof en, string> = {
   'recent.empty': 'Rien n’a encore été joué. Les morceaux apparaissent ici automatiquement dès que vous les jouez dans Clone Hero : via son fichier de scores (scoredata.bin) à la fin d’un morceau, ou via currentsong.txt (Export Current Song) à son lancement.',
   'recent.lastPlayed': 'Joué en dernier',
   'recent.removed': 'Retiré de la bibliothèque',
-  'recent.deleteSong': 'Supprimer le morceau',
-  'recent.deleteSongNamed': 'Supprimer le morceau {title}',
+  'recent.window': 'Période',
+  'recent.last24h': 'Dernières 24 heures',
+  'recent.allHistory': 'Tout l’historique',
+  'recent.noneRecent': 'Rien n’a été joué au cours des dernières 24 heures.',
 
   'downchart.missing': 'Difficultés manquantes',
   'downchart.preference': 'Générer les difficultés manquantes',

@@ -83,7 +83,7 @@ func (a *app) runNode(ctx context.Context, cfg *config.Config) (reload bool, err
 		worker.Logger = a.logger
 		worker.Writable = func() bool { return cfg.Live().SyncMode != config.SyncReadOnly }
 		defer startWorker(nodeCtx, worker)()
-		defer startLocalPlay(nodeCtx, a.store, cfg.Server.LocalPlay)()
+		defer startLocalPlay(nodeCtx, a.store, cfg.Server.LocalPlay, cfg.NodeID)()
 		defer startSync(nodeCtx, sy, scanned)()
 		if a.updater != nil {
 			go a.updater.Run(nodeCtx, func() bool { return !cfg.Live().DisableUpdateCheck })

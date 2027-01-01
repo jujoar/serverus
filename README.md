@@ -28,7 +28,7 @@ Clone Hero is at its best with a full library and friends around, and keeping th
 
 | | |
 |---|---|
-| **P2P mesh sync** | Every PC is an equal peer: no master server, no cloud. Songs, users, requests and play history sync, and song files are verified with SHA-256. A `read_only` mirror receives changes and never publishes its own. |
+| **P2P mesh sync** | Every PC is an equal peer: no master server, no cloud. Songs, users, requests and play history sync, and song files are verified with SHA-256. A `read_only` mirror receives changes and never publishes its own; only what is played on it shows on the other PCs. |
 | **Two-phase incremental scanner** | Songs are listed as soon as their metadata is read; only new and changed songs are then hashed. |
 | **Search and download** | Find songs on [enchor.us](https://www.enchor.us) and download them in the background, with live size and speed, and cancel any time. |
 | **Batch downloads** | Admins pick several results, or all of them, and queue them at once. |
@@ -92,7 +92,7 @@ The result must match that file's line in `SHA256SUMS.txt`.
 2. Start Serverus. Your browser opens <http://localhost:8080>.
 3. In the setup wizard, choose **Create Network** (your first PC) or **Join Network** (every other PC), then pick your songs folder and sync mode:
    - **Read and write** (default): publishes and receives changes.
-   - **Read only (mirror)**: receives changes and never publishes its own.
+   - **Read only (mirror)**: receives changes and never publishes its own; only what is played on it shows on the other PCs.
 
 With the portable version, allow Serverus on **Private networks** when Windows asks. Without this, phones and LAN peers cannot connect. Make sure your home network is set to *Private* in Windows; you do not need to allow Public networks.
 

@@ -35,6 +35,9 @@ type (
 	}
 	ClusterPlay struct {
 		SyncID, GameID, SongPath, Title, Artist, Charter, DeviceName, PlayedAt, UpdatedAt string
+		// Since v1.4; older nodes ignore them and send none.
+		DeviceID, Score string
+		NewBest         bool
 	}
 	ClusterNotification struct {
 		SyncID, TargetRole, TargetUser, Kind, Title, Body, LinkTab, ReadAt, CreatedAt, RefID string
@@ -81,10 +84,11 @@ func (d *DB) ExportCluster(ctx context.Context) (c Cluster, err error) {
 		return c, err
 	}
 	c.Plays, err = collect(ctx, d, `SELECT p.sync_id, p.game_id, COALESCE(s.file_path, ''), p.title,
-		p.artist, p.charter, p.device_name, CAST(p.played_at AS TEXT), p.updated_at
+		p.artist, p.charter, p.device_name, CAST(p.played_at AS TEXT), p.updated_at,
+		p.device_id, p.score, p.new_best
 		FROM play_history p LEFT JOIN songs s ON s.id = p.song_id`, func(p *ClusterPlay) []any {
 		return []any{&p.SyncID, &p.GameID, &p.SongPath, &p.Title, &p.Artist, &p.Charter, &p.DeviceName,
-			&p.PlayedAt, &p.UpdatedAt}
+			&p.PlayedAt, &p.UpdatedAt, &p.DeviceID, &p.Score, &p.NewBest}
 	})
 	if err != nil {
 		return c, err

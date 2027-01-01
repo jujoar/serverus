@@ -66,8 +66,10 @@ const es: Record<keyof typeof en, string> = {
   'recent.empty': 'Todavía no se ha jugado nada. Las canciones aparecen aquí solas cuando las juegas en Clone Hero: desde su archivo de puntuaciones (scoredata.bin) al terminar una canción, o desde currentsong.txt (Export Current Song) al empezarla.',
   'recent.lastPlayed': 'Última tocada',
   'recent.removed': 'Quitada de la biblioteca',
-  'recent.deleteSong': 'Eliminar canción',
-  'recent.deleteSongNamed': 'Eliminar canción {title}',
+  'recent.window': 'Periodo',
+  'recent.last24h': 'Últimas 24 horas',
+  'recent.allHistory': 'Todo el historial',
+  'recent.noneRecent': 'No se ha jugado nada en las últimas 24 horas.',
 
   'downchart.missing': 'Faltan dificultades',
   'downchart.preference': 'Generar las dificultades que faltan',

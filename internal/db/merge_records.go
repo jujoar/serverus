@@ -34,12 +34,27 @@ func mergeRecords(ctx context.Context, tx *sql.Tx, c Cluster, users map[string]i
 		if p.SyncID == "" {
 			continue
 		}
+		// A device and a score are only ever added to a play, so filling what is
+		// blank converges, also when an older node relays the row without them.
 		if _, err := tx.ExecContext(ctx, `INSERT INTO play_history (sync_id, game_id, song_id, title,
-			artist, charter, device_name, played_at, updated_at)
-			SELECT ?1, ?2, (SELECT id FROM songs WHERE game_id = ?2 AND file_path = ?3), ?4, ?5, ?6, ?7, ?8, ?9
-			WHERE NOT EXISTS (SELECT 1 FROM play_history WHERE sync_id = ?1)`,
+			artist, charter, device_name, played_at, updated_at, device_id, score, new_best)
+			VALUES (?1, ?2, (SELECT id FROM songs WHERE game_id = ?2 AND file_path = ?3),
+				?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)
+			ON CONFLICT(sync_id) WHERE sync_id <> '' DO UPDATE SET
+				song_id = COALESCE(song_id, excluded.song_id),
+				device_id = COALESCE(NULLIF(device_id, ''), excluded.device_id),
+				score = COALESCE(NULLIF(score, ''), excluded.score),
+				new_best = MAX(new_best, excluded.new_best),
+				updated_at = MAX(updated_at, excluded.updated_at)
+			WHERE (device_id = '' AND excluded.device_id <> '') OR (score = '' AND excluded.score <> '')`,
 			p.SyncID, p.GameID, p.SongPath, p.Title, p.Artist, p.Charter, p.DeviceName,
-			p.PlayedAt, p.UpdatedAt); err != nil {
+			p.PlayedAt, p.UpdatedAt, p.DeviceID, p.Score, p.NewBest); err != nil {
+			return err
+		}
+	}
+	// Here, so that an old play a peer still has does not come back to stay.
+	if len(c.Plays) > 0 {
+		if err := prunePlays(ctx, tx); err != nil {
 			return err
 		}
 	}

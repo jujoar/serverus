@@ -230,7 +230,9 @@ export interface AccountRequest {
 }
 
 export interface Play {
+  id: number
   song_id: number | null
+  device_key: string // which of PlayHistory.devices
   device_name: string
   title: string
   artist: string
@@ -244,7 +246,9 @@ export interface Play {
 }
 
 export interface PlayHistory {
-  plays: Play[]
+  plays: Play[] // newest first
+  total: number // those the filters leave, listed or not
+  devices: { key: string; name: string }[] // every device with plays
   score_status?: ScoreStatus
   pending?: number // songs not yet matched with the score file
   charts_pending?: number // listed songs whose charts are still to be read

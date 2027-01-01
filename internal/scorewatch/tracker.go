@@ -10,6 +10,7 @@ import (
 	"os"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"serverus/internal/db"
@@ -20,6 +21,7 @@ import (
 type Tracker struct {
 	store  *db.DB
 	reader scores.Reader
+	after  atomic.Pointer[func(context.Context)]
 
 	mu      sync.Mutex
 	path    string // of the last file compared, with its size and time
@@ -29,6 +31,10 @@ type Tracker struct {
 
 // New returns a Tracker that keeps its history in store.
 func New(store *db.DB) *Tracker { return &Tracker{store: store} }
+
+// AfterCheck sets what Watch runs after each look at the file, in place of any
+// set before.
+func (t *Tracker) AfterCheck(fn func(context.Context)) { t.after.Store(&fn) }
 
 // Read returns the records of the file at path; see scores.Reader.
 func (t *Tracker) Read(path string) (scores.File, scores.Status) { return t.reader.Read(path) }
@@ -137,6 +143,9 @@ func (t *Tracker) Watch(ctx context.Context, every time.Duration, path func() st
 	for {
 		if _, err := t.Check(ctx, path()); err != nil && ctx.Err() == nil {
 			slog.Warn("track played songs", "err", err)
+		}
+		if after := t.after.Load(); after != nil {
+			(*after)(ctx)
 		}
 		select {
 		case <-ctx.Done():

@@ -65,8 +65,10 @@ export default {
   'recent.empty': 'Nothing played yet. Songs appear here automatically once you play them in Clone Hero: from its score file (scoredata.bin) when a song ends, or from currentsong.txt (Export Current Song) as it starts.',
   'recent.lastPlayed': 'Last played',
   'recent.removed': 'Removed from library',
-  'recent.deleteSong': 'Delete song',
-  'recent.deleteSongNamed': 'Delete song {title}',
+  'recent.window': 'Time range',
+  'recent.last24h': 'Last 24 hours',
+  'recent.allHistory': 'All history',
+  'recent.noneRecent': 'Nothing played in the last 24 hours.',
 
   'downchart.missing': 'Missing difficulties',
   'downchart.preference': 'Generate missing difficulties',

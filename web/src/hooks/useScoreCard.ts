@@ -104,9 +104,11 @@ export function useScoreCard(song: Song, initial?: SongScore) {
     setPrefs(merged)
   }
 
-  const scores = found?.scores ?? []
-  const start = scores.findIndex((s) => s.instrument_id === initial?.instrument_id && s.difficulty === initial.difficulty)
-  const picked = choice ?? Math.max(start, 0)
+  // A run of another device, or one since beaten, is not in this computer's file.
+  const recorded = found?.scores ?? []
+  const asked = (s: SongScore) => s.instrument_id === initial?.instrument_id && s.difficulty === initial.difficulty && s.score === initial.score
+  const scores = found && initial && !recorded.some(asked) ? [initial, ...recorded] : recorded
+  const picked = choice ?? Math.max(scores.findIndex(asked), 0)
   const fromFile = !wantCustom && scores.length > 0
   const data: CardData = {
     ...(fromFile ? fromGame(scores[picked] ?? scores[0]) : fromCustom(custom)),
@@ -118,7 +120,7 @@ export function useScoreCard(song: Song, initial?: SongScore) {
     watermark: prefs.showWatermark,
   }
 
-  return { found, error, fromFile, setWantCustom, picked, setPicked, custom, setCustom, prefs, change, data, art }
+  return { found, scores, error, fromFile, setWantCustom, picked, setPicked, custom, setCustom, prefs, change, data, art }
 }
 
 export type ScoreCard = ReturnType<typeof useScoreCard>

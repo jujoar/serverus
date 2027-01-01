@@ -155,12 +155,15 @@ func (s *Syncer) syncPeer(ctx context.Context, p db.Peer, full *bool) error {
 	}
 
 	// A read-only peer is only a backup seed: it can supply songs that are
-	// missing here, but its deletions and records are ignored.
+	// missing here and tell what was played on it, but its deletions and other
+	// records are ignored.
 	if state.SyncMode == config.SyncReadOnly {
 		for i := range state.Songs {
 			state.Songs[i].seed = true
 		}
 		err = s.downloadSongs(ctx, p, state.Songs, full)
+		s.setPhase(PhaseMerging)
+		err = errors.Join(err, s.store.MergeCluster(ctx, db.Cluster{Plays: ownPlays(state)}, nil))
 	} else {
 		err = s.applyDeletions(ctx, state)
 		if err == nil {
@@ -176,4 +179,14 @@ func (s *Syncer) syncPeer(ctx context.Context, p db.Peer, full *bool) error {
 		p.LastSyncAt = time.Now()
 	}
 	return errors.Join(err, s.store.UpsertPeer(ctx, p))
+}
+
+// ownPlays keeps the plays made on the peer itself.
+func ownPlays(state State) (own []db.ClusterPlay) {
+	for _, play := range state.Plays {
+		if state.NodeID != "" && play.DeviceID == state.NodeID {
+			own = append(own, play)
+		}
+	}
+	return own
 }

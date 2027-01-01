@@ -61,6 +61,9 @@ type server struct {
 	scoreDefault func() string       // where that is unless configured
 	unhashable   sync.Map            // songs whose charts could not be read
 	unreadCharts sync.Map            // the same, of the chart survey
+
+	publishMu sync.Mutex   // held while score plays go into the history
+	published publishState // guarded by publishMu
 }
 
 // Option adds an optional dependency to the server.
@@ -101,6 +104,8 @@ func New(cfg *config.Config, store *db.DB, opts ...Option) http.Handler {
 	if s.tracker == nil {
 		s.tracker = scorewatch.New(store)
 	}
+	// So that peers get this machine's scores without anyone opening Recent.
+	s.tracker.AfterCheck(s.publishInBackground)
 	return logRequests(s.logger, recoverPanics(s.logger, s.routes()))
 }
 

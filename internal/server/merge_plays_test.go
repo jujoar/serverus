@@ -2,9 +2,9 @@ package server
 
 import (
 	"context"
-	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -14,54 +14,90 @@ import (
 	"serverus/internal/scores"
 )
 
-func TestMergePlays(t *testing.T) {
+// Reports of starts, then the score-file plays of "pc" published over them.
+func TestPublishedPlaysPairWithReports(t *testing.T) {
+	ctx := context.Background()
 	noon := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
-	song := db.Song{ID: 7, Title: "Song", Artist: "Band", Charter: "C"}
-	row := func(device, title string, minute int) playView {
-		return playView{DeviceName: device, Title: title, Artist: "BAND", PlayedAt: noon.Add(time.Duration(minute) * time.Minute)}
+	at := func(minute int) time.Time { return noon.Add(time.Duration(minute) * time.Minute) }
+	type report struct {
+		device, title string
+		minute        int
 	}
-	scored := func(minute int) trackedPlay {
-		return trackedPlay{song: song, at: noon.Add(time.Duration(minute) * time.Minute), score: &scores.Score{Score: minute}}
-	}
-	// The minutes of the rows that got a score, and of those added for one.
-	merge := func(history []playView, tracked ...trackedPlay) (merged, rows []int) {
-		for _, r := range mergePlays(history, tracked, "pc") {
-			minute := int(r.PlayedAt.Sub(noon) / time.Minute)
-			rows = append(rows, minute)
-			if r.Score != nil {
-				if r.SongID == nil || *r.SongID != 7 || r.Song == nil {
-					t.Errorf("a scored row without its song: %+v", r)
-				}
-				merged = append(merged, minute)
+	for _, c := range []struct {
+		name         string
+		reports      []report
+		scored       []int // minutes, oldest first
+		merged, rows []int // minutes of the rows with a score, and of all rows
+	}{
+		{"a song's length apart", []report{{"pc", "song", 0}}, []int{4}, []int{0}, []int{0}},
+		{"too far apart", []report{{"pc", "song", 0}}, []int{30}, []int{30}, []int{30, 0}},
+		{"another device", []report{{"deck", "song", 0}}, []int{4}, []int{4}, []int{4, 0}},
+		{"another song", []report{{"pc", "Other", 0}}, []int{4}, []int{4}, []int{4, 0}},
+		{"twice in a row", []report{{"pc", "song", 0}, {"pc", "song", 10}}, []int{4, 14}, []int{10, 0}, []int{10, 0}},
+		{"restarted at once", []report{{"pc", "song", 0}, {"pc", "song", 5}}, []int{4}, []int{0}, []int{5, 0}},
+		{"clocks a little apart", []report{{"pc", "song", 5}}, []int{4}, []int{5}, []int{5}},
+		{"without currentsong.txt", nil, []int{4}, []int{4}, []int{4}},
+	} {
+		store, err := db.Memory()
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer store.Close()
+		if err := store.UpsertSong(ctx, db.Song{GameID: "clone-hero", Title: "Song", Artist: "Band", Charter: "C", FileType: "sng", FilePath: "s.sng"}); err != nil {
+			t.Fatal(err)
+		}
+		songs, err := store.ListSongsByGame(ctx, "clone-hero")
+		if err != nil {
+			t.Fatal(err)
+		}
+		song := songs[0]
+		for _, r := range c.reports {
+			if err := store.RecordPlay(ctx, db.Play{GameID: "clone-hero", DeviceName: r.device, Title: r.title, Artist: "BAND", PlayedAt: at(r.minute)}); err != nil {
+				t.Fatal(err)
 			}
 		}
-		return merged, rows
-	}
-	check := func(name string, gotMerged, gotRows, merged, rows []int) {
-		t.Helper()
-		a, _ := json.Marshal([][]int{gotMerged, gotRows})
-		b, _ := json.Marshal([][]int{merged, rows})
-		if string(a) != string(b) {
-			t.Errorf("%s: scored and rows %s, want %s", name, a, b)
+		var seen []db.RecentPlay
+		for _, minute := range c.scored {
+			seen = append(seen, db.RecentPlay{MD5: "x", PlayedAt: at(minute).UnixMilli()})
+		}
+		if err := store.SaveScoreSnapshot(ctx, "file", true, nil, seen); err != nil {
+			t.Fatal(err)
+		}
+		waiting, err := store.UnpublishedPlays(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, p := range waiting {
+			saved := time.UnixMilli(p.PlayedAt).UTC()
+			err := store.PublishPlay(ctx, p.ID, db.Play{GameID: "clone-hero", SongID: song.ID, Title: song.Title,
+				DeviceName: "pc", PlayedAt: saved, Score: `{"score":1}`}, longestSong, clockSlack,
+				func(reports []db.Play) int { return pairPlay(reports, saved, song) })
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		if left, err := store.UnpublishedPlays(ctx); err != nil || len(left) != 0 {
+			t.Errorf("%s: still unpublished: %v %v", c.name, left, err)
+		}
+		plays, err := store.ListPlaysByGame(ctx, "clone-hero", "", 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var merged, rows []int
+		for _, p := range plays {
+			minute := int(p.PlayedAt.Sub(noon) / time.Minute)
+			rows = append(rows, minute)
+			if p.Score != "" {
+				merged = append(merged, minute)
+				if p.SongID != song.ID {
+					t.Errorf("%s: a scored row without its song: %+v", c.name, p)
+				}
+			}
+		}
+		if !slices.Equal(merged, c.merged) || !slices.Equal(rows, c.rows) {
+			t.Errorf("%s: scored %v rows %v, want %v %v", c.name, merged, rows, c.merged, c.rows)
 		}
 	}
-
-	m, r := merge([]playView{row("pc", "song", 0)}, scored(4))
-	check("a song's length apart", m, r, []int{0}, []int{0})
-	m, r = merge([]playView{row("pc", "song", 0)}, scored(30))
-	check("too far apart", m, r, []int{30}, []int{30, 0})
-	m, r = merge([]playView{row("deck", "song", 0)}, scored(4))
-	check("another device", m, r, []int{4}, []int{4, 0})
-	m, r = merge([]playView{row("pc", "Other", 0)}, scored(4))
-	check("another song", m, r, []int{4}, []int{4, 0})
-	m, r = merge([]playView{row("pc", "song", 10), row("pc", "song", 0)}, scored(14), scored(4))
-	check("twice in a row", m, r, []int{10, 0}, []int{10, 0})
-	m, r = merge([]playView{row("pc", "song", 5), row("pc", "song", 0)}, scored(4))
-	check("restarted at once", m, r, []int{0}, []int{5, 0})
-	m, r = merge([]playView{row("pc", "song", 5)}, scored(4))
-	check("clocks a little apart", m, r, []int{5}, []int{5})
-	m, r = merge(nil, scored(4))
-	check("without currentsong.txt", m, r, []int{4}, []int{4})
 }
 
 func TestHistoryOfBothSources(t *testing.T) {

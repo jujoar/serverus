@@ -66,8 +66,10 @@ const ja: Record<keyof typeof en, string> = {
   'recent.empty': 'まだ何もプレイしていません。Clone Hero で曲をプレイすると、ここに自動で表示されます。曲の終了時はスコアファイル（scoredata.bin）から、開始時は currentsong.txt（Export Current Song）から取り込みます。',
   'recent.lastPlayed': '直近のプレイ',
   'recent.removed': 'ライブラリから削除済み',
-  'recent.deleteSong': '曲を削除',
-  'recent.deleteSongNamed': '{title}を削除',
+  'recent.window': '期間',
+  'recent.last24h': '過去24時間',
+  'recent.allHistory': 'すべての履歴',
+  'recent.noneRecent': '過去24時間にプレイした曲はありません。',
 
   'downchart.missing': '難易度が不足',
   'downchart.preference': '不足している難易度を生成',

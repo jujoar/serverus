@@ -7,9 +7,8 @@ import CustomScore from './CustomScore'
 
 /** Which score the card shows: one Clone Hero recorded, or a typed one. */
 export default function ScorePicker({ card }: { card: ScoreCard }) {
-  const { found, fromFile } = card
+  const { found, scores, fromFile } = card
   if (!found) return <p role="status" className="text-muted">{t('scorecard.loading')}</p>
-  const scores = found.scores
   const reason = found.status === 'ok' ? 'song' : found.status
 
   return (

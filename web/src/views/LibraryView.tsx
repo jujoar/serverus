@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { api, errorText, type DeleteMode, type Song, type SongScore } from '../api'
+import { api, errorText, type Song, type SongScore } from '../api'
 import ErrorBanner from '../components/ErrorBanner'
 import ImportButton from '../components/imports/ImportButton'
 import Icon from '../components/Icon'
@@ -15,7 +15,7 @@ import { PAGE_SIZES, useLibrary } from '../hooks/useLibrary'
 import { useScanStatus } from '../hooks/useScanStatus'
 import { useScoreSummaries } from '../hooks/useScoreSummaries'
 import { t } from '../i18n'
-import ConfirmDialog from './ConfirmDialog'
+import DeleteSongDialog, { askDelete, deletedText, type Doomed } from './DeleteSongDialog'
 import GenerateMissing from './library/GenerateMissing'
 import LibraryRow from './library/LibraryRow'
 import RecentlyPlayed from './library/RecentlyPlayed'
@@ -28,7 +28,7 @@ export default function LibraryView({ isAdmin }: { isAdmin: boolean }) {
   // A function, so that the message follows a language change.
   const [notice, setNotice] = useState<{ text: () => string }>()
   const [busy, setBusy] = useState(false)
-  const [doomed, setDoomed] = useState<{ song: Song; mode: DeleteMode }>()
+  const [doomed, setDoomed] = useState<Doomed>()
   const [rescanning, setRescanning] = useState(false)
   const [editing, setEditing] = useState<Song>()
   const [sharing, setSharing] = useState<{ song: Song; score?: SongScore }>()
@@ -68,12 +68,6 @@ export default function LibraryView({ isAdmin }: { isAdmin: boolean }) {
       setBusy(false)
       setDoomed(undefined)
     }
-  }
-
-  // Read each time, as Settings may have changed it. Unknown: the stronger warning.
-  async function askDelete(song: Song) {
-    const mode = await api.deleteMode().then((d) => d.mode, () => 'permanent' as const)
-    setDoomed({ song, mode })
   }
 
   async function rescan() {
@@ -159,7 +153,7 @@ export default function LibraryView({ isAdmin }: { isAdmin: boolean }) {
             {data?.songs.map((song) => (
               <LibraryRow
                 key={song.id} song={song} isAdmin={isAdmin} scores={scores[song.id]} onShare={() => setSharing({ song })}
-                manage={isAdmin ? { busy, onEdit: () => setEditing(song), onDelete: () => void askDelete(song) } : undefined}
+                manage={isAdmin ? { busy, onEdit: () => setEditing(song), onDelete: () => void askDelete(song).then(setDoomed) } : undefined}
               />
             ))}
           </ul>
@@ -174,15 +168,14 @@ export default function LibraryView({ isAdmin }: { isAdmin: boolean }) {
       {sharing && <ScoreCardStudio song={sharing.song} score={sharing.score} onClose={() => setSharing(undefined)} />}
       {editing && <SongEditor songId={editing.id} title={editing.title} onClose={() => setEditing(undefined)} onSaved={() => void load()} />}
       {doomed && (
-        <ConfirmDialog
-          title={t('song.deleteTitle')}
-          message={t(doomed.mode === 'recycle' ? 'song.recycleMessage' : 'song.deleteMessage', { title: doomed.song.title, artist: doomed.song.artist })}
+        <DeleteSongDialog
+          doomed={doomed}
           busy={busy}
           onCancel={() => setDoomed(undefined)}
           onConfirm={() => void run(async () => {
             stopItem(songKey(doomed.song.id))
             await api.deleteSong(doomed.song.id)
-            return () => t(doomed.mode === 'recycle' ? 'library.recycled' : 'library.deleted', { title: doomed.song.title })
+            return deletedText(doomed)
           })}
         />
       )}
