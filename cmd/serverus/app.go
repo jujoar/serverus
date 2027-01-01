@@ -13,6 +13,7 @@ import (
 	"serverus/internal/discovery"
 	"serverus/internal/downloader"
 	"serverus/internal/providers"
+	"serverus/internal/scorewatch"
 	"serverus/internal/server"
 	"serverus/internal/syncer"
 	"serverus/internal/updater"
@@ -67,6 +68,10 @@ func (a *app) runNode(ctx context.Context, cfg *config.Config) (reload bool, err
 	scanned, stopScan := startScan(nodeCtx, a.store, cfg.Server.SongsDirs)
 	defer stopScan()
 
+	// Read-only, so it runs on mirrors too.
+	tracker := scorewatch.New(a.store)
+	defer startScoreWatch(nodeCtx, tracker, cfg)()
+
 	// Before the worker, which reads queued song IDs with it.
 	if a.rhythmverse != nil {
 		a.rhythmverse.SetSecret(cfg.NetworkKey)
@@ -95,7 +100,8 @@ func (a *app) runNode(ctx context.Context, cfg *config.Config) (reload bool, err
 		server.WithDownloads(a.registry, worker), server.WithLogger(a.logger),
 		server.WithConfigPath(a.configPath), server.WithSyncer(sy),
 		server.WithDiscovery(lan), server.WithReload(requestReload),
-		server.WithAccess(port, port80), server.WithUI(web.Dist()), server.WithUpdater(a.updater)))
+		server.WithAccess(port, port80), server.WithUI(web.Dist()), server.WithUpdater(a.updater),
+		server.WithScoreTracker(tracker)))
 	return reloading.Load() && ctx.Err() == nil, err
 }
 

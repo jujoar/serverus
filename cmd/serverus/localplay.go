@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"log/slog"
-	"os"
 
 	"serverus/internal/config"
 	"serverus/internal/db"
@@ -20,13 +19,7 @@ func startLocalPlay(ctx context.Context, store *db.DB, cfg *config.LocalPlayConf
 	if cfg == nil || cfg.CurrentSongFile == "" {
 		return func() {}
 	}
-	device := cfg.DeviceName
-	if device == "" {
-		var err error
-		if device, err = os.Hostname(); err != nil || device == "" {
-			device = "server"
-		}
-	}
+	device := cfg.Device()
 	watchCtx, cancel := context.WithCancel(ctx)
 	done := make(chan struct{})
 	go func() {

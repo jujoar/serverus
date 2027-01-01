@@ -72,12 +72,12 @@ const fromGame = (s: SongScore): Stats => ({
   fullCombo: s.full_combo,
 })
 
-/** Everything on the score card of a song, as chosen. */
-export function useScoreCard(song: Song) {
+/** Everything on the score card of a song, as chosen; initial is the run to start with. */
+export function useScoreCard(song: Song, initial?: SongScore) {
   const [found, setFound] = useState<SongScores>()
   const [error, setError] = useState('')
   const [wantCustom, setWantCustom] = useState(false)
-  const [picked, setPicked] = useState(0)
+  const [choice, setPicked] = useState<number>()
   const [custom, setCustom] = useState<Custom>(EMPTY)
   const [prefs, setPrefs] = useState(storedPrefs)
   const [art, setArt] = useState<ImageBitmap | null>()
@@ -105,6 +105,8 @@ export function useScoreCard(song: Song) {
   }
 
   const scores = found?.scores ?? []
+  const start = scores.findIndex((s) => s.instrument_id === initial?.instrument_id && s.difficulty === initial.difficulty)
+  const picked = choice ?? Math.max(start, 0)
   const fromFile = !wantCustom && scores.length > 0
   const data: CardData = {
     ...(fromFile ? fromGame(scores[picked] ?? scores[0]) : fromCustom(custom)),

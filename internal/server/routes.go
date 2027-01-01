@@ -101,6 +101,7 @@ func (s *server) routes() *http.ServeMux {
 	handle("GET", game+"/songs/{songId}/download", s.RequireAuth(s.download))
 	handle("GET", game+"/songs/{songId}/art", s.RequireAuth(s.songArt))
 	handle("GET", game+"/scores", s.RequireAuth(s.scoreSummaries))
+	handle("GET", game+"/scores/recent", s.RequireAuth(s.recentScores))
 	handle("GET", game+"/songs/{songId}/scores", s.RequireAuth(s.songScores))
 	handle("GET", game+"/songs/{songId}/audio", s.RequireAuth(s.songAudio))
 	handle("GET", game+"/songs/{songId}/audio/{track}", s.RequireAuth(s.songTrack))

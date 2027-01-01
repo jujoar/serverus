@@ -2,10 +2,10 @@
 import { t, tValue, type Key } from './i18n'
 import type {
   AccessUrls, AccountRequest,ConfigStatus, CreateNetworkBody, Download, JoinNetworkBody, LanNode, MeshInfo, MeshStatus,
-  JoinRequest, JoinStatus, Notice, PendingJoin, PendingTabs, Play, RequestJoinBody, ReviewStatus, Role, ScanStatus, SearchResponse, SetupDefaults, SongRef, SongRequest,
+  JoinRequest, JoinStatus, Notice, PendingJoin, PendingTabs, PlayHistory, RequestJoinBody, ReviewStatus, Role, ScanStatus, SearchResponse, SetupDefaults, SongRef, SongRequest,
   SyncMode, User, DownchartReport, DownchartResult, Preferences, AudioInfo, LaunchMode, LaunchSetting, LibraryPage,
   DeleteMode, UpdateStatus, BatchReply, ImportResult, Sources, SpotifyPlaylist, SpotifyMatch,
-  DoctorReport, Removal, SongIni, IniField, ScoreData, ScoreSummaries, SongScores,
+  DoctorReport, Removal, SongIni, IniField, ScoreData, ScoreSummaries, SongScores, RecentScores,
 } from './types'
 
 export type * from './types'
@@ -160,8 +160,8 @@ export const api = {
   register: (username: string, password: string, requested_role: Role) =>
     call<AccountRequest>('POST', '/api/auth/register', { username, password, requested_role }),
 
-  library: (page: number, pageSize: number, q: string) =>
-    call<LibraryPage>('GET', `${GAME}/manifest?${new URLSearchParams({ page: String(page), page_size: String(pageSize), q })}`),
+  library: (page: number, pageSize: number, q: string, scored = false) =>
+    call<LibraryPage>('GET', `${GAME}/manifest?${new URLSearchParams({ page: String(page), page_size: String(pageSize), q, ...(scored && { scored: '1' }) })}`),
   launchMode: () => call<LaunchSetting>('GET', '/api/node/launch-mode'),
   setLaunchMode: (mode: LaunchMode) => call<LaunchSetting>('PATCH', '/api/node/launch-mode', { mode }),
   deleteMode: () => call<{ mode: DeleteMode }>('GET', '/api/node/delete-mode'),
@@ -194,9 +194,10 @@ export const api = {
   saveSongIni: (id: number, fields: Partial<Record<IniField, string>>, file_hash: string) =>
     call<SongIni>('PATCH', `${GAME}/songs/${id}/ini`, { fields, file_hash }),
   moveSong: (id: number, folder: string) => call<{ file_path: string }>('POST', `${GAME}/songs/${id}/move`, { folder }),
-  plays: () => call<{ plays: Play[] }>('GET', `${GAME}/plays`),
+  plays: () => call<PlayHistory>('GET', `${GAME}/plays`),
   songScores: (id: number) => call<SongScores>('GET', `${GAME}/songs/${id}/scores`),
   scoreSummaries: (ids: string) => call<ScoreSummaries>('GET', `${GAME}/scores?ids=${ids}`),
+  recentScores: () => call<RecentScores>('GET', `${GAME}/scores/recent`),
   scoreData: () => call<ScoreData>('GET', '/api/node/score-data'),
   setScoreData: (path: string) => call<ScoreData>('PATCH', '/api/node/score-data', { path }),
 

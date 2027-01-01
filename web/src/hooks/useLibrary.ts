@@ -9,10 +9,14 @@ function storedSize() {
   return PAGE_SIZES.find((size) => size === value) ?? 20
 }
 
+export type LibraryShow = 'all' | 'recent' | 'scored'
+
 /** One page of the library, as filtered; the server does both. */
 export function useLibrary(onError: (message: string) => void) {
   const [size, setSize] = useState<number>(storedSize)
   const [page, setPage] = useState(1)
+  const [show, setShow] = useState<LibraryShow>('all')
+  const scored = show === 'scored'
   const [filter, setFilter] = useState('')
   const [query, setQuery] = useState('') // the filter once typing pauses
   const [data, setData] = useState<LibraryPage>()
@@ -31,7 +35,7 @@ export function useLibrary(onError: (message: string) => void) {
   current.current = async () => {
     const seq = ++latest.current
     try {
-      const next = await api.library(page, size, query)
+      const next = await api.library(page, size, query, scored)
       if (seq !== latest.current) return
       setData(next)
       setPage(next.page) // the last page, if this one is gone
@@ -41,7 +45,24 @@ export function useLibrary(onError: (message: string) => void) {
   }
   // Stable, so that the scan's progress is not polled afresh on every page.
   const load = useCallback(async () => current.current?.(), [])
-  useEffect(() => void load(), [load, page, size, query])
+  useEffect(() => void load(), [load, page, size, query, scored])
+
+  // Asks again while songs are still being matched to their scores.
+  useEffect(() => {
+    if (!data?.pending) return
+    const timer = window.setTimeout(() => void load(), 1000)
+    return () => window.clearTimeout(timer)
+  }, [data, load])
+
+  function choose(next: LibraryShow) {
+    if (next === show) return
+    // The songs of one list must not pass for another's while it loads.
+    if (next === 'scored' || show === 'scored') {
+      setData(undefined)
+      setPage(1)
+    }
+    setShow(next)
+  }
 
   function chooseSize(next: number) {
     localStorage.setItem(SIZE_KEY, String(next))
@@ -49,5 +70,5 @@ export function useLibrary(onError: (message: string) => void) {
     setPage(1)
   }
 
-  return { data, load, page, setPage, size, chooseSize, filter, setFilter, query }
+  return { data, load, page, setPage, size, chooseSize, filter, setFilter, query, show, choose }
 }

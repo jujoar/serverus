@@ -31,7 +31,7 @@ function Cover({ song }: { song: SearchResult }) {
     )
   }
   if (local) return <CoverButton art={song.album_art_url} item={{ key: songKey(local), title, artist, source: songAudio(local) }} />
-  return <span className="size-16 shrink-0 self-start sm:size-20"><AlbumArt url={song.album_art_url} /></span>
+  return <span className="size-16 shrink-0 sm:size-20"><AlbumArt url={song.album_art_url} /></span>
 }
 
 /** A name that searches for more by it. */
@@ -102,7 +102,7 @@ export default function SearchCard({ song, isAdmin, job, refresh, picked, onPick
     <li ref={card} className="card flex scroll-mb-24 flex-col gap-2 p-3">
       <ErrorBanner message={error} onDismiss={clearError} />
       <ErrorBanner message={cancelling.error} onDismiss={cancelling.dismiss} />
-      <div className="flex flex-wrap items-start gap-x-3 gap-y-2 sm:flex-nowrap">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 sm:flex-nowrap">
         {isAdmin && (
           <Check checked={picked && !manual} disabled={manual} label={t(manual ? 'batch.selectManual' : 'batch.select', title)} onClick={onPick} className="-ml-1 h-11 w-8" />
         )}

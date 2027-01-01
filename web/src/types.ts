@@ -125,6 +125,9 @@ export interface LibraryPage {
   page: number
   page_size: number
   total_pages: number
+  // With the scored filter:
+  pending?: number // songs still to be matched
+  score_status?: ScoreStatus
 }
 
 export interface AudioInfo {
@@ -228,6 +231,17 @@ export interface Play {
   artist: string
   charter: string
   played_at: string
+  /** The library song, if it is still there. */
+  song?: Song
+  /** What Clone Hero's score file says of this play, if it saw it. */
+  score?: SongScore
+  new_best?: boolean
+}
+
+export interface PlayHistory {
+  plays: Play[]
+  score_status?: ScoreStatus
+  pending?: number // songs not yet matched with the score file
 }
 
 export interface InstrumentReport {
@@ -504,4 +518,20 @@ export interface ScoreData {
   default_path: string
   status: ScoreStatus
   songs: number
+}
+
+/** A library song seen to have been played in Clone Hero. */
+export interface RecentSong {
+  song: Song
+  played_at: string
+  plays: number
+  score: SongScore | null
+  new_best: boolean // the run was set by that play; else it is the song's best
+}
+
+export interface RecentScores {
+  status: ScoreStatus
+  songs: RecentSong[] // newest first
+  pending: number // library songs still to be matched
+  unmatched: number // played charts the library does not have
 }

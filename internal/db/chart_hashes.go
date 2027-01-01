@@ -37,3 +37,30 @@ func (d *DB) SetChartHashes(ctx context.Context, s Song, hashes []string) error 
 	}
 	return nil
 }
+
+// SongHashes are the stored notes hashes of a song and the fingerprint they are of.
+type SongHashes struct {
+	FileSize, ModTime int64
+	MD5s              []string
+}
+
+// AllChartHashes returns every stored hash by song ID.
+func (d *DB) AllChartHashes(ctx context.Context) (map[int64]SongHashes, error) {
+	rows, err := d.db.QueryContext(ctx, `SELECT song_id, file_size, mod_time, md5s FROM chart_hashes`)
+	if err != nil {
+		return nil, fmt.Errorf("chart hashes: %w", err)
+	}
+	defer rows.Close()
+	out := map[int64]SongHashes{}
+	for rows.Next() {
+		var id int64
+		var h SongHashes
+		var joined string
+		if err := rows.Scan(&id, &h.FileSize, &h.ModTime, &joined); err != nil {
+			return nil, fmt.Errorf("chart hashes: %w", err)
+		}
+		h.MD5s = strings.FieldsFunc(joined, func(r rune) bool { return r == ',' })
+		out[id] = h
+	}
+	return out, rows.Err()
+}

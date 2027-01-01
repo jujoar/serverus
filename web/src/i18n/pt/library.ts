@@ -63,7 +63,7 @@ const pt: Record<keyof typeof en, string> = {
 
   'recent.filter': 'Filtrar por dispositivo',
   'recent.allDevices': 'Todos os dispositivos',
-  'recent.empty': 'Nada tocado ainda.',
+  'recent.empty': 'Nada foi tocado ainda. As músicas aparecem aqui automaticamente quando você as toca no Clone Hero: pelo arquivo de pontuações (scoredata.bin) ao terminar uma música, ou pelo currentsong.txt (Export Current Song) ao começá-la.',
   'recent.lastPlayed': 'Última tocada',
   'recent.removed': 'Removida da biblioteca',
   'recent.deleteSong': 'Excluir música',

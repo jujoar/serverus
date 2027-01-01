@@ -62,7 +62,7 @@ export default {
 
   'recent.filter': 'Filter by device',
   'recent.allDevices': 'All devices',
-  'recent.empty': 'Nothing played yet.',
+  'recent.empty': 'Nothing played yet. Songs appear here automatically once you play them in Clone Hero: from its score file (scoredata.bin) when a song ends, or from currentsong.txt (Export Current Song) as it starts.',
   'recent.lastPlayed': 'Last played',
   'recent.removed': 'Removed from library',
   'recent.deleteSong': 'Delete song',

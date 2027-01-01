@@ -23,20 +23,39 @@ type manifestSong struct {
 	FileSize int64  `json:"file_size"` // uncompressed bytes on disk, not the archive size
 }
 
+func listedSong(song db.Song) manifestSong {
+	return manifestSong{
+		ID: song.ID, Title: song.Title, Artist: song.Artist, Album: song.Album,
+		Genre: song.Genre, Year: song.Year, Charter: song.Charter, FileType: song.FileType,
+		FilePath: song.FilePath, FileHash: song.FileHash, FileSize: song.FileSize,
+	}
+}
+
 // The page sizes of the library; the middle one is the default.
 var pageSizes = []int{10, 20, 25}
 
 const defaultPageSize = 20
 
 // manifest lists the library: all of it, or with page or page_size one page. q
-// keeps the songs whose title, artist or charter contains it.
+// keeps the songs whose title, artist or charter contains it, and scored=1 those
+// Clone Hero has a record of.
 func (s *server) manifest(w http.ResponseWriter, r *http.Request) {
-	gameID, _, songs, ok := s.gameSongs(w, r)
+	gameID, root, songs, ok := s.gameSongs(w, r)
 	if !ok {
 		return
 	}
 	params := r.URL.Query()
 	total := len(songs)
+	body := map[string]any{"game_id": gameID, "library_total": total}
+	if params.Get("scored") == "1" {
+		scored, status, pending, err := s.scoredSongs(r.Context(), gameID, root, songs)
+		if err != nil {
+			internalError(w, err)
+			return
+		}
+		songs, body["score_status"], body["pending"] = scored, status, pending
+	}
+	plainSongs(songs)
 	if needle := strings.ToLower(strings.TrimSpace(params.Get("q"))); needle != "" {
 		songs = slices.DeleteFunc(songs, func(song db.Song) bool {
 			return !slices.ContainsFunc([]string{song.Title, song.Artist, song.Charter}, func(v string) bool {
@@ -44,7 +63,7 @@ func (s *server) manifest(w http.ResponseWriter, r *http.Request) {
 			})
 		})
 	}
-	body := map[string]any{"game_id": gameID, "library_total": total, "total": len(songs)}
+	body["total"] = len(songs)
 	if params.Has("page") || params.Has("page_size") {
 		size, err := strconv.Atoi(params.Get("page_size"))
 		if err != nil || !slices.Contains(pageSizes, size) {
@@ -59,11 +78,7 @@ func (s *server) manifest(w http.ResponseWriter, r *http.Request) {
 	}
 	out := make([]manifestSong, 0, len(songs))
 	for _, song := range songs {
-		out = append(out, manifestSong{
-			ID: song.ID, Title: song.Title, Artist: song.Artist, Album: song.Album,
-			Genre: song.Genre, Year: song.Year, Charter: song.Charter, FileType: song.FileType,
-			FilePath: song.FilePath, FileHash: song.FileHash, FileSize: song.FileSize,
-		})
+		out = append(out, listedSong(song))
 	}
 	body["songs"] = out
 	writeJSON(w, http.StatusOK, body)

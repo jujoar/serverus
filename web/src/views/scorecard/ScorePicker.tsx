@@ -1,20 +1,9 @@
-import type { SongScore } from '../../api'
 import Segmented from '../../components/Segmented'
 import { arrowKeys } from '../../hooks/arrowKeys'
 import type { ScoreCard } from '../../hooks/useScoreCard'
-import { formatNumber, t, tValue } from '../../i18n'
-import { capitalize, instrumentName, percentText } from '../../scorecard/stats'
+import { formatNumber, t } from '../../i18n'
+import { describeScore } from '../../scorecard/stats'
 import CustomScore from './CustomScore'
-
-const describe = (s: SongScore) =>
-  [
-    capitalize(instrumentName(s.instrument)),
-    tValue('difficulty', s.difficulty),
-    percentText(s.percent),
-    `${s.stars}★`,
-    s.full_combo && t('scorecard.badgeFc'),
-    s.speed !== 100 && t('scorecard.speedBadge', { speed: percentText(s.speed) }),
-  ].filter(Boolean).join(' · ')
 
 /** Which score the card shows: one Clone Hero recorded, or a typed one. */
 export default function ScorePicker({ card }: { card: ScoreCard }) {
@@ -38,7 +27,7 @@ export default function ScorePicker({ card }: { card: ScoreCard }) {
             {scores.map((s, i) => (
               <li key={`${s.instrument_id}-${s.difficulty}-${i}`}>
                 <button type="button" className="btn-toggle w-full text-sm" data-focusable aria-pressed={card.picked === i} onClick={() => card.setPicked(i)}>
-                  <span className="block">{describe(s)}</span>
+                  <span className="block">{describeScore(s)}</span>
                   <span className="block font-mono text-muted tabular-nums">{formatNumber(s.score)}</span>
                 </button>
               </li>

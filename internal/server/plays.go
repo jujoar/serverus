@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"serverus/internal/db"
+	"serverus/internal/scores"
 )
 
 type playView struct {
@@ -16,7 +17,15 @@ type playView struct {
 	Artist     string    `json:"artist"`
 	Charter    string    `json:"charter"`
 	PlayedAt   time.Time `json:"played_at"`
+	// Song is the library song, for a score card; absent if there is none.
+	Song *manifestSong `json:"song,omitempty"`
+	// Score and NewBest are what Clone Hero's score file says of this play.
+	Score   *scores.Score `json:"score,omitempty"`
+	NewBest bool          `json:"new_best,omitempty"`
 }
+
+// The most rows the history lists unless ?limit= says otherwise.
+const defaultHistory = 50
 
 // queryLimit parses ?limit=; 0 means absent, for the store's default.
 func queryLimit(w http.ResponseWriter, r *http.Request) (int, bool) {
@@ -69,6 +78,8 @@ func (s *server) recordPlay(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, map[string]string{"status": "recorded"})
 }
 
+// listPlays is the history of what was played: what devices have reported, which
+// on this machine is currentsong.txt, and what Clone Hero's score file shows.
 func (s *server) listPlays(w http.ResponseWriter, r *http.Request) {
 	gameID, ok := s.queueGame(w, r)
 	if !ok {
@@ -78,7 +89,11 @@ func (s *server) listPlays(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	plays, err := s.store.ListPlaysByGame(r.Context(), gameID, r.URL.Query().Get("device"), limit)
+	if limit == 0 {
+		limit = defaultHistory
+	}
+	device := r.URL.Query().Get("device")
+	plays, err := s.store.ListPlaysByGame(r.Context(), gameID, device, limit)
 	if err != nil {
 		internalError(w, err)
 		return
@@ -87,10 +102,32 @@ func (s *server) listPlays(w http.ResponseWriter, r *http.Request) {
 	for _, p := range plays {
 		view := playView{DeviceName: p.DeviceName, Title: p.Title, Artist: p.Artist,
 			Charter: p.Charter, PlayedAt: p.PlayedAt}
+		plain(&view.Title, &view.Artist, &view.Charter)
 		if p.SongID != 0 {
 			view.SongID = &p.SongID
 		}
 		out = append(out, view)
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"game_id": gameID, "plays": out})
+	body := map[string]any{"game_id": gameID}
+	if gameID == scoreGame {
+		songs, err := s.store.ListSongsByGame(r.Context(), gameID)
+		if err != nil {
+			internalError(w, err)
+			return
+		}
+		history, err := s.trackedPlays(r.Context(), s.cfg.Server.SongsDirs[gameID], songs)
+		if err != nil {
+			internalError(w, err)
+			return
+		}
+		local := s.cfg.Server.LocalPlay.Device()
+		if device != "" && device != local {
+			history.plays = nil // the score file is this machine's
+		}
+		out = mergePlays(out, history.plays, local)
+		addSongs(out, songs)
+		body["score_status"], body["pending"] = history.status, history.pending
+	}
+	body["plays"] = out[:min(len(out), limit)]
+	writeJSON(w, http.StatusOK, body)
 }

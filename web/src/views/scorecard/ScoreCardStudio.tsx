@@ -1,4 +1,4 @@
-import type { Song } from '../../api'
+import type { Song, SongScore } from '../../api'
 import ErrorBanner from '../../components/ErrorBanner'
 import ModalHeader from '../../components/ModalHeader'
 import { useCardImage } from '../../hooks/useCardImage'
@@ -11,9 +11,9 @@ import ExportButtons from './ExportButtons'
 import ScorePicker from './ScorePicker'
 
 /** Makes a shareable picture of a score on a song. */
-export default function ScoreCardStudio({ song, onClose }: { song: Song; onClose: () => void }) {
+export default function ScoreCardStudio({ song, score, onClose }: { song: Song; score?: SongScore; onClose: () => void }) {
   const ref = useModal()
-  const card = useScoreCard(song)
+  const card = useScoreCard(song, score)
   const { canvas, file } = useCardImage(card.data, card.art, card.prefs.aspect, card.prefs.style)
 
   return (

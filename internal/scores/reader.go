@@ -97,10 +97,20 @@ func (r *Reader) Read(path string) (File, Status) {
 			status = StatusInvalid
 			continue
 		}
-		r.path, r.size, r.modTime, r.file, r.status = path, before.Size(), before.ModTime(), file, status
+		r.remember(path, before, file, status)
 		return file, status
 	}
+	// A file that stayed damaged is not opened again until it changes.
+	if status == StatusInvalid {
+		if info, err := os.Stat(path); err == nil {
+			r.remember(path, info, nil, status)
+		}
+	}
 	return nil, status
+}
+
+func (r *Reader) remember(path string, info fs.FileInfo, file File, status Status) {
+	r.path, r.size, r.modTime, r.file, r.status = path, info.Size(), info.ModTime(), file, status
 }
 
 func readFile(path string) ([]byte, error) {

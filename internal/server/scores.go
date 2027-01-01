@@ -30,7 +30,7 @@ func (s *server) readScores(gameID string) (scores.File, scores.Status) {
 	if gameID != scoreGame {
 		return nil, scores.StatusMissing
 	}
-	return s.scores.Read(s.scorePath())
+	return s.tracker.Read(s.scorePath())
 }
 
 // chartHashes returns the MD5s of a song's notes files, reading them only if

@@ -63,7 +63,7 @@ const ja: Record<keyof typeof en, string> = {
 
   'recent.filter': '端末で絞り込む',
   'recent.allDevices': 'すべての端末',
-  'recent.empty': 'プレイ履歴はまだありません。',
+  'recent.empty': 'まだ何もプレイしていません。Clone Hero で曲をプレイすると、ここに自動で表示されます。曲の終了時はスコアファイル（scoredata.bin）から、開始時は currentsong.txt（Export Current Song）から取り込みます。',
   'recent.lastPlayed': '直近のプレイ',
   'recent.removed': 'ライブラリから削除済み',
   'recent.deleteSong': '曲を削除',

@@ -1,4 +1,5 @@
 import { formatNumber, t, tValue } from '../i18n'
+import type { SongScore } from '../types'
 import type { CardData } from './card'
 import { font, roundedPath, star } from './canvas'
 import type { Palette } from './palette'
@@ -8,6 +9,17 @@ export const capitalize = (text: string) => text.charAt(0).toLocaleUpperCase() +
 export const instrumentName = (key: string) => (key === 'other' ? t('scorecard.otherInstrument') : tValue('instrument', key))
 
 export const percentText = (value: number) => formatNumber(value / 100, { style: 'percent', maximumFractionDigits: 0 })
+
+/** A recorded run in a line, but for its points. */
+export const describeScore = (s: SongScore) =>
+  [
+    capitalize(instrumentName(s.instrument)),
+    tValue('difficulty', s.difficulty),
+    percentText(s.percent),
+    `${s.stars}★`,
+    s.full_combo && t('scorecard.badgeFc'),
+    s.speed !== 100 && t('scorecard.speedBadge', { speed: percentText(s.speed) }),
+  ].filter(Boolean).join(' · ')
 
 interface Item {
   width: number

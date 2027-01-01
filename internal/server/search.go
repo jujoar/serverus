@@ -62,6 +62,10 @@ func (s *server) search(w http.ResponseWriter, r *http.Request) {
 		internalError(w, err)
 		return
 	}
+	// Only now, as results are matched with the library by the names as written.
+	for i := range results {
+		plain(&results[i].Title, &results[i].Artist, &results[i].Album, &results[i].Charter)
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"game_id": gameID, "provider_id": reported, "results": results, "warnings": warnings,
 		"page": query.Page, "has_more": page.HasMore, "keyword": page.Keyword,

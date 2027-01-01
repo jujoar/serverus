@@ -17,7 +17,7 @@ type scoreDataView struct {
 }
 
 func (s *server) scoreDataView() scoreDataView {
-	file, status := s.scores.Read(s.scorePath())
+	file, status := s.tracker.Read(s.scorePath())
 	return scoreDataView{s.cfg.Live().ScoreDataPath, s.scoreDefault(), status, len(file)}
 }
 

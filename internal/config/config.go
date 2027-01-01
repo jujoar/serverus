@@ -115,6 +115,17 @@ type LocalPlayConfig struct {
 	CurrentSongFile string `json:"current_song_file"` // Clone Hero's currentsong.txt; empty disables
 }
 
+// Device is the name plays on this machine are recorded under. c may be nil.
+func (c *LocalPlayConfig) Device() string {
+	if c != nil && c.DeviceName != "" {
+		return c.DeviceName
+	}
+	if host, err := os.Hostname(); err == nil && host != "" {
+		return host
+	}
+	return "server"
+}
+
 // ClientConfig is for client-side mode.
 type ClientConfig struct {
 	ServerURL string            `json:"server_url"`
