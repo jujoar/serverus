@@ -1,32 +1,51 @@
 package server
 
 import (
+	"cmp"
+	"encoding/json"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"serverus/internal/db"
+	"serverus/internal/scores"
 )
 
 type playView struct {
-	SongID     *int64    `json:"song_id"` // null if not in the library
+	ID         int64     `json:"id"`
+	SongID     *int64    `json:"song_id"`    // null if not in the library
+	DeviceKey  string    `json:"device_key"` // which of the listed devices
 	DeviceName string    `json:"device_name"`
 	Title      string    `json:"title"`
 	Artist     string    `json:"artist"`
 	Charter    string    `json:"charter"`
 	PlayedAt   time.Time `json:"played_at"`
+	// Song is the library song, for a score card; absent if there is none.
+	Song *manifestSong `json:"song,omitempty"`
+	// Score and NewBest are what Clone Hero's score file says of this play.
+	Score   *scores.Score `json:"score,omitempty"`
+	NewBest bool          `json:"new_best,omitempty"`
 }
+
+// The rows the history lists unless ?limit= says otherwise.
+const defaultHistory = 50
 
 // queryLimit parses ?limit=; 0 means absent, for the store's default.
 func queryLimit(w http.ResponseWriter, r *http.Request) (int, bool) {
-	raw := r.URL.Query().Get("limit")
+	return queryCount(w, r, "limit")
+}
+
+// queryCount parses ?name=; 0 means absent.
+func queryCount(w http.ResponseWriter, r *http.Request, name string) (int, bool) {
+	raw := r.URL.Query().Get(name)
 	if raw == "" {
 		return 0, true
 	}
 	n, err := strconv.Atoi(raw)
 	if err != nil || n < 1 {
-		writeError(w, http.StatusBadRequest, "limit must be a positive integer")
+		writeError(w, http.StatusBadRequest, name+" must be a positive integer")
 		return 0, false
 	}
 	return n, true
@@ -50,6 +69,9 @@ func (s *server) recordPlay(w http.ResponseWriter, r *http.Request) {
 		GameID: gameID, DeviceName: strings.TrimSpace(body.DeviceName), Title: strings.TrimSpace(body.Title),
 		Artist: strings.TrimSpace(body.Artist), Charter: strings.TrimSpace(body.Charter),
 	}
+	if id, name := s.device(); play.DeviceName == name {
+		play.DeviceID = id // so that this machine's score file can be paired with it
+	}
 	if play.DeviceName == "" || play.Title == "" {
 		writeError(w, http.StatusBadRequest, "device_name and title are required")
 		return
@@ -69,6 +91,10 @@ func (s *server) recordPlay(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, map[string]string{"status": "recorded"})
 }
 
+// listPlays is the history of what was played on every device: what has been
+// reported, which on this machine is currentsong.txt, and what Clone Hero's score
+// file shows, here and on peers. ?device= and ?hours= narrow it; total counts
+// what they leave, of which the newest ?limit= are listed.
 func (s *server) listPlays(w http.ResponseWriter, r *http.Request) {
 	gameID, ok := s.queueGame(w, r)
 	if !ok {
@@ -78,19 +104,76 @@ func (s *server) listPlays(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	plays, err := s.store.ListPlaysByGame(r.Context(), gameID, r.URL.Query().Get("device"), limit)
+	limit = cmp.Or(limit, defaultHistory)
+	hours, ok := queryCount(w, r, "hours")
+	if !ok {
+		return
+	}
+	body := map[string]any{"game_id": gameID}
+	// Before the history is read, so that a play just saved is in it.
+	if gameID == scoreGame {
+		status, err := s.tracker.Check(r.Context(), s.scorePath())
+		if err != nil {
+			internalError(w, err)
+			return
+		}
+		pending, err := s.publishPlays(r.Context())
+		if err != nil {
+			internalError(w, err)
+			return
+		}
+		body["score_status"], body["pending"] = status, pending
+	}
+	plays, err := s.store.ListPlaysByGame(r.Context(), gameID, "", 0)
 	if err != nil {
 		internalError(w, err)
 		return
 	}
-	out := make([]playView, 0, len(plays))
-	for _, p := range plays {
-		view := playView{DeviceName: p.DeviceName, Title: p.Title, Artist: p.Artist,
-			Charter: p.Charter, PlayedAt: p.PlayedAt}
+	devices, keys := playDevices(plays)
+	if want := r.URL.Query().Get("device"); want != "" {
+		plays, keys = ofDevice(plays, keys, want)
+	}
+	if hours > 0 {
+		since := time.Now().Add(-time.Duration(hours) * time.Hour)
+		// Newest first, so the old ones are at the end.
+		if i := slices.IndexFunc(plays, func(p db.Play) bool { return p.PlayedAt.Before(since) }); i >= 0 {
+			plays = plays[:i]
+		}
+	}
+	total := len(plays)
+	out := make([]playView, 0, min(total, limit))
+	for i, p := range plays[:min(total, limit)] {
+		view := playView{ID: p.ID, DeviceKey: keys[i], DeviceName: p.DeviceName, Title: p.Title,
+			Artist: p.Artist, Charter: p.Charter, PlayedAt: p.PlayedAt}
+		plain(&view.Title, &view.Artist, &view.Charter)
 		if p.SongID != 0 {
 			view.SongID = &p.SongID
 		}
+		var run scores.Score
+		if p.Score != "" && json.Unmarshal([]byte(p.Score), &run) == nil {
+			view.Score, view.NewBest = &run, p.NewBest
+		}
 		out = append(out, view)
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"game_id": gameID, "plays": out})
+	songs, err := s.store.ListSongsByGame(r.Context(), gameID)
+	if err != nil {
+		internalError(w, err)
+		return
+	}
+	plainSongs(songs)
+	addSongs(out, songs)
+	var listed []*manifestSong
+	for _, row := range out {
+		if row.Song != nil {
+			listed = append(listed, row.Song)
+		}
+	}
+	chartsPending, err := s.describeCharts(r.Context(), s.cfg.Server.SongsDirs[gameID], songs, listed)
+	if err != nil {
+		internalError(w, err)
+		return
+	}
+	body["plays"], body["total"], body["devices"] = out, total, devices
+	body["charts_pending"] = chartsPending
+	writeJSON(w, http.StatusOK, body)
 }

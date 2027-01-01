@@ -1,67 +1,97 @@
 import { useState } from 'react'
-import { api, type Play } from '../api'
+import { api, type Song, type SongScore } from '../api'
 import ErrorBanner from '../components/ErrorBanner'
+import Segmented from '../components/Segmented'
+import GeneratorStatus from '../components/song/GeneratorStatus'
+import { arrowKeys } from '../hooks/arrowKeys'
 import { songKey, stopItem } from '../hooks/player'
-import { useResource } from '../hooks/useResource'
-import { formatDate, t } from '../i18n'
-import ConfirmDialog from './ConfirmDialog'
+import { usePlayHistory } from '../hooks/usePlayHistory'
+import { useAction } from '../hooks/usePolled'
+import { useStoredFlag } from '../hooks/useStoredFlag'
+import { t } from '../i18n'
+import DeleteSongDialog, { askDelete, deletedText, type Doomed } from './DeleteSongDialog'
+import RecentRow from './recent/RecentRow'
+import ScoreCardStudio from './scorecard/ScoreCardStudio'
+import SongEditor from './SongEditor'
 
-const load = async () => (await api.plays()).plays
+// How many rows are listed at first, and how many more each time.
+const STEP = 50
 
 export default function RecentView({ isAdmin }: { isAdmin: boolean }) {
-  const { data: plays, error, busy, run, retry, dismiss } = useResource(load)
   const [device, setDevice] = useState('')
-  const [doomed, setDoomed] = useState<Play>()
+  const [allHistory, setAllHistory] = useStoredFlag('serverus.recentAll')
+  const [limit, setLimit] = useState(STEP)
+  const { data, error, refresh } = usePlayHistory(device, allHistory ? undefined : 24, limit)
+  const { busy, error: failed, run, dismiss } = useAction(refresh)
+  const [notice, setNotice] = useState<{ text: () => string }>()
+  const [doomed, setDoomed] = useState<Doomed>()
+  const [editing, setEditing] = useState<Song>()
+  const [sharing, setSharing] = useState<{ song: Song; score?: SongScore }>()
 
-  const devices = [...new Set(plays?.map((p) => p.device_name))].sort()
-  const selected = devices.includes(device) ? device : ''
-  const shown = plays?.filter((p) => !selected || p.device_name === selected) // newest first, as sent
+  function chooseDevice(key: string) {
+    setDevice(key)
+    setLimit(STEP)
+  }
 
-  async function remove(songId: number) {
-    stopItem(songKey(songId))
-    await run(() => api.deleteSong(songId))
+  function chooseWindow(value: 'day' | 'all') {
+    setAllHistory(value === 'all')
+    setLimit(STEP)
+  }
+
+  async function remove(target: Doomed) {
+    setNotice(undefined)
+    stopItem(songKey(target.song.id))
+    if (await run(() => api.deleteSong(target.song.id))) setNotice({ text: deletedText(target) })
     setDoomed(undefined)
   }
 
+  const empty = data?.total === 0 && !data.pending
+
   return (
     <section className="flex flex-col gap-3">
-      <ErrorBanner message={error} onDismiss={dismiss} onRetry={retry} />
-      <select className="input" data-focusable aria-label={t('recent.filter')} value={selected} onChange={(e) => setDevice(e.target.value)}>
-        <option value="">{t('recent.allDevices')}</option>
-        {devices.map((d) => <option key={d} value={d}>{d}</option>)}
-      </select>
-      {!plays && !error && <p>{t('common.loading')}</p>}
-      {plays?.length === 0 && <p className="text-muted">{t('recent.empty')}</p>}
+      <ErrorBanner message={failed || error} onDismiss={failed ? dismiss : undefined} onRetry={refresh} />
+      <GeneratorStatus />
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <select className="input min-w-0 sm:flex-1" data-focusable aria-label={t('recent.filter')} value={device} onChange={(e) => chooseDevice(e.target.value)}>
+          <option value="">{t('recent.allDevices')}</option>
+          {data?.devices.map((d) => <option key={d.key} value={d.key}>{d.name}</option>)}
+        </select>
+        <div onKeyDown={arrowKeys}>
+          <Segmented label={t('recent.window')} options={[['day', t('recent.last24h')], ['all', t('recent.allHistory')]]} value={allHistory ? 'all' : 'day'} onChange={chooseWindow} />
+        </div>
+      </div>
+      {!data && !error && <p>{t('common.loading')}</p>}
+      {/* Always there: a live region that appears with its text may go unread. */}
+      <p role="status" className={notice ? 'text-success' : 'sr-only'}>{notice?.text()}</p>
+      <p role="status" className={data?.pending ? 'text-sm text-muted' : 'sr-only'}>
+        {data?.pending ? t('played.matching', { count: data.pending }) : ''}
+      </p>
+      {empty && (data.devices.length === 0 ? (
+        <div className="card flex flex-col gap-2 text-muted">
+          <p>{t('recent.empty')}</p>
+          {data.score_status && data.score_status !== 'ok' && (
+            <p className="text-sm">{t(`scoredata.${data.score_status}`, { count: 0 })}. {t('played.setPath')}</p>
+          )}
+        </div>
+      ) : (
+        !allHistory && <p className="card text-muted">{t('recent.noneRecent')}</p>
+      ))}
       <ul className="flex flex-col gap-2">
-        {shown?.map((play, i) => {
-          const last = i === 0
-          return (
-            <li key={`${play.played_at}-${i}`} className={`card flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3 ${last ? 'mb-2 border-accent/60' : 'py-3'}`} data-row tabIndex={-1}>
-              <div className="min-w-0 sm:flex-1">
-                {last && <p className="eyebrow mb-1 text-accent">{t('recent.lastPlayed')}</p>}
-                <p className={`truncate font-semibold ${last ? 'text-xl' : ''}`} title={play.title}>{play.title}</p>
-                <p className="truncate text-sm">{play.artist}</p>
-                {play.charter && <p className="truncate text-xs text-muted">{t('song.chartedBy', { charter: play.charter })}</p>}
-                <p className={`text-xs break-words text-muted ${last ? 'lcd mt-2' : 'mt-1 font-mono'}`}>
-                  {play.device_name} · {formatDate(play.played_at)}
-                </p>
-              </div>
-              {isAdmin && (play.song_id === null
-                ? <span className="badge self-start sm:self-center">{t('recent.removed')}</span>
-                : <button className="btn-secondary shrink-0 self-end text-sm text-danger sm:self-center" data-focusable data-quick-delete aria-label={t('recent.deleteSongNamed', { title: play.title })} disabled={busy} onClick={() => setDoomed(play)}>{t('recent.deleteSong')}</button>)}
-            </li>
-          )
-        })}
+        {data?.plays.map((play, i) => (
+          <RecentRow
+            key={play.id} play={play} last={i === 0} isAdmin={isAdmin} busy={busy}
+            onShare={(song) => setSharing({ song, score: play.score })}
+            onEdit={setEditing}
+            onDelete={(song) => void askDelete(song).then(setDoomed)}
+          />
+        ))}
       </ul>
-      {doomed?.song_id != null && (
-        <ConfirmDialog
-          title={t('song.deleteTitle')}
-          message={t('song.deleteMessage', { title: doomed.title, artist: doomed.artist })}
-          busy={busy}
-          onCancel={() => setDoomed(undefined)}
-          onConfirm={() => void remove(doomed.song_id!)}
-        />
+      {data && data.total > data.plays.length && (
+        <button type="button" className="btn-secondary self-center" data-focusable onClick={() => setLimit(limit + STEP)}>{t('search.loadMore')}</button>
       )}
+      {sharing && <ScoreCardStudio song={sharing.song} score={sharing.score} onClose={() => setSharing(undefined)} />}
+      {editing && <SongEditor songId={editing.id} title={editing.title} onClose={() => setEditing(undefined)} onSaved={refresh} />}
+      {doomed && <DeleteSongDialog doomed={doomed} busy={busy} onCancel={() => setDoomed(undefined)} onConfirm={() => void remove(doomed)} />}
     </section>
   )
 }

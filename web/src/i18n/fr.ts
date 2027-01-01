@@ -4,10 +4,11 @@ import doctor from './fr/doctor'
 import library from './fr/library'
 import maintenance from './fr/maintenance'
 import manage from './fr/manage'
+import scores from './fr/scores'
 import setup from './fr/setup'
 import shell from './fr/shell'
 import sources from './fr/sources'
 import transfer from './fr/transfer'
 
-const fr: Dictionary = { ...common, ...shell, ...library, ...manage, ...setup, ...maintenance, ...transfer, ...sources, ...doctor }
+const fr: Dictionary = { ...common, ...shell, ...library, ...manage, ...setup, ...maintenance, ...transfer, ...sources, ...doctor, ...scores }
 export default fr

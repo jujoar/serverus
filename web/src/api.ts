@@ -2,10 +2,10 @@
 import { t, tValue, type Key } from './i18n'
 import type {
   AccessUrls, AccountRequest,ConfigStatus, CreateNetworkBody, Download, JoinNetworkBody, LanNode, MeshInfo, MeshStatus,
-  JoinRequest, JoinStatus, Notice, PendingJoin, PendingTabs, Play, RequestJoinBody, ReviewStatus, Role, ScanStatus, SearchResponse, SetupDefaults, SongRef, SongRequest,
-  SyncMode, User, DownchartReport, DownchartResult, Preferences, AudioInfo, LaunchMode, LaunchSetting, LibraryPage,
+  JoinRequest, JoinStatus, Notice, PendingJoin, PendingTabs, PlayHistory, RequestJoinBody, ReviewStatus, Role, ScanStatus, SearchResponse, SetupDefaults, SongRef, SongRequest,
+  Song, SyncMode, User, DownchartReport, DownchartResult, Preferences, AudioInfo, LaunchMode, LaunchSetting, LibraryPage,
   DeleteMode, UpdateStatus, BatchReply, ImportResult, Sources, SpotifyPlaylist, SpotifyMatch,
-  DoctorReport, Removal, SongIni, IniField,
+  DoctorReport, Removal, SongIni, IniField, ScoreData, ScoreSummaries, SongScores, RecentScores,
 } from './types'
 
 export type * from './types'
@@ -131,6 +131,12 @@ export const previewAudio = (provider: string, songId: string) =>
 // The hash makes a changed song fetch its art again.
 export const artUrl = (id: number, hash: string) => `${GAME}/songs/${id}/art?v=${hash.slice(0, 16)}`
 
+/** A song's album art as a file, for drawing; null if it has none. */
+export async function songArt(id: number, hash: string): Promise<Blob | null> {
+  const res = await fetch(artUrl(id, hash), { credentials: 'include' }).catch(() => null)
+  return res?.ok ? res.blob() : null
+}
+
 export const api = {
   configStatus: () => call<ConfigStatus>('GET', '/api/config/status'),
   createNetwork: (body: CreateNetworkBody) => call<{ join_code: string }>('POST', '/api/setup/create-network', body),
@@ -154,8 +160,10 @@ export const api = {
   register: (username: string, password: string, requested_role: Role) =>
     call<AccountRequest>('POST', '/api/auth/register', { username, password, requested_role }),
 
-  library: (page: number, pageSize: number, q: string) =>
-    call<LibraryPage>('GET', `${GAME}/manifest?${new URLSearchParams({ page: String(page), page_size: String(pageSize), q })}`),
+  library: (page: number, pageSize: number, q: string, only?: 'scored' | 'missing') =>
+    call<LibraryPage>('GET', `${GAME}/manifest?${new URLSearchParams({ page: String(page), page_size: String(pageSize), q, ...(only && { [only]: '1' }) })}`),
+  // Every song lacking difficulties, not one page of them.
+  missingDifficulties: (q: string) => call<{ songs: Song[] }>('GET', `${GAME}/manifest?${new URLSearchParams({ missing: '1', q })}`),
   launchMode: () => call<LaunchSetting>('GET', '/api/node/launch-mode'),
   setLaunchMode: (mode: LaunchMode) => call<LaunchSetting>('PATCH', '/api/node/launch-mode', { mode }),
   deleteMode: () => call<{ mode: DeleteMode }>('GET', '/api/node/delete-mode'),
@@ -177,9 +185,10 @@ export const api = {
   enqueueBatch: (items: SongRef[], downchart: boolean) => call<BatchReply>('POST', `${GAME}/batch-downloads`, { items, downchart }),
   importChart,
   cancelDownload: (id: string) => call<Download>('POST', `${GAME}/downloads/${id}/cancel`),
-  inspectDownchart: (id: number) => call<DownchartReport>('GET', `/api/songs/${id}/downchart`),
-  generateDownchart: (id: number, file_hash: string) =>
-    call<DownchartResult>('POST', `/api/songs/${id}/downchart`, { file_hash }),
+  inspectDownchart: (id: number) => call<DownchartReport>('GET', `${GAME}/songs/${id}/downchart`),
+  // file_hash, if given, refuses a song that has changed since it was inspected.
+  generateDownchart: (id: number, file_hash?: string) =>
+    call<DownchartResult>('POST', `${GAME}/songs/${id}/downchart`, { file_hash }),
   deleteSong: (id: number) => call<{ song_id: number }>('DELETE', `${GAME}/songs/${id}`),
   rescan: () => call<{ synced: number }>('POST', `${GAME}/rescan`),
   doctorScan: () => call<DoctorReport>('GET', `${GAME}/doctor`),
@@ -188,7 +197,12 @@ export const api = {
   saveSongIni: (id: number, fields: Partial<Record<IniField, string>>, file_hash: string) =>
     call<SongIni>('PATCH', `${GAME}/songs/${id}/ini`, { fields, file_hash }),
   moveSong: (id: number, folder: string) => call<{ file_path: string }>('POST', `${GAME}/songs/${id}/move`, { folder }),
-  plays: () => call<{ plays: Play[] }>('GET', `${GAME}/plays`),
+  plays: (params: URLSearchParams) => call<PlayHistory>('GET', `${GAME}/plays?${params}`),
+  songScores: (id: number) => call<SongScores>('GET', `${GAME}/songs/${id}/scores`),
+  scoreSummaries: (ids: string) => call<ScoreSummaries>('GET', `${GAME}/scores?ids=${ids}`),
+  recentScores: () => call<RecentScores>('GET', `${GAME}/scores/recent`),
+  scoreData: () => call<ScoreData>('GET', '/api/node/score-data'),
+  setScoreData: (path: string) => call<ScoreData>('PATCH', '/api/node/score-data', { path }),
 
   requestSong: (song: SongRef) => call<SongRequest>('POST', `${GAME}/requests`, song),
   songRequests: (status: ReviewStatus) =>

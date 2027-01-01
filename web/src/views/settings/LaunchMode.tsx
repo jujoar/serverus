@@ -20,6 +20,7 @@ export default function LaunchMode() {
         <Segmented label={t('settings.launch')} options={MODES.map((id) => [id, t(`launch.${id}`)] as const)} value={setting.mode} onChange={(mode) => void choose(mode)} />
       </div>
       <p className="text-sm text-muted">{t('settings.launchHint')}</p>
+      {!setting.native && <p className="notice text-sm">{t('settings.launchNoWebView2')}</p>}
       {error && <p role="alert" className="notice text-sm">{error}</p>}
       <p role="status" className="sr-only">{saved && t('settings.launchSaved')}</p>
     </div>

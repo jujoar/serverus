@@ -68,6 +68,7 @@ func (s *Syncer) fetchSong(ctx context.Context, p db.Peer, song Song) error {
 	}
 	record := song.record()
 	record.ModTime = got.ModTime // moving it keeps its fingerprint
+	record.DurationMS, record.ChartTags = got.DurationMS, got.ChartTags
 	return s.install(ctx, song, record, filepath.Join(tmp, name), dest, filepath.Join(tmp, "old"))
 }
 
@@ -153,6 +154,7 @@ func (s *Syncer) install(ctx context.Context, song Song, record db.Song, from, d
 				return errors.New("destination holds something else")
 			}
 			record.ModTime = got.ModTime
+			record.DurationMS, record.ChartTags = got.DurationMS, got.ChartTags
 			return s.catalog(ctx, record)
 		}
 		if err := os.Rename(dest, aside); err != nil {

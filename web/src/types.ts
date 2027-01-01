@@ -41,6 +41,9 @@ export interface Song {
   file_path: string
   file_hash: string
   file_size: number
+  duration_ms?: number
+  instruments: ChartInstrument[] | null // null until the chart has been read
+  needs_downchart: boolean // difficulties are missing that this node can generate
 }
 
 export interface Indexing {
@@ -125,6 +128,10 @@ export interface LibraryPage {
   page: number
   page_size: number
   total_pages: number
+  charts_pending: number // songs whose charts are still to be read
+  // With the scored filter:
+  pending?: number // songs still to be matched
+  score_status?: ScoreStatus
 }
 
 export interface AudioInfo {
@@ -137,6 +144,7 @@ export type LaunchMode = 'browser' | 'app' | 'kiosk'
 export interface LaunchSetting {
   mode: LaunchMode
   supported: boolean
+  native: boolean // its own window; otherwise Edge, Chrome or Brave
 }
 
 /** Where a search looks: enchor.us, RhythmVerse or both. */
@@ -222,12 +230,28 @@ export interface AccountRequest {
 }
 
 export interface Play {
+  id: number
   song_id: number | null
+  device_key: string // which of PlayHistory.devices
   device_name: string
   title: string
   artist: string
   charter: string
   played_at: string
+  /** The library song, if it is still there. */
+  song?: Song
+  /** What Clone Hero's score file says of this play, if it saw it. */
+  score?: SongScore
+  new_best?: boolean
+}
+
+export interface PlayHistory {
+  plays: Play[] // newest first
+  total: number // those the filters leave, listed or not
+  devices: { key: string; name: string }[] // every device with plays
+  score_status?: ScoreStatus
+  pending?: number // songs not yet matched with the score file
+  charts_pending?: number // listed songs whose charts are still to be read
 }
 
 export interface InstrumentReport {
@@ -247,6 +271,7 @@ export interface DownchartReport {
 }
 
 export interface DownchartResult {
+  song: Song // as it is now listed
   file_hash: string
   generated: { file: string; instrument: string; level: string; notes: number }[]
 }
@@ -471,4 +496,54 @@ export interface SongIni {
   editable: boolean
   reason: '' | 'sng' | 'read_only'
   fields: Record<IniField, string>
+}
+
+/** The best run Clone Hero recorded of one instrument and difficulty. */
+export interface SongScore {
+  instrument: string // an instrument.* key, or "other"
+  instrument_id: number
+  difficulty: string
+  percent: number
+  full_combo: boolean
+  speed: number // percent of the charted speed
+  stars: number // 0 to 7
+  score: number
+}
+
+/** Whether Clone Hero's score file could be read. */
+export type ScoreStatus = 'ok' | 'missing' | 'unsupported' | 'invalid' | 'unreadable'
+
+export interface SongScores {
+  status: ScoreStatus
+  plays: number // of the song, over all instruments
+  scores: SongScore[] // the highest first
+}
+
+export interface ScoreSummaries {
+  status: ScoreStatus
+  songs: Record<string, { count: number; full_combo: boolean }> // only songs with scores
+}
+
+export interface ScoreData {
+  path: string // this node's override; "" uses the default
+  default_path: string
+  status: ScoreStatus
+  songs: number
+}
+
+/** A library song seen to have been played in Clone Hero. */
+export interface RecentSong {
+  song: Song
+  played_at: string
+  plays: number
+  score: SongScore | null
+  new_best: boolean // the run was set by that play; else it is the song's best
+}
+
+export interface RecentScores {
+  status: ScoreStatus
+  songs: RecentSong[] // newest first
+  pending: number // library songs still to be matched
+  unmatched: number // played charts the library does not have
+  charts_pending: number // listed songs whose charts are still to be read
 }

@@ -79,6 +79,9 @@ type Config struct {
 	DisableUpdateCheck bool `json:"disable_update_check,omitempty"`
 	// RhythmVerse offers searching rhythmverse.co, whose endpoints are unofficial.
 	RhythmVerse bool `json:"rhythmverse_search,omitempty"`
+	// ScoreDataPath is Clone Hero's scoredata.bin where it is not in the usual
+	// place; empty: the default.
+	ScoreDataPath string `json:"score_data_path,omitempty"`
 
 	LogLevel string  `json:"log_level,omitempty"` // debug, info, warn or error
 	LogFile  *string `json:"log_file,omitempty"`  // nil: default; "": no file
@@ -110,6 +113,17 @@ type ServerConfig struct {
 type LocalPlayConfig struct {
 	DeviceName      string `json:"device_name"`       // empty: the hostname
 	CurrentSongFile string `json:"current_song_file"` // Clone Hero's currentsong.txt; empty disables
+}
+
+// Device is the name plays on this machine are recorded under. c may be nil.
+func (c *LocalPlayConfig) Device() string {
+	if c != nil && c.DeviceName != "" {
+		return c.DeviceName
+	}
+	if host, err := os.Hostname(); err == nil && host != "" {
+		return host
+	}
+	return "server"
 }
 
 // ClientConfig is for client-side mode.

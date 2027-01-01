@@ -17,9 +17,14 @@ import (
 	"serverus/internal/downloader"
 	"serverus/internal/mesh"
 	"serverus/internal/providers"
+	"serverus/internal/scores"
+	"serverus/internal/scorewatch"
 	"serverus/internal/spotify"
 	"serverus/internal/updater"
 )
+
+// A variable so that tests never read the scores of whoever runs them.
+var defaultScorePath = scores.DefaultPath
 
 type server struct {
 	cfg      *config.Config
@@ -51,6 +56,14 @@ type server struct {
 	spotify     *spotify.Client  // reads playlists to import
 	matchTurn   chan struct{}    // held by the one match search at a time
 	lastMatch   time.Time        // when the last one ended
+
+	tracker      *scorewatch.Tracker // Clone Hero's scoredata.bin
+	scoreDefault func() string       // where that is unless configured
+	unhashable   sync.Map            // songs whose charts could not be read
+	unreadCharts sync.Map            // the same, of the chart survey
+
+	publishMu sync.Mutex   // held while score plays go into the history
+	published publishState // guarded by publishMu
 }
 
 // Option adds an optional dependency to the server.
@@ -75,14 +88,24 @@ func WithConfigPath(path string) Option {
 	return func(s *server) { s.configPath = path }
 }
 
+// WithScoreTracker shares the tracker that watches Clone Hero's scores.
+func WithScoreTracker(tracker *scorewatch.Tracker) Option {
+	return func(s *server) { s.tracker = tracker }
+}
+
 // New returns the API handler. A game exists when it has a songs directory in cfg.Server.
 func New(cfg *config.Config, store *db.DB, opts ...Option) http.Handler {
 	s := &server{cfg: cfg, store: store, logger: slog.Default(), pickFolder: nativeFolderPicker,
 		installDirs: cloneHeroInstallDirs, joins: newJoinStore(),
-		spotify: spotify.NewClient(), matchTurn: make(chan struct{}, 1)}
+		spotify: spotify.NewClient(), matchTurn: make(chan struct{}, 1), scoreDefault: defaultScorePath}
 	for _, opt := range opts {
 		opt(s)
 	}
+	if s.tracker == nil {
+		s.tracker = scorewatch.New(store)
+	}
+	// So that peers get this machine's scores without anyone opening Recent.
+	s.tracker.AfterCheck(s.publishInBackground)
 	return logRequests(s.logger, recoverPanics(s.logger, s.routes()))
 }
 

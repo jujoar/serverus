@@ -8,10 +8,9 @@ import ErrorBanner from '../components/ErrorBanner'
 import Icon from '../components/Icon'
 import AlbumArt from '../components/search/AlbumArt'
 import ChartDetails from '../components/search/ChartDetails'
-import ChartSummary from '../components/search/ChartSummary'
 import InstrumentBadges from '../components/search/InstrumentBadges'
 import ManualLink from '../components/search/ManualLink'
-import { formatDuration } from '../components/search/chart'
+import SongDetail from '../components/song/SongDetail'
 import TransferStatus from '../components/TransferStatus'
 import { isActive, jobPhase, useCancelDownload } from '../hooks/useDownloads'
 import { songKey } from '../hooks/player'
@@ -31,7 +30,7 @@ function Cover({ song }: { song: SearchResult }) {
     )
   }
   if (local) return <CoverButton art={song.album_art_url} item={{ key: songKey(local), title, artist, source: songAudio(local) }} />
-  return <span className="size-16 shrink-0 self-start sm:size-20"><AlbumArt url={song.album_art_url} /></span>
+  return <span className="size-16 shrink-0 sm:size-20"><AlbumArt url={song.album_art_url} /></span>
 }
 
 /** A name that searches for more by it. */
@@ -66,7 +65,6 @@ export default function SearchCard({ song, isAdmin, job, refresh, picked, onPick
   const card = useRef<HTMLLIElement>(null)
   const panel = useId()
   const meta = [
-    song.duration_ms ? formatDuration(song.duration_ms) : '',
     song.year,
     song.charter && t('song.chartedBy', { charter: song.charter }),
     song.modified_at && t('search.modified', { date: formatDay(song.modified_at) }),
@@ -102,7 +100,7 @@ export default function SearchCard({ song, isAdmin, job, refresh, picked, onPick
     <li ref={card} className="card flex scroll-mb-24 flex-col gap-2 p-3">
       <ErrorBanner message={error} onDismiss={clearError} />
       <ErrorBanner message={cancelling.error} onDismiss={cancelling.dismiss} />
-      <div className="flex flex-wrap items-start gap-x-3 gap-y-2 sm:flex-nowrap">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 sm:flex-nowrap">
         {isAdmin && (
           <Check checked={picked && !manual} disabled={manual} label={t(manual ? 'batch.selectManual' : 'batch.select', title)} onClick={onPick} className="-ml-1 h-11 w-8" />
         )}
@@ -131,7 +129,7 @@ export default function SearchCard({ song, isAdmin, job, refresh, picked, onPick
         </div>
         {/* Under the text when narrow, beside it when there is room. */}
         <div className="basis-full sm:basis-auto">
-          <ChartSummary instruments={song.instruments ?? []} />
+          <SongDetail instruments={song.instruments ?? []} durationMs={song.duration_ms} />
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2">

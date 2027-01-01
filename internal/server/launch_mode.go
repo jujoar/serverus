@@ -6,18 +6,21 @@ import (
 	"slices"
 
 	"serverus/internal/config"
+	"serverus/internal/window"
 )
 
 type launchModeView struct {
 	Mode      string `json:"mode"`
 	Supported bool   `json:"supported"` // only Windows has the app and fullscreen windows
+	// Native is false without the WebView2 Runtime, where those open in a browser.
+	Native bool `json:"native"`
 }
 
 func viewLaunchMode(mode string) launchModeView {
 	if mode == "" {
 		mode = config.LaunchBrowser
 	}
-	return launchModeView{mode, runtime.GOOS == "windows"}
+	return launchModeView{Mode: mode, Supported: runtime.GOOS == "windows", Native: window.Available()}
 }
 
 // getLaunchMode says how Serverus opens on the computer it runs on.

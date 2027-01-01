@@ -17,8 +17,8 @@ func (d *DB) IndexSongs(ctx context.Context, songs []Song) error {
 	const query = `
 		INSERT INTO songs (
 			game_id, title, artist, album, genre, year, charter,
-			file_type, file_path, file_hash, file_size, mod_time, modified_at
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?)
+			file_type, file_path, file_hash, file_size, mod_time, modified_at, duration_ms, chart_tags
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?)
 		ON CONFLICT(game_id, file_path) DO UPDATE SET
 			title = excluded.title,
 			artist = excluded.artist,
@@ -33,13 +33,15 @@ func (d *DB) IndexSongs(ctx context.Context, songs []Song) error {
 				THEN file_hash ELSE '' END,
 			file_size = excluded.file_size,
 			mod_time = excluded.mod_time,
+			duration_ms = excluded.duration_ms,
+			chart_tags = excluded.chart_tags,
 			updated_at = CURRENT_TIMESTAMP`
 
 	return d.inTx(ctx, "index songs", func(tx *sql.Tx) error {
 		for _, s := range songs {
 			if _, err := tx.ExecContext(ctx, query,
 				s.GameID, s.Title, s.Artist, s.Album, s.Genre, s.Year, s.Charter,
-				s.FileType, s.FilePath, s.FileSize, s.ModTime, syncNow(),
+				s.FileType, s.FilePath, s.FileSize, s.ModTime, syncNow(), s.DurationMS, s.ChartTags,
 			); err != nil {
 				return fmt.Errorf("%q: %w", s.FilePath, err)
 			}

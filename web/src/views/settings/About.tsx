@@ -4,6 +4,7 @@ import type { Updates as UpdateState } from '../../hooks/useUpdate'
 import { useVersion } from '../../hooks/useVersion'
 import { t, tValue } from '../../i18n'
 import DeleteMode from './DeleteMode'
+import ScoreData from './ScoreData'
 import Updates from './Updates'
 
 export default function About({ user, updates }: { user: User; updates: UpdateState }) {
@@ -31,6 +32,7 @@ export default function About({ user, updates }: { user: User; updates: UpdateSt
         <>
           <Updates updates={updates} />
           <DeleteMode />
+          <ScoreData />
         </>
       )}
     </>

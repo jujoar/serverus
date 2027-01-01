@@ -78,7 +78,12 @@ func readLimited(path string) ([]byte, error) {
 }
 
 // load reads the notes files of a song folder or .sng package.
-func load(songPath string) (*source, error) {
+func load(songPath string) (*source, error) { return loadWith(songPath, openSng) }
+
+// sngOpener reads the layout of a package; openSng refuses more than others.
+type sngOpener func(io.ReaderAt, int64) (*sngFile, error)
+
+func loadWith(songPath string, open sngOpener) (*source, error) {
 	info, err := os.Stat(songPath)
 	if err != nil {
 		return nil, err
@@ -87,7 +92,7 @@ func load(songPath string) (*source, error) {
 	if info.IsDir() {
 		src, err = loadFolder(songPath)
 	} else if strings.EqualFold(filepath.Ext(songPath), ".sng") {
-		src, err = loadSng(songPath)
+		src, err = loadSng(songPath, open)
 	} else {
 		return nil, fmt.Errorf("%w: not a song folder or .sng", ErrUnsupported)
 	}
@@ -125,7 +130,7 @@ func loadFolder(dir string) (*source, error) {
 	return src, nil
 }
 
-func loadSng(path string) (*source, error) {
+func loadSng(path string, open sngOpener) (*source, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
@@ -135,7 +140,7 @@ func loadSng(path string) (*source, error) {
 	if err != nil {
 		return nil, err
 	}
-	pkg, err := openSng(f, info.Size())
+	pkg, err := open(f, info.Size())
 	if err != nil {
 		return nil, err
 	}

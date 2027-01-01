@@ -62,8 +62,8 @@ func TestOpenWALAndIdempotentMigrations(t *testing.T) {
 	if err := reopened.db.QueryRow(`SELECT COUNT(*) FROM schema_migrations`).Scan(&count); err != nil {
 		t.Fatalf("count schema_migrations failed: %v", err)
 	}
-	if count != 10 {
-		t.Fatalf("expected 10 applied migrations, got %d", count)
+	if count != 14 {
+		t.Fatalf("expected 14 applied migrations, got %d", count)
 	}
 }
 

@@ -2,6 +2,38 @@
 
 Notable changes to Serverus. A version's section becomes its GitHub release notes, which the app also shows as plain text (first 60 lines) under Settings → About: keep each bullet on one line, without tables or code blocks.
 
+## [1.4.0] - 2026-12-31
+
+A native app window, shareable score cards, play history across your devices and richer song details.
+
+**Updating:** from 1.3.0, use **Settings → About**; 1.2.0 and older need one manual install. Update every PC in your network.
+
+### Native App Window
+- **App window** and **Fullscreen** now open in Serverus's own window (Microsoft Edge WebView2), for TVs and handhelds such as the ROG Ally.
+- Switch fullscreen with the header button, also from a gamepad, or with **F11**.
+- Closing the window leaves Serverus in the tray, and starting it again brings the window back.
+- Without the WebView2 Runtime, Serverus opens Edge, Chrome or Brave instead.
+- If you used these modes before, sign in once in the new window.
+
+### Score Cards
+- **Score card** on any library song makes a picture in 9:16, 1:1 or 16:9, in four styles.
+- Scores come from Clone Hero's `scoredata.bin` on the Serverus PC, which is never changed.
+- You can also type a score, or leave it out for a showcase card.
+- Download the PNG; **Copy** and **Share** need Serverus opened on its own PC or over HTTPS, and a browser that supports them.
+- New **Recently played** and **Scored** filters in the Library.
+
+### Recent Plays Across Devices
+- Songs appear on **Recent** from Clone Hero's score file or `currentsong.txt`, so Export Current Song is optional.
+- Plays sync between your PCs, including a read-only mirror's own; pick one device or all of them.
+- See the **Last 24 hours** or **All history**: the last day is always kept, plus the newest 500 older plays per device.
+- Recent rows offer **Score card**, and for admins **Generate difficulties**, **Edit** and **Delete**.
+
+### Song Details & Missing Difficulties
+- Search, Library and Recent show instrument intensity, `E`/`M`/`H`/`X` difficulties and duration alike.
+- Clone Hero color tags no longer show in song names, and covers line up across cards.
+- **Generate difficulties** (admins) appears only on songs missing Hard, Medium or Easy on 5-fret Guitar or Bass.
+- The **Missing difficulties** filter lists those songs, and **Generate all missing** fills them in.
+
 ## [1.3.0] - 2026-12-31
 
 Auto-update, safer deletions, more ways to get songs and tools to keep the library clean.

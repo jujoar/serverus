@@ -4,10 +4,11 @@ import doctor from './ja/doctor'
 import library from './ja/library'
 import maintenance from './ja/maintenance'
 import manage from './ja/manage'
+import scores from './ja/scores'
 import setup from './ja/setup'
 import shell from './ja/shell'
 import sources from './ja/sources'
 import transfer from './ja/transfer'
 
-const ja: Dictionary = { ...common, ...shell, ...library, ...manage, ...setup, ...maintenance, ...transfer, ...sources, ...doctor }
+const ja: Dictionary = { ...common, ...shell, ...library, ...manage, ...setup, ...maintenance, ...transfer, ...sources, ...doctor, ...scores }
 export default ja

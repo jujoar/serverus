@@ -9,7 +9,6 @@ import (
 	"io/fs"
 	"net/http"
 	"os"
-	"strconv"
 	"strings"
 
 	"serverus/internal/config"
@@ -17,6 +16,7 @@ import (
 	"serverus/internal/diskspace"
 	"serverus/internal/downcharter"
 	"serverus/internal/downloader"
+	"serverus/internal/media"
 	"serverus/internal/scanner"
 )
 
@@ -28,38 +28,6 @@ const (
 // readOnly reports whether this node mirrors its peers, so it must not edit songs.
 func (s *server) readOnly() bool { return s.cfg.Live().SyncMode == config.SyncReadOnly }
 
-// downchartSong resolves {id} to a song and its path on disk, writing the error
-// response on failure.
-func (s *server) downchartSong(w http.ResponseWriter, r *http.Request) (song db.Song, root, full string, ok bool) {
-	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid song id")
-		return
-	}
-	song, found, err := s.store.GetSong(r.Context(), id)
-	if err != nil {
-		internalError(w, err)
-		return
-	}
-	root = s.songsDirs()[song.GameID]
-	if !found || root == "" || !s.cfg.Mode.IsActiveNode() {
-		writeError(w, http.StatusNotFound, "song not found")
-		return
-	}
-	full, info, err := resolve(root, song.FilePath)
-	switch {
-	case errors.Is(err, errUnsafePath):
-		writeError(w, http.StatusBadRequest, "unsafe song path")
-	case errors.Is(err, fs.ErrNotExist) || (err == nil && info.IsDir() != (song.FileType == "folder")):
-		writeError(w, http.StatusConflict, "song changed on disk, rescan first")
-	case err != nil:
-		internalError(w, err)
-	default:
-		return song, root, full, true
-	}
-	return
-}
-
 // isFileError separates a failing disk from a chart the downcharter cannot handle.
 func isFileError(err error) bool {
 	var path *fs.PathError
@@ -69,7 +37,9 @@ func isFileError(err error) bool {
 
 // inspectDownchart reports the existing and missing difficulties of a song.
 func (s *server) inspectDownchart(w http.ResponseWriter, r *http.Request) {
-	song, _, full, ok := s.downchartSong(w, r)
+	release := media.Shared()
+	defer release()
+	_, song, full, ok := s.librarySong(w, r)
 	if !ok {
 		return
 	}
@@ -102,10 +72,11 @@ type generatedLevel struct {
 }
 
 // generateDownchart writes the requested missing difficulties, all of them if
-// none are named, and re-indexes the song so that peers fetch it.
+// none are named, and re-indexes the song so that peers fetch it. The answer
+// holds the song as it is now listed.
 func (s *server) generateDownchart(w http.ResponseWriter, r *http.Request) {
 	if s.readOnly() {
-		writeError(w, http.StatusForbidden, readOnlyDownchart)
+		writeErrorCode(w, http.StatusForbidden, "read_only_node", readOnlyDownchart)
 		return
 	}
 	var body struct {
@@ -122,7 +93,7 @@ func (s *server) generateDownchart(w http.ResponseWriter, r *http.Request) {
 	}
 	// Held to the end: no scan, deletion or peer sync may move the song meanwhile.
 	defer scanner.Lock()()
-	song, root, full, ok := s.downchartSong(w, r)
+	root, song, full, ok := s.librarySong(w, r)
 	if !ok {
 		return
 	}
@@ -132,7 +103,8 @@ func (s *server) generateDownchart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if body.FileHash != "" && body.FileHash != current.FileHash {
-		writeError(w, http.StatusConflict, "song changed since it was analyzed; rescan, then try again")
+		writeErrorCode(w, http.StatusConflict, "song_changed",
+			"song changed since it was analyzed; rescan, then try again")
 		return
 	}
 	result, err := downcharter.Generate(full, want)
@@ -141,7 +113,45 @@ func (s *server) generateDownchart(w http.ResponseWriter, r *http.Request) {
 		internalError(w, err)
 		return
 	case err != nil: // nothing was written
-		writeError(w, http.StatusUnprocessableEntity, err.Error())
+		writeErrorCode(w, http.StatusUnprocessableEntity, "downchart_unsupported", err.Error())
+		return
+	}
+	ctx := context.WithoutCancel(r.Context())
+	if len(result.Changes) == 0 {
+		// A song changed by hand is listed as it is, so that it is not offered again.
+		if current.FileHash != song.FileHash {
+			if err := s.store.UpsertSong(ctx, current); err != nil {
+				internalError(w, err)
+				return
+			}
+			s.triggerSync()
+		}
+		writeErrorCode(w, http.StatusConflict, "downchart_complete", "the song has no difficulties to generate")
+		return
+	}
+	updated, err := s.commitDownchart(ctx, song, root, full, result)
+	var link *os.LinkError
+	switch {
+	case diskspace.IsDiskFull(err):
+		writeErrorCode(w, http.StatusInsufficientStorage, "downchart_disk_full", err.Error())
+		return
+	case errors.As(err, &link):
+		s.logger.Warn("downchart could not replace the song", "song_id", song.ID, "err", err)
+		writeErrorCode(w, http.StatusConflict, "song_in_use", songInUse)
+		return
+	case err != nil:
+		internalError(w, err)
+		return
+	}
+	s.logger.Info("difficulties generated", "game_id", song.GameID, "song_id", song.ID,
+		"added", downloader.Summarize(result.Changes))
+	s.triggerSync()
+
+	updated.ID = song.ID
+	listed := listedSong(updated)
+	plain(&listed.Title, &listed.Artist, &listed.Album, &listed.Charter)
+	if _, err := s.describeCharts(ctx, root, []db.Song{updated}, []*manifestSong{&listed}); err != nil {
+		internalError(w, err)
 		return
 	}
 	generated := []generatedLevel{}
@@ -150,27 +160,8 @@ func (s *server) generateDownchart(w http.ResponseWriter, r *http.Request) {
 			generated = append(generated, generatedLevel{c.Name, n})
 		}
 	}
-	if len(result.Changes) > 0 {
-		current, err = s.commitDownchart(context.WithoutCancel(r.Context()), song, root, full, result)
-		var link *os.LinkError
-		switch {
-		case diskspace.IsDiskFull(err):
-			writeError(w, http.StatusInsufficientStorage, err.Error())
-			return
-		case errors.As(err, &link):
-			s.logger.Warn("downchart could not replace the song", "song_id", song.ID, "err", err)
-			writeError(w, http.StatusConflict, songInUse)
-			return
-		case err != nil:
-			internalError(w, err)
-			return
-		}
-		s.logger.Info("difficulties generated", "game_id", song.GameID, "song_id", song.ID,
-			"added", downloader.Summarize(result.Changes))
-		s.triggerSync()
-	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"song_id": song.ID, "file_hash": current.FileHash, "generated": generated,
+		"song_id": song.ID, "file_hash": updated.FileHash, "generated": generated, "song": listed,
 	})
 }
 
@@ -198,7 +189,11 @@ func (s *server) commitDownchart(ctx context.Context, song db.Song, root, full s
 	if err != nil {
 		return song, err
 	}
-	updated, err := song, staged.Commit()
+	// Waits for a player or a survey reading the song, which Windows would not replace.
+	release := media.Exclusive()
+	err = staged.Commit()
+	release()
+	updated := song
 	if err == nil {
 		updated, err = scanner.ScanOne(song.GameID, os.DirFS(root), song.FilePath, song.FileType == "folder")
 	}

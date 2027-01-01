@@ -29,7 +29,7 @@ func (f *launchFlags) register(fs *flag.FlagSet) {
 	fs.BoolVar(&f.noBrowser, "no-browser", false,
 		"do not open the browser on startup; wins over -app and -kiosk")
 	fs.BoolVar(&f.app, "app", false,
-		"open in a window without tabs or address bar (Edge, Chrome or Brave on Windows)")
+		"open in Serverus's own window (Edge, Chrome or Brave without the WebView2 Runtime)")
 	fs.BoolVar(&f.kiosk, "kiosk", false,
 		"like -app, but fullscreen (F11 leaves it); wins over -app")
 }

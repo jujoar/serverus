@@ -32,6 +32,11 @@ func Generate(songPath string, want []Level) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
+	return src.generate(songPath, want)
+}
+
+// generate is Generate for notes files already read.
+func (src *source) generate(songPath string, want []Level) (*Result, error) {
 	r := &Result{Kind: src.kind, path: songPath}
 	for _, f := range src.files {
 		out, counts, err := rewrite(f.name, f.data, src.opts, want)

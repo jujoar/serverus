@@ -34,6 +34,9 @@ type Options struct {
 	Exe     string
 	Args    []string // the flags to start the new version with
 	Quit    func()   // shuts Serverus down, so that Relaunch can start it again
+	// Restore gives more flags for the new version, which bring back what the
+	// restart closes. It is read just before that; nil: none.
+	Restore func() []string
 
 	Endpoint  string
 	Client    *http.Client
@@ -66,9 +69,10 @@ type Service struct {
 	etag     string
 	jobs     sync.WaitGroup
 
-	mu       sync.Mutex // guards status and relaunch
+	mu       sync.Mutex // guards status, relaunch and restore
 	status   Status
 	relaunch bool
+	restore  []string // what Options.Restore gave
 }
 
 // New returns a Service whose installations stop with ctx.

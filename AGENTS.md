@@ -1,7 +1,7 @@
 # AGENTS.md — Serverus
 
 ## Status
-**v1.3.0 complete** (v1.0: Phases 1–4 plus the downcharter from Phase 5; v1.1 to v1.3: see the Future Roadmap), pending a manual pass with a real screen reader and a physical Xbox pad. Planned work is in the Future Roadmap below. Releases follow the Release Checklist below, with notes taken from `CHANGELOG.md`. Build them with `scripts/build.ps1` (which also writes `dist/SHA256SUMS.txt`); icons, installer images, the social preview and Windows metadata come from `scripts/genassets`.
+**v1.4.0 complete** (v1.0: Phases 1–4 plus the downcharter from Phase 5; v1.1 to v1.4: see the Future Roadmap), pending a manual pass with a real screen reader and a physical Xbox pad, and the "Still to check" items under v1.4.0. **v1.5.0** is next. Planned work is in the Future Roadmap below. Releases follow the Release Checklist below, with notes taken from `CHANGELOG.md`. Build them with `scripts/build.ps1` (which also writes `dist/SHA256SUMS.txt`); icons, installer images, the social preview and Windows metadata come from `scripts/genassets`.
 
 ## Project Vision
 **Serverus** is a self-hosted, single-binary platform (*source of truth*) to manage, request, and synchronize rhythm game song libraries across multiple devices.
@@ -13,12 +13,15 @@
 - **Prerequisite Recommendation:** Recommend installing and launching Clone Hero at least once before running Serverus so the game generates its configuration (`settings.ini`) and data directories for automatic detection.
 - **Zero-config Setup Wizard:** Configuration is stored in `config.json` (with optional `.env`/env overrides for development).
   - If `config.json` is missing (`mode: "unconfigured"`), launching Serverus starts a local HTTP server and opens it in the default browser (`--no-browser` to skip), letting the user **Create Network** (new network, first admin, Join Code) or **Join Network** (paste a Join Code), then pick from auto-detected Clone Hero song folders (reading `settings.ini`, Windows Registry, `PlayerData\Songs`, and standard `Documents` paths) or browse via the modern native OS Explorer folder picker (`IFileOpenDialog` / `FOS_PICKFOLDERS` on Windows).
-  - Each node chooses its own `sync_mode`: `read_write` (default; publishes and receives changes) or `read_only` (mirror; receives changes and never publishes its own).
+  - Each node chooses its own `sync_mode`: `read_write` (default; publishes and receives changes) or `read_only` (mirror; receives changes and never publishes its own, apart from the play history of that PC).
   - Peers are found by LAN auto-discovery or added manually by address (VPN / NordVPN Meshnet). Joining works online, or offline by pre-linking so the node syncs when a peer becomes reachable.
   - Once configured, subsequent launches start directly in the saved mode.
 - **Background App (Windows):** Release builds use the GUI subsystem, so no terminal window ever opens; a system tray icon opens the app, opens the log or quits. Child processes must be started without a console (`noConsole` in `internal/server`). Logs go to a rotating `serverus.log` (`--log-stderr` also prints them).
-- **Launch Modes (Windows):** `--app` opens Serverus in a window without tabs or address bar, and `--kiosk` fullscreen (`--app=<url> --start-fullscreen`; F11 leaves it). `--kiosk` wins over `--app`, and `--no-browser` wins over both at startup. The mode can also be saved per PC in Settings (see v1.2); `--app`, `--kiosk` and `--no-browser` take precedence over it. The tray's "Open Serverus" and a second launch use their own process's flags, else the saved mode. The browser is the first of Edge, Chrome or Brave found (`ProgramFiles`, `ProgramFiles(x86)`, `LOCALAPPDATA`, then `PATH`), else the default browser with a warning in the log.
-  - Both modes allow audio to start without a click (`--autoplay-policy=no-user-gesture-required`) and use their own profile, `%LOCALAPPDATA%\Serverus\browser-profile`, so a running everyday browser cannot swallow the switches and the login persists (users sign in there once). Fullscreen belongs to the browser process: close the Serverus window before switching between `--app` and `--kiosk`.
+- **Launch Modes (Windows):** Browser tab (default), App window or Fullscreen. App window (`--app`) and Fullscreen (`--kiosk`) are Serverus's own native window. `--kiosk` wins over `--app`, and `--no-browser` wins over both at startup (nothing is opened until the tray or a second launch asks). The mode can also be saved per PC in Settings (see v1.2); `--app`, `--kiosk` and `--no-browser` take precedence over it. The tray's "Open Serverus" uses its own process's flags, else the saved mode; a second launch hands over to the running instance, which opens its window in the mode the second launch named, else its own.
+  - **Native window** (`internal/window`): Microsoft Edge WebView2 through plain Win32 and COM calls from Go, with no cgo, no dependency and no `WebView2Loader.dll`: the installed runtime is found in the registry and started through `CreateWebViewEnvironmentWithOptionsInternal` of its own `EmbeddedBrowserWebView.dll`, which is not a documented API. It loads `http://127.0.0.1:<port>` from its own profile, `%LOCALAPPDATA%\Serverus\webview2` (login, UI scale and `window.json`, the window's position), and allows audio without a click. It has no address bar: other sites open in the default browser, and other navigations are refused.
+  - **Fullscreen** is borderless Win32 fullscreen, from the header button or F11. The page asks over `window.chrome.webview` (`web/src/hooks/useFullscreen.ts`), since the Fullscreen API refuses a gamepad press.
+  - **Lifecycle:** closing the window ends WebView2 and leaves Serverus in the tray; quitting and updating wait for the browser process to end. Page focus, which the gamepad needs, is only taken while the window is in the foreground. An update that closes the window reopens it (`-reopen-window`).
+  - **Fallback:** without the WebView2 Runtime, or if the window cannot be made, both modes open in Edge, Chrome or Brave (`--app=<url>`, plus `--start-fullscreen`; the first found in `ProgramFiles`, `ProgramFiles(x86)`, `LOCALAPPDATA`, then `PATH`), else in the default browser, with a warning in the log. That uses `%LOCALAPPDATA%\Serverus\browser-profile` and the autoplay switch; there, close the window before switching between the two modes. A second launch that cannot reach the running instance opens this way too.
   - `--kiosk` is not Chromium's `--kiosk`, which leaves no way out without Alt+F4 and is documented as InPrivate in Edge.
 - **Data Directory (Windows):** An installed copy (marked by `installed.ini`) or one in a read-only folder uses `%LOCALAPPDATA%\Serverus`, per user; a portable copy uses the folder it is started from.
 - **Same-Machine Optimization:** A node running on the PC used to play points its `clone-hero` songs directory directly at the game's `Songs` folder, so no second copy of the library is needed.
@@ -29,6 +32,7 @@
 - **Backend & Sync Client (Go 1.26+):**
   - Standard library first: `net/http` (using Go 1.22+ method/path routing), `crypto/sha256`, `encoding/json`, `embed`, `log/slog`, `testing`.
   - Database: SQLite via pure-Go driver `modernc.org/sqlite` (no CGO/C++ compiler required on Windows).
+  - Windows integration (tray, Recycle Bin, the WebView2 window) is hand-written on `syscall`: no cgo and no wrapper libraries.
 - **Frontend (`web/`):** React + Vite + TypeScript + Tailwind CSS (mobile-first PWA + keyboard/Xbox gamepad navigation via browser Gamepad API for handheld PCs, plus local `/setup` and client status views), built into static files and embedded into the Go binary for release builds.
 
 ---
@@ -63,6 +67,9 @@
    - Update the Roadmap section in this file whenever a phase is completed.
 9. **Credits Maintenance:**
    - Whenever a new community source, spreadsheet catalog or MIT reference project is integrated, update the **Credits & Inspirations** section of `README.md` in the same release, plus `NOTICE`/`LICENSE` if its license requires it.
+10. **Canonical Song Details:**
+   - All song-list views (Search, Library, Recent, and future views like Setlists or YARG) MUST use the canonical song detail component (`web/src/components/song/SongDetail.tsx`), showing instrument intensities, `E/M/H/X` difficulties and duration, beside metadata with Clone Hero rich text stripped. Do not build a second variant.
+   - "Generate difficulties" (`GenerateButton`) is rendered only for an admin and only when the server says `needs_downchart`; never a disabled placeholder. The browser never decides eligibility itself.
 
 ---
 
@@ -71,7 +78,7 @@
 - [x] **Phase 2 (Providers & Download Queue):** `SongProvider` interface, `EnchorProvider` (`enchor.us`), search endpoint, async goroutine download worker with SQLite queue and progress reporting, song file download endpoint for clients, plus structured logging (`log/slog`) with rotating file output and HTTP/worker panic recovery.
 - [x] **Phase 3 (Users, Mobile Web App & Setup Wizard):** Migration `002` for `users` (`admin` / `user`), `song_requests` (`pending` / `approved` / `denied`), and `play_history` (`game_id`, `song_id`, `device_name`, `played_at`). First `admin` created in `/setup` with Clone Hero auto-detection (`settings.ini`, Windows Registry, `PlayerData\Songs`, `Documents` paths, recommending installing/running the game first) and modern native Windows Explorer folder picker (`IFileOpenDialog` / `FOS_PICKFOLDERS`). `user` can browse, search, view recently played, and submit song requests; `admin` can approve/deny requests (enqueuing downloads), download directly, delete songs (disk + DB, including from recently played), trigger rescans, and manage users. Visitors can self-register an account request, which an `admin` approves (optionally overriding the requested role) or denies. Add `POST/GET /api/games/{gameId}/plays` and local `currentsong.txt` watcher for Server + Local Play mode. Decoupled, theme-tokenized React + Vite + Tailwind UI (`web/`) covering `/setup`, mobile song browser/requests, recently played by device, admin moderation, download queue status, and Xbox gamepad navigation (`navigator.getGamepads()`: D-pad/stick focus, `A` confirm, `B` back, `LB`/`RB` tabs, `X` quick delete with confirmation, contextual button-hint footer when a gamepad is active).
 - [x] **Phase 4 (Decentralized Mesh P2P, Reliability & Single-Binary Build):**
-  - **Equal peer nodes:** no master server. Each node has its own `sync_mode`, `read_write` (default) or `read_only` (mirror: receives changes, never publishes its own), clearly explained in the UI. Nodes join with a shared **Join Code** (`network_id` + `network_key`); all peer-to-peer requests are HMAC-signed.
+  - **Equal peer nodes:** no master server. Each node has its own `sync_mode`, `read_write` (default) or `read_only` (mirror: receives changes, never publishes its own, apart from the play history of that PC since v1.4), clearly explained in the UI. Nodes join with a shared **Join Code** (`network_id` + `network_key`); all peer-to-peer requests are HMAC-signed.
   - **Discovery:** LAN UDP auto-discovery plus manual peer addresses for VPN/internet (NordVPN Meshnet), supporting both online join and offline pre-linking.
   - **Full cluster sync:** UUID `sync_id` + `updated_at` + `tombstones` for songs, users, requests, play history, and internal in-app notifications. Song files are transferred with SHA-256 verification; matching songs are not downloaded again.
   - **Deletion propagation** (including manual folder/file deletes in OS Explorer) with a **bulk-delete safety brake:** if >= 5 songs disappear in a single scan/batch, pause propagation and prompt the admin in the UI to confirm or to restore from peers.
@@ -153,6 +160,14 @@
   - **Rename and move** (`POST .../songs/{songId}/move`, `internal/songpath`): folders only, inside `Songs/`. Characters Windows refuses are replaced; traversal, an existing target and moving into another song are refused.
   - **Sync:** a move leaves a tombstone for the old path only. A peer that sees the same hash at a new path renames its copy (`internal/syncer/moves.go`), with no download, bin or bulk-delete pause; an older peer deletes and downloads it again. Peers still pause 5 or more deletions for an admin.
 
+### Versioning (SemVer 2.0.0)
+Versions are `MAJOR.MINOR.PATCH`, tagged `vX.Y.Z`:
+- **MAJOR:** breaking changes.
+- **MINOR:** new features that stay backwards compatible, developed on a `release/vX.Y` branch.
+- **PATCH:** hotfixes only, branched from `main` and merged back into it, with no new features.
+
+A published tag is never moved or reused: a bad release is fixed by a newer version.
+
 ### Release Checklist
 1. **Changelog:** add a `## [x.y.z] - date` section to `CHANGELOG.md`. It becomes the GitHub release notes and the in-app "What's New", which shows plain text and only the first 60 lines: one line per bullet, no tables or code blocks.
 2. **Version:** bump `scripts/genassets/main.go` (both forms, then `go run ./scripts/genassets`), `scripts/build.ps1`, `scripts/installer.iss`, `web/package.json` (and its lock file), `internal/version/version.go` (the version the app reports and compares; its test checks that the others agree) and `README.md`.
@@ -162,23 +177,37 @@
 
 `scripts/release-notes.ps1` takes the section matching the version, or else groups the commit subjects since the previous release tag (`feat`, `fix`, others; merges left out), then adds the download list and one `Full Changelog` link. It needs the full history and the tags (`fetch-depth: 0`).
 
-### v1.4 — Setlists, Launcher, YARG & Score Cards
-- **Native Clone Hero Setlists:** read and write the game's setlist format (header `EA EC 33 01`).
-- **Game Launcher & Global Hotkey (opt-in):** start Clone Hero or YARG. Admin-only, off by default and safe to expose on a LAN.
-- **Full YARG Support:** after dedicated research into YARG.
-- **Shareable Score Cards (zero-mod):** Turn Clone Hero local scores and session results into crisp, studio-styled images for Discord, WhatsApp and social media. Clone Hero score files are only ever read, never modified.
-  - **Access & Roles:** Every authenticated user, `user` and `admin` alike (not admin-only), so any player can celebrate and share a score after playing. Entry points are the Recent and Library views.
-  - **Data Ingestion (Zero-Mod Core, Mod-Ready Schema):**
-    - Read `scoredata.bin` (high score, accuracy %, stars, instrument, difficulty, modifiers) and `profiles.ini` (real player profile names), matching chart MD5 hashes against the Serverus library for song metadata and album art.
-    - Support local party sessions of 1–4 players, entered in the app, and cross-node mesh leaderboards.
-    - Keep the ingestion schema mod-ready (`POST /api/scores/ingest`) for a future companion mod's per-match telemetry: notes hit/missed, best streak, average multiplier and overstrums.
-  - **Live Preview & Custom Fields:**
-    - Preview the rendered card before generating, exporting or sharing it.
-    - Toggle what it shows: album art, title/artist/charter, player names, score, accuracy %, difficulty/instrument, stars/Full Combo badge, performance breakdown and best streak (when telemetry exists), modifiers, date/node branding.
-  - **Client-Side PNG Export (no Go dependencies):**
-    - High-resolution PNG drawn in the browser (Canvas/SVG), with one-tap **Download PNG**, **Copy Image** and mobile sharing (`navigator.share`).
-    - Aspect ratios: Stories 9:16 (`1080×1920`), Square 1:1 (`1080×1080`) and Landscape 16:9 (`1200×675`).
-    - Selectable art templates combining the Serverus and Clone Hero / Guitar Hero identity (5-fret palette, Serverus mark): *Arcade Neon Leaderboard*, *Stage Telemetry* (homage to the Clone Hero results screen), *Serverus Signature* and *Gig Ticket / Rock Poster*.
+### v1.4.0 — Score Cards & Native Window (complete, version 1.4.0)
+- [x] **Phase 1: Shareable Score Cards (done):** With the Go standard library and browser Canvas 2D only.
+  - **Score reader** (`internal/scores`): Clone Hero v1 `scoredata.bin`, version `20211009`; any other version is reported, not guessed. Read-only and never locked against the game: opened with read, write and delete sharing, only after a `stat`, and cached until the file changes. Bytes after the declared records are stale and ignored. Default path `%USERPROFILE%\AppData\LocalLow\srylain Inc_\Clone Hero\scoredata.bin`; admins can set another per node (`GET`/`PATCH /api/node/score-data`, `score_data_path` in `config.json`, not synced): a full, local path to a file of that name.
+  - **Matching:** a record's key is the MD5 of `notes.chart`/`notes.mid`, also inside `.sng`. It is computed only for the songs asked for and cached in SQLite (`012_chart_hashes.sql`), so scans are unchanged.
+  - **Endpoints** (any signed-in user): `GET /api/games/{gameId}/songs/{songId}/scores` and `GET .../scores?ids=` (1–25, for the Library's badges). Scores belong to the node and do not sync.
+  - **Score Card Studio** (`web/src/scorecard/`, `web/src/views/scorecard/`): `Score card` on every Library row. A recorded or a typed score, or no score at all (showcase); 9:16, 1:1 and 16:9; four styles taken from the theme tokens; download, copy (localhost or HTTPS only) and share.
+  - **Still to check:** against a real `scoredata.bin` and the game's own hashes, above all the instrument codes past guitar, bass and rhythm, and the hash of an `.sng`.
+- [x] **Phase 1B: Recently played and handheld fixes (done):**
+  - **Tracking** (`internal/scorewatch`): `scoredata.bin` has no dates, so it is compared with a snapshot in SQLite (`013_recent_plays.sql`) every 7 s and when the list is opened, opening the file only when its size or time changes. A higher play count, a new chart or a better run is a play, dated by the file's time. The first look at a file, and at another path, only takes the snapshot.
+  - **Library filters:** `All songs`, `Recently played` (`GET /api/games/{gameId}/scores/recent`, newest 50) and `Scored` (`manifest?scored=1`), which also finds songs played before tracking. Songs are hashed as needed, about 1.5 s per request; `pending` counts the rest.
+  - **Recent tab** (`GET /api/games/{gameId}/plays`): the play history, so a play shows without Export Current Song. How score-file plays get there, and what is kept, is in Phase 2C.
+  - **Names** (`internal/richtext`): Clone Hero markup is stripped where the API sends library songs, search results and plays. The catalog and `song.ini` keep it, and the `song.ini` editor shows it.
+- [x] **Phase 2: Native Windows app window (done):** App window and Fullscreen launch modes in Serverus's own WebView2 window, with the external browser as the fallback. See Launch Modes above; code in `internal/window` and `cmd/serverus/` (`appwindow.go`, `handover*.go`).
+  - **Still to check:** by hand, with a physical Xbox pad on a handheld (focus on open and on return from a game), F11 on a real keyboard, bringing the window forward from Steam or Armoury Crate, and an update from a published release in both installed and portable mode.
+- [x] **Phase 2B: Rich song details everywhere and missing difficulties (done):** With the Go standard library only.
+  - **Details:** scans read `song_length` and the `diff_*` ratings from `song.ini` and `.sng` metadata (`014_song_charts.sql`). Which difficulties are charted is read from `notes.chart`/`notes.mid` only for the songs a response lists, about 1.5 s per request (`charts_pending` counts the rest), and cached in `chart_surveys` by the song's size, time and `downcharter.SurveyVersion`. Library, Recent and `GET .../plays` return `duration_ms`, `instruments` and `needs_downchart`.
+  - **Eligibility:** `downcharter.Survey` runs the generator itself without writing, so `needs_downchart` and generation cannot disagree: 5-fret Guitar and Bass, in folders and in `.sng` files the downcharter can rewrite safely. It is always false on a read-only node.
+  - **Generate** (admins): `GET`/`POST /api/games/{gameId}/songs/{songId}/downchart` previews and generates (they replace `/api/songs/{id}/downchart`). It answers `downchart_complete` when there is nothing to add, refuses a read-only node, and re-indexes at once, so peers take the new chart at their next sync.
+  - **UI:** a `Missing difficulties` Library filter (`manifest?missing=1`, admins on a read/write node) with `Generate all missing`, which the browser runs one song at a time.
+- [x] **Phase 2C: Multi-device Recent (done):** With the Go standard library only.
+  - **Sync** (`internal/server/publish_plays.go`, `internal/db/publish_plays.go`): each score-file play is written into `play_history`, which already syncs, with `device_id` (the node ID), the run as JSON and `new_best` (`015_play_devices.sql`). The score watcher does it in the background. A `currentsong.txt` report from the same device up to 15 minutes before (or 1 minute after) takes the score instead of a second row (`merge_plays.go`); another device's report is never taken, also if both have one name. v1.3 peers ignore the new fields; merging only fills blanks, so a relay through one loses nothing. From a `read_only` peer only the plays with its own `device_id` are merged (`internal/syncer/peers.go`): never its songs' changes, deletions or other records. Its plays from before v1.4 have no ID, so they stay on it.
+  - **Retention:** every play of the last 24 hours stays; of the older ones, the newest 500 per device (`play_history`, also after a merge) and 500 in the `recent_plays` log.
+  - **API:** `?device=` (a key from `devices`, or a name), `?hours=` and `?limit=` (default 50); `total` counts what the filters leave.
+  - **UI:** device selector, *Last 24 hours* (default) or *All history*, and rows with the Library's actions (`SongActions.tsx`): Score card (with that play's run), Generate difficulties, Edit and Delete.
+  - **Still to check:** two real PCs with real score files, and a physical Xbox pad.
+- **Score card ideas not in Phase 1 (unscheduled):** player names from `profiles.ini`; party sessions of 1–4 players; cross-node leaderboards; a mod-ready `POST /api/scores/ingest` for per-match telemetry (notes hit and missed, streak, multiplier, overstrums); more art templates (*Arcade Neon Leaderboard*, *Stage Telemetry*, *Serverus Signature*, *Gig Ticket / Rock Poster*).
+
+### v1.5.0 — YARG, Setlists & Launcher (next minor release)
+- [ ] **Phase 1: YARG research (research only, before implementing):** songs folder, profiles, scores, setlists/playlists and launcher behavior.
+- [ ] **Phase 2: Native Clone Hero setlists and full YARG support:** read and write the game's setlist format (header `EA EC 33 01`); YARG as Phase 1 finds it.
+- [ ] **Phase 3: Game launcher and global hotkey (opt-in):** start Clone Hero or YARG. Admin-only, off by default and safe to expose on a LAN.
 
 ### v2.0 — Community Catalog & Clone Hero Customization Studio
 - **Spreadsheet-Backed Community Catalog (Zero Go Bloat):** Parse public community spreadsheets covering setlists, performance/music video packs, custom highways (static and animated), venues and fret color profiles. Extract real cell hyperlinks, pack names, notes and credits with pure Go `.xlsx`/HTML parsing, never plain CSV, which strips URLs.

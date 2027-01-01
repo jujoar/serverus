@@ -1,0 +1,32 @@
+import type { Song } from '../../api'
+import { t } from '../../i18n'
+import GenerateButton from './GenerateButton'
+
+interface Props {
+  song: Song
+  isAdmin: boolean
+  onShare: () => void
+  // Editing and deleting, where the list offers them.
+  manage?: {
+    busy: boolean
+    onEdit: () => void
+    onDelete: () => void
+  }
+}
+
+/** What can be done with a library song, alike in every list of them. */
+export default function SongActions({ song, isAdmin, onShare, manage }: Props) {
+  return (
+    <div className="ml-auto flex flex-wrap justify-end gap-2 max-sm:w-full">
+      <button className="btn-secondary px-3 text-sm max-sm:flex-1" data-focusable aria-label={t('scorecard.openFor', { title: song.title })} onClick={onShare}>{t('scorecard.open')}</button>
+      {isAdmin && <GenerateButton song={song} />}
+      {manage && (
+        // Together, so that Delete never wraps to a line of its own.
+        <div className="flex gap-2 max-sm:flex-1">
+          <button className="btn-secondary px-3 text-sm max-sm:flex-1" data-focusable aria-label={t('edit.editNamed', { title: song.title })} disabled={manage.busy} onClick={manage.onEdit}>{t('edit.edit')}</button>
+          <button className="btn-secondary px-3 text-sm text-danger max-sm:flex-1" data-focusable data-quick-delete aria-label={t('action.deleteNamed', { name: song.title })} disabled={manage.busy} onClick={manage.onDelete}>{t('action.delete')}</button>
+        </div>
+      )}
+    </div>
+  )
+}
