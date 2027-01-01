@@ -3,7 +3,7 @@ import type { MeshStatus } from '../api'
 import { useMeshInfo } from '../hooks/useMeshStatus'
 import { t } from '../i18n'
 import JoinRequestsPanel from './network/JoinRequestsPanel'
-import NodeSettingsCard from './network/NodeSettingsCard'
+import JoinCodeCard from './network/JoinCodeCard'
 import PeersPanel from './network/PeersPanel'
 import SyncStatusCard from './network/SyncStatusCard'
 
@@ -29,7 +29,7 @@ export default function NetworkView({ isAdmin, status, statusError, refreshStatu
       )}
       {info?.join_code && (
         <>
-          <NodeSettingsCard info={info} refresh={refresh} />
+          <JoinCodeCard code={info.join_code} network={info.network_name} />
           <PeersPanel info={info} syncing={status?.running ? status.current_peer : undefined} refresh={refresh} />
         </>
       )}

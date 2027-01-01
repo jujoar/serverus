@@ -21,7 +21,7 @@ func TestCopyRequest(t *testing.T) {
 	}{
 		{"copy:https://example.com/a?b=1#c:d", msgCopied, true},
 		{"copy:locked", msgCopyFailed, true},
-		{msgToggle, "", false},
+		{"fullscreen:toggle", "", false},
 		{"", "", false},
 	} {
 		reply, ok := copyRequest(test.message, write)

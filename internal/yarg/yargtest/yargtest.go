@@ -33,6 +33,7 @@ type Record struct {
 	SHA1                  string    // 40 hex digits
 	Name, Artist, Charter string
 	Speed                 float64 // 0 is 1.0
+	BandScore, BandStars  int
 	Scores                []Score
 }
 
@@ -92,8 +93,8 @@ func AddRecord(path string, r Record) {
 		r.Speed = 1
 	}
 	run(path, []statement{{`INSERT INTO GameRecords (Id, Date, SongChecksum, SongName, SongArtist, SongCharter,
-		BandScore, BandStars, SongSpeed) VALUES (?, ?, ?, ?, ?, ?, 0, 0, ?)`,
-		[]any{r.ID, Ticks(r.At), sum, r.Name, r.Artist, r.Charter, r.Speed}}})
+		BandScore, BandStars, SongSpeed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		[]any{r.ID, Ticks(r.At), sum, r.Name, r.Artist, r.Charter, r.BandScore, r.BandStars, r.Speed}}})
 }
 
 // AddScores writes the PlayerScores rows of a record, and their players.

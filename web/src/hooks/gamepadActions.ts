@@ -19,6 +19,14 @@ let left: HTMLElement | undefined
 // How far apart the spans a..b and c..d are; 0 if they overlap.
 const gap = (a: number, b: number, c: number, d: number) => Math.max(0, c - b, a - d)
 
+// How wide a control counts for a move up or down: as its whole row if it is
+// alone there, so that a cover at the left end of one row and a button at the
+// right end of the next are still one below the other.
+function span(el: Element) {
+  const row = el.closest('[data-row]')
+  return (row && stops(row).length === 1 ? row : el).getBoundingClientRect()
+}
+
 /** Moves focus to the closest element in the direction (dx, dy). */
 export function move(dx: number, dy: number) {
   const slider = focused()
@@ -36,6 +44,7 @@ export function move(dx: number, dy: number) {
   // The page's content as a whole, after the skip link: enter it at its top.
   if (current.tagName === 'MAIN') return focus(items.find((el) => current.contains(el)))
   const from = current.getBoundingClientRect()
+  const wide = dy ? span(current) : from
   // A bar fixed to the bottom is the last stop on the way down, not a shortcut.
   const nav = document.querySelector('nav')
   const fixedNav = dy > 0 && nav && !nav.contains(current) && getComputedStyle(nav).position === 'fixed'
@@ -47,7 +56,7 @@ export function move(dx: number, dy: number) {
     const to = el.getBoundingClientRect()
     // The spans along the way (a, b) and across it (c, d).
     const [a0, a1, b0, b1, c0, c1, d0, d1] = dy
-      ? [from.top, from.bottom, to.top, to.bottom, from.left, from.right, to.left, to.right]
+      ? [from.top, from.bottom, to.top, to.bottom, wide.left, wide.right, span(el).left, span(el).right]
       : [from.left, from.right, to.left, to.right, from.top, from.bottom, to.top, to.bottom]
     const ahead = ((b0 + b1 - a0 - a1) / 2) * (dx + dy)
     if (ahead <= 1) continue
@@ -80,6 +89,8 @@ export function activate() {
   el?.click()
 }
 
+const backButton = () => document.querySelector<HTMLButtonElement>('[data-back]')
+
 export function back() {
   const dialog = openDialog()
   if (dialog) return dialog.close()
@@ -90,13 +101,33 @@ export function back() {
     return el.blur()
   }
   // A view opened over the tabs, such as Settings.
-  document.querySelector<HTMLButtonElement>('[data-back]')?.click()
+  backButton()?.click()
 }
 
-/** Clicks the delete button of the focused card; it always asks for confirmation. */
+// The *Target functions say what a button would do now, for the controller bar.
+
+export function activateTarget() {
+  const el = focused()
+  if (!el || el.matches(':disabled, [aria-disabled="true"]')) return null
+  if (el instanceof HTMLSelectElement) return 'change'
+  // A row, a text field or a slider takes no click.
+  return el.matches('button, a[href], input[type="checkbox"], input[type="radio"], input[type="file"]') ? 'select' : null
+}
+
+export function backTarget() {
+  if (openDialog()) return 'close'
+  return focused()?.matches('input, textarea') || backButton()?.checkVisibility() ? 'back' : null
+}
+
+/** The delete or remove button of the focused card. */
+export function quickDeleteTarget() {
+  if (openDialog()) return null
+  return focused()?.closest('li')?.querySelector<HTMLButtonElement>('[data-quick-delete]:not(:disabled)') ?? null
+}
+
+/** Clicks it; it always asks for confirmation. */
 export function quickDelete() {
-  if (openDialog()) return
-  focused()?.closest('li')?.querySelector<HTMLButtonElement>('[data-quick-delete]:not(:disabled)')?.click()
+  quickDeleteTarget()?.click()
 }
 
 // Where Y came from, to go back there.
@@ -108,26 +139,26 @@ export function leaveLayer() {
   beforeLayer = null
 }
 
-/** Goes through the floating layers' controls, and then back. */
-export function visitLayers() {
-  if (openDialog()) return
+// The floating layer Y goes to next, if any, and whether it is the first one.
+function layerStep() {
+  if (openDialog()) return null
   const layers = [...document.querySelectorAll(LAYERS)].filter((layer) => stops(layer).length)
-  const current = focused()
-  const at = layers.findIndex((layer) => layer.contains(current))
-  if (at < 0) {
-    if (!layers.length) return
-    beforeLayer = current
-  }
-  const next = layers[at + 1]
-  focus(next ? stops(next)[0] : beforeLayer?.isConnected ? beforeLayer : stops(document)[0])
+  const at = layers.findIndex((layer) => layer.contains(focused()))
+  if (at < 0 && !layers.length) return null
+  return { next: layers[at + 1], entering: at < 0 }
 }
 
-export function switchTab(step: number) {
-  if (openDialog()) return
-  const tabs = [...document.querySelectorAll<HTMLElement>('[data-tab]')]
-  const current = tabs.findIndex((t) => t.dataset.tab === 'current')
-  if (current < 0) return
-  const next = tabs[(current + step + tabs.length) % tabs.length]
-  next.click()
-  focus(next)
+export function layerTarget() {
+  const step = layerStep()
+  if (!step) return null
+  if (!step.next) return 'return'
+  return step.next.matches('[data-player]') ? 'player' : 'panels'
+}
+
+/** Goes through the floating layers' controls, and then back. */
+export function visitLayers() {
+  const step = layerStep()
+  if (!step) return
+  if (step.entering) beforeLayer = focused()
+  focus(step.next ? stops(step.next)[0] : beforeLayer?.isConnected ? beforeLayer : stops(document)[0])
 }

@@ -55,7 +55,7 @@ func (w *Worker) EnqueueAll(ctx context.Context, jobs []db.Download) ([]db.Downl
 }
 
 func (w *Worker) create(ctx context.Context, d db.Download) (db.Download, error) {
-	d.ID, d.Status, d.Progress, d.ErrorMessage, d.Note = rand.Text(), db.StatusPending, 0, "", ""
+	d.ID, d.Status, d.Progress, d.ErrorMessage, d.Note, d.FilePath = rand.Text(), db.StatusPending, 0, "", "", ""
 	if err := w.store.CreateDownload(ctx, d); err != nil {
 		return db.Download{}, err
 	}

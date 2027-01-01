@@ -31,6 +31,7 @@ type app struct {
 	browse     func(string)     // cleared once used, so a reload opens no new tab
 	updater    *updater.Service // nil if unavailable
 	hotkey     *globalHotkey    // nil without a window of its own
+	restart    func()           // nil if Serverus cannot start itself again
 	// rhythmverse signs its song IDs with the network's key; see SetSecret.
 	rhythmverse *providers.RhythmVerseProvider
 }
@@ -121,7 +122,8 @@ func (a *app) runNode(ctx context.Context, cfg *config.Config) (reload bool, err
 		server.WithConfigPath(a.configPath), server.WithSyncer(sy),
 		server.WithDiscovery(lan), server.WithReload(requestReload),
 		server.WithAccess(port, port80), server.WithUI(web.Dist()), server.WithUpdater(a.updater),
-		server.WithScoreTracker(tracker), server.WithSetlists(lists), server.WithHotkey(hotkey)))
+		server.WithScoreTracker(tracker), server.WithSetlists(lists), server.WithHotkey(hotkey),
+		server.WithRestart(a.restart)))
 	return reloading.Load() && ctx.Err() == nil, err
 }
 

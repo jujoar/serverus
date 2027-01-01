@@ -62,6 +62,7 @@ func (s *server) approveRequest(w http.ResponseWriter, r *http.Request) {
 	download, err := s.worker.Enqueue(ctx, db.Download{
 		GameID: req.GameID, ProviderID: req.ProviderID, ProviderSongID: req.ProviderSongID,
 		Title: req.Title, Artist: req.Artist, Charter: req.Charter, Downchart: body.Downchart,
+		Meta: s.seen.get(req.ProviderID, req.ProviderSongID),
 	})
 	switch {
 	case errors.Is(err, downloader.ErrAlreadyQueued):

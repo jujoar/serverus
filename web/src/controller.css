@@ -1,0 +1,44 @@
+/* The controller's button glyphs, and the room their bar takes at the bottom. */
+
+/* The colors printed on the pads, the same in every theme. Each holds its
+   letter at 4.5:1 or better. */
+:root {
+  --pad-green: #107c10; --pad-red: #c50f1f; --pad-blue: #0b5cd5; --pad-yellow: #f7b500; --pad-pink: #be185d;
+  --pad-ink: #ffffff; --pad-ink-dark: #151515;
+}
+
+.pad-glyph { height: 1.5rem; width: 1.5rem; }
+.pad-body { stroke: var(--text-muted); stroke-width: 1.5; }
+.pad-ink { fill: var(--pad-ink); }
+.pad-line { stroke: var(--pad-ink); }
+.pad-green .pad-body { fill: var(--pad-green); }
+.pad-red .pad-body { fill: var(--pad-red); }
+.pad-blue .pad-body { fill: var(--pad-blue); }
+.pad-pink .pad-body { fill: var(--pad-pink); }
+.pad-yellow .pad-body { fill: var(--pad-yellow); }
+.pad-yellow .pad-ink { fill: var(--pad-ink-dark); }
+/* Uncolored buttons and pills take the theme's own text on its own surface. */
+.pad-neutral .pad-body, .pad-pill .pad-body { fill: var(--bg-elevated); }
+.pad-neutral .pad-ink, .pad-pill .pad-ink { fill: var(--text-primary); }
+.pad-neutral .pad-line { stroke: var(--text-primary); }
+
+/* --controller-bar is the bar's measured height, set while it shows. */
+:root:has([data-controller-bar]) { scroll-padding-bottom: var(--controller-bar, 0px); }
+body:has([data-controller-bar]) {
+  padding-bottom: var(--controller-bar, 0px);
+  & .min-h-dvh { min-height: calc(100dvh - var(--controller-bar, 0px)); }
+  /* Dialogs center and scroll in what the bar leaves. */
+  & dialog.modal { bottom: var(--controller-bar, 0px); max-height: calc(100dvh - 1.5rem - var(--controller-bar, 0px)); }
+  & dialog.popover { max-height: calc(100dvh - 1rem - var(--controller-bar, 0px)); overflow-y: auto; }
+}
+@media (min-width: 40rem) {
+  body:has([data-controller-bar]) dialog.popover { max-height: min(80dvh, calc(100dvh - 4.5rem - var(--controller-bar, 0px))); }
+}
+@media (max-height: 34rem) and (min-width: 34rem) {
+  body:has([data-controller-bar]) dialog.downchart-modal { max-height: calc(100dvh - 0.5rem - var(--controller-bar, 0px)); }
+}
+/* On a phone the tabs sit on the bar, which takes the safe area from them. */
+@media (max-width: 39.999rem) {
+  body:has([data-controller-bar]) nav[data-main-nav] { bottom: var(--controller-bar, 0px); padding-bottom: 0.25rem; }
+  :root:has([data-controller-bar]):has(nav[data-main-nav]) { scroll-padding-bottom: calc(var(--controller-bar, 0px) + 4rem); }
+}

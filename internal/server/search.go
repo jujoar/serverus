@@ -57,6 +57,7 @@ func (s *server) search(w http.ResponseWriter, r *http.Request) {
 		s.searchFailed(w, gameID, primary.ProviderID(), err)
 		return
 	}
+	s.seen.add(page.Results) // so that what is queued from here can be described
 	results, err := s.markOwned(r.Context(), gameID, page.Results)
 	if err != nil {
 		internalError(w, err)

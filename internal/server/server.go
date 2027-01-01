@@ -78,6 +78,10 @@ type server struct {
 
 	launcher *launcher.Launcher // starts the games of this computer
 	hotkey   Hotkey             // nil without a window of its own
+
+	restart    func()      // nil: Serverus cannot restart itself
+	restarting atomic.Bool // a restart has been asked for
+	seen       seenCharts  // what searches told of their charts
 }
 
 // Option adds an optional dependency to the server.

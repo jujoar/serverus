@@ -110,7 +110,7 @@ export default function SetlistSongRow({ item, id, position, count, matching, bu
           <div className="ml-auto flex gap-2">
             {move(-1, position === 1)}
             {move(1, position === count)}
-            <button type="button" className="btn-secondary px-3 text-sm text-danger" data-focusable data-quick-delete aria-label={t('action.removeNamed', { name: title })} aria-disabled={busy || undefined} onClick={() => !busy && edit.onRemove()}>{t('action.remove')}</button>
+            <button type="button" className="btn-secondary px-3 text-sm text-danger" data-focusable data-quick-delete="remove" aria-label={t('action.removeNamed', { name: title })} aria-disabled={busy || undefined} onClick={() => !busy && edit.onRemove()}>{t('action.remove')}</button>
           </div>
         )}
       </div>

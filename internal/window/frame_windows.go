@@ -174,7 +174,6 @@ func (s *session) setFullscreen(on bool) {
 			swpNoMove|swpNoSize|swpNoZOrder|swpNoOwnerZOrder|swpFrameChanged)
 	}
 	s.host.fullscreen.Store(on)
-	s.tellFullscreen()
 }
 
 func (s *session) cover() {

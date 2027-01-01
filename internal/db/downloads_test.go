@@ -173,3 +173,22 @@ func TestDefaultListKeepsEveryActiveDownload(t *testing.T) {
 		t.Errorf("got %d, %v", len(list), err)
 	}
 }
+
+func TestDownloadMetaCarriesToARetry(t *testing.T) {
+	d, ctx := memory(t)
+	for _, dl := range []Download{
+		{ID: "first", GameID: "clone-hero", ProviderID: "p", ProviderSongID: "s", Meta: `{"album":"A"}`},
+		{ID: "retry", GameID: "clone-hero", ProviderID: "p", ProviderSongID: "s"},
+		{ID: "other", GameID: "clone-hero", ProviderID: "p", ProviderSongID: "t"},
+	} {
+		if err := d.CreateDownload(ctx, dl); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for id, want := range map[string]string{"retry": `{"album":"A"}`, "other": ""} {
+		got, found, err := d.GetDownload(ctx, id)
+		if err != nil || !found || got.Meta != want || got.FilePath != "" {
+			t.Errorf("%s: %+v, %v", id, got, err)
+		}
+	}
+}

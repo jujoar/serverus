@@ -37,7 +37,7 @@ export default {
   'setlists.gameRunning': 'Clone Hero est ouvert sur le PC Serverus. Il lit les setlists au démarrage : redémarrez-le pour voir les changements.',
   'setlists.noFolder': 'Aucun dossier Clone Hero trouvé sur le PC Serverus, aucun fichier de setlist n’y est donc écrit. Les setlists restent enregistrées et synchronisées.',
   'setlists.folderUnwritable': 'Impossible d’écrire dans le dossier des setlists du PC Serverus.',
-  'setlists.folderSettings': 'Un admin peut indiquer le dossier dans Paramètres → Nœud et à propos.',
+  'setlists.folderSettings': 'Un admin peut indiquer le dossier dans Réglages → Clone Hero.',
   'setlists.readOnly': 'Ce nœud est en lecture seule : les setlists arrivent d’autres appareils.',
   'setlists.import': 'Importer de Clone Hero ({count})',
   'setlists.imported': 'Setlists importées : {count}.',

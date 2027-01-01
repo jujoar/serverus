@@ -1,7 +1,7 @@
 # AGENTS.md — Serverus
 
 ## Status
-**v1.5.0 complete and published** (v1.0: Phases 1–4 plus the downcharter from Phase 5; v1.1 to v1.5: see the Future Roadmap). On real hardware, only the Auto-Update from 1.3.0 to 1.5.0 on a ROG Ally has been verified so far; the real-game and other real-hardware checks are still open: see the **v1.5.0 validation checklist** below. Also pending: a manual pass with a real screen reader and a physical Xbox pad, and the "Still to check" items under v1.4.0. Planned work is in the Future Roadmap below, including the **Post-v1.5.0 UX/UI Backlog**. Releases follow the Release Checklist below, with notes taken from `CHANGELOG.md`. Build them with `scripts/build.ps1` (which also writes `dist/SHA256SUMS.txt`); icons, installer images, the social preview and Windows metadata come from `scripts/genassets`.
+**v1.6.0 complete** (v1.0: Phases 1–4 plus the downcharter from Phase 5; v1.1 to v1.6: see the Future Roadmap). On real hardware, only the Auto-Update from 1.3.0 to 1.5.0 on a ROG Ally has been verified so far; the real-game and other real-hardware checks are still open: see the **v1.5.0 validation checklist** below. Also pending: a manual pass with a real screen reader and a physical Xbox pad, and the "Still to check" items under v1.4.0. The v1.6.0 checks are the "Still to check" items under v1.6.0. Planned work is in the Future Roadmap below. Releases follow the Release Checklist below, with notes taken from `CHANGELOG.md`. Build them with `scripts/build.ps1` (which also writes `dist/SHA256SUMS.txt`); icons, installer images, the social preview and Windows metadata come from `scripts/genassets`.
 
 ## Project Vision
 **Serverus** is a self-hosted, single-binary platform (*source of truth*) to manage, request, and synchronize rhythm game song libraries across multiple devices.
@@ -19,7 +19,7 @@
 - **Background App (Windows):** Release builds use the GUI subsystem, so no terminal window ever opens; a system tray icon opens the app, opens the log or quits. Child processes must be started without a console (`noConsole` in `internal/server`). Logs go to a rotating `serverus.log` (`--log-stderr` also prints them).
 - **Launch Modes (Windows):** Browser tab (default), App window or Fullscreen. App window (`--app`) and Fullscreen (`--kiosk`) are Serverus's own native window. `--kiosk` wins over `--app`, and `--no-browser` wins over both at startup (nothing is opened until the tray or a second launch asks). The mode can also be saved per PC in Settings (see v1.2); `--app`, `--kiosk` and `--no-browser` take precedence over it. The tray's "Open Serverus" uses its own process's flags, else the saved mode; a second launch hands over to the running instance, which opens its window in the mode the second launch named, else its own.
   - **Native window** (`internal/window`): Microsoft Edge WebView2 through plain Win32 and COM calls from Go, with no cgo, no dependency and no `WebView2Loader.dll`: the installed runtime is found in the registry and started through `CreateWebViewEnvironmentWithOptionsInternal` of its own `EmbeddedBrowserWebView.dll`, which is not a documented API. It loads `http://127.0.0.1:<port>` from its own profile, `%LOCALAPPDATA%\Serverus\webview2` (login, UI scale and `window.json`, the window's position), and allows audio without a click. It has no address bar: other sites open in the default browser, and other navigations are refused.
-  - **Fullscreen** is borderless Win32 fullscreen, from the header button or F11. The page asks over `window.chrome.webview` (`web/src/hooks/useFullscreen.ts`), since the Fullscreen API refuses a gamepad press. Copy buttons ask the same way (`web/src/webview.ts`, `internal/window/clipboard*.go`), since WebView2 never answers the page's own clipboard write after one. A browser allows neither, so there a gamepad shows the address to copy by hand.
+  - **Fullscreen** is borderless Win32 fullscreen, switched with F11 (the header button was removed in v1.6). Copy buttons ask the window over `window.chrome.webview` (`web/src/webview.ts`, `internal/window/clipboard*.go`), since WebView2 never answers the page's own clipboard write after one. A browser allows neither, so there a gamepad shows the address to copy by hand.
   - **Lifecycle:** closing the window ends WebView2 and leaves Serverus in the tray; quitting and updating wait for the browser process to end. Page focus, which the gamepad needs, is only taken while the window is in the foreground. An update that closes the window reopens it (`-reopen-window`).
   - **Fallback:** without the WebView2 Runtime, or if the window cannot be made, both modes open in Edge, Chrome or Brave (`--app=<url>`, plus `--start-fullscreen`; the first found in `ProgramFiles`, `ProgramFiles(x86)`, `LOCALAPPDATA`, then `PATH`), else in the default browser, with a warning in the log. That uses `%LOCALAPPDATA%\Serverus\browser-profile` and the autoplay switch; there, close the window before switching between the two modes. A second launch that cannot reach the running instance opens this way too.
   - `--kiosk` is not Chromium's `--kiosk`, which leaves no way out without Alt+F4 and is documented as InPrivate in Edge.
@@ -76,6 +76,11 @@
    - The web UI has no external links or external browser launches anywhere (no external `<a href>`, `target="_blank"` or `window.open`), so that users are never pulled out of the app or the native WebView2 window.
    - Show a reference as static text. Where the user needs the address, add a **Copy link** button (`CopyButton` with `address`, which shows the address to select by hand if the clipboard is refused).
 
+12. **Score Card Is Phone-Only:**
+   - The score card button is on **Recent** rows only, and only on a phone (`web/src/hooks/usePhone.ts`).
+   - Never in the Serverus WebView2 window, nor with the **TV** UI scale. Else a phone by its browser (`userAgentData.mobile`, or an Android Mobile, iPhone or iPod User-Agent, also on its side) or a viewport narrower than 640px.
+   - So desktops and Windows handhelds (854×480 and up) do not offer it. Do not add another entry point.
+
 ---
 
 ## Roadmap
@@ -125,7 +130,7 @@
   - **Audio preview:** play/pause, stop and volume in a floating bar, one song at a time; no timeline scrubber. A gamepad reaches the bar with `Y`. enchor.us charts are read with HTTP Range and unmasked on the fly, never downloaded whole, start at `preview_start_time` and stop after 30 s (`internal/providers/enchor_preview.go`). Library songs play from folders or `.sng` files (`internal/server/media.go`, `internal/media`, `internal/sng`). Stems stay on separate `<audio>` elements; only the first three stream and the rest are fetched whole, one at a time, because a browser opens only six connections per server (`web/src/hooks/player.ts`).
   - **Windows file locks:** library media is opened anew for every read, and deleting a song waits for reads in progress (`media.Exclusive`), so playback never blocks a delete.
   - **Library:** cover art (`GET /api/games/{gameId}/songs/{songId}/art`) and server-side paging on the manifest (`q`, `page`, `page_size` of 10, 20 or 25; without them the manifest is unpaged).
-  - **Fullscreen:** a header button where the Fullscreen API exists, a `fullscreen` PWA manifest with a `standalone` fallback, and safe-area insets. Below 26rem, `Phone / QR` moves into the account menu to make room.
+  - **Fullscreen:** a header button where the Fullscreen API exists (removed in v1.6), a `fullscreen` PWA manifest with a `standalone` fallback, and safe-area insets. Below 26rem, `Phone / QR` moves into the account menu to make room.
   - **Launch Mode:** admins pick Browser tab, App window or Fullscreen for this PC (`GET`/`PATCH /api/node/launch-mode`, `launch_mode` in `config.json`, not synced).
 
 ### v1.3 (complete, version 1.3.0): Sources, Library Tools & Auto-Update
@@ -147,7 +152,7 @@
   - **Import** (admins): `POST /api/games/{gameId}/library/import`, multipart, up to 20 files, with the `X-Serverus-Upload` header so that another site cannot post it. Charts the library already has (same hash) are not added again; the rest are scanned at once and sync like any song. An update waits for a running import. UI: drop files on Library or Downloads, or `Import files`. A browser opens no file dialog for a gamepad press, so the app says to use touch, mouse or keyboard.
   - **Gamepad:** `Y` goes through what floats over the page: player, import notices, stuck batch bar.
 - **Sources (done, v1.3 Phase 2B):** With the Go standard library only.
-  - **RhythmVerse** (`internal/providers/rhythmverse*.go`): optional, live and off by default; `enchor.us` stays primary and always available. Admins switch it on per node in Settings → Search sources (`GET`/`PATCH /api/node/sources`, `rhythmverse_search` in `config.json`, not synced). A disabled source is refused for search, download, batch and request approval.
+  - **RhythmVerse** (`internal/providers/rhythmverse*.go`): optional, live and off by default; `enchor.us` stays primary and always available. Admins switch it on per node in Settings → Account & Sources (`GET`/`PATCH /api/node/sources`, `rhythmverse_search` in `config.json`, not synced). A disabled source is refused for search, download, batch and request approval.
     - **Endpoint:** unofficial, `POST https://rhythmverse.co/api/all/songfiles/search/live` (form fields; 25 per page; text of at least 3 characters). There is no public contract, and the site's `robots.txt` disallows automated crawling: query it only when a user searches, one page at a time, at least 500 ms apart, with a 10 s timeout. **Never crawl it, cache its catalog or ship a snapshot of it.**
     - **Filters:** the text, difficulty, intensity (its rating minus 1), length and year filters are applied to each page after it arrives. Drum type and chart features other than Vocals are not supported: it is then left out with a warning.
     - **Downloads:** `direct_download` needs a host the Phase 2A resolver can fetch, a Clone Hero or Phase Shift chart and a `.zip` or `.sng` file. Anything else (MEGA, MediaFire, folders, `.rb3con`, `.rar`, `.7z`, Rock Band formats) is manual: the card copies the page's address, batch downloads skip it, and it cannot be downloaded or requested. No third-party audio preview: a row plays only the library's own copy.
@@ -248,27 +253,51 @@ Developed on `release/v1.5`. Research (2026-12-31, from upstream sources): neith
   - **Detection:** Clone Hero from the uninstall registry entries, `Program Files` and `LOCALAPPDATA`. YARG from `%APPDATA%\in.yarg.launcher\settings.json` (read-only), following `yarg_channel` (else Stable, then Nightly); `-download-location` is passed whenever that folder is known.
   - **One instance:** a running game is not started again; its window is brought forward if Windows allows it (`internal/process`).
   - **Hotkey** (`internal/window/hotkey*.go`): `RegisterHotKey` on the window's thread, which works without a window or WebView2. One of five two-modifier shortcuts, applied without a restart; a taken one is reported as `hotkey_conflict`. A press shows the native window (fullscreen in that launch mode; also after `--no-browser`), or, when it is in front, minimizes it and goes back to the window it came from. Without WebView2 it only opens the browser fallback. Released by `Host.Close`.
-  - **UI:** a header button with a running dot, shown only with the launcher on and a game found; below 384px it is in the account menu, and below 448px `Phone / QR` moves there while the button is shown. Settings → Node & About holds both settings.
+  - **UI:** a header button with a running dot, shown only with the launcher on and a game found; below 384px it is in the account menu. `Phone / QR` moves there below 416px while the button is shown, and below 368px otherwise (v1.6). Settings → Node holds both switches, and the Clone Hero and YARG tabs the program paths (v1.6).
 
-### Post-v1.5.0 UX/UI Backlog (v1.5.1 / v1.6.0)
-Not started; to be planned. Under the Versioning rules a PATCH holds hotfixes only, so new or moved features belong in `v1.6.0`.
+### v1.6.0 — Console & UX Polish (complete, version 1.6.0)
+Developed on `release/v1.6`.
 
-1. **Reorganize the Settings tabs (de-clutter `Node & About`, Clone Hero first):** Split `Node & About` into dedicated tabs, in this order:
-   - **Clone Hero:** `Setlists` folder, `scoredata.bin`, launcher path and status.
-   - **YARG:** channel, playlists folder, `scores.db`, launcher path and status.
-   - **Node:** node identity, `read_only`, native window and startup display mode, launcher opt-in toggle, global hotkey.
-   - **About:** version, Auto-Update / What's New, Credits and full license texts.
-   - **Network:** moved from the main navigation.
-   - **UI:** see item 3.
-   - To decide: where the current *Appearance*, *Account & Security*, *Difficulties* and *Search sources* sections go.
-2. **Surface the window, display and fullscreen settings:** Make **App window** / **Fullscreen** and the display startup options easy to find and configure.
-   - Today: Settings → **Appearance**, last card, *Open Serverus on its PC as* (`web/src/views/settings/LaunchMode.tsx`). Admins only, Windows nodes only, with no localhost restriction: from another device it changes the PC being browsed.
-   - A change applies the next time Serverus opens its UI (startup, tray, second launch), not to the page in use. Explain this, and any local-PC or LAN difference, next to the setting.
-3. **Move `Network` to Settings and make the main tabs customizable (`Settings → UI`):** Take **Network** out of the main navigation bar. In a **UI** tab, each user chooses which tabs stay in the quick-access bar (e.g. hiding **Setlists** if unused), keeping keyboard, mobile and Xbox gamepad navigation clean.
-   - Network's alerts (pending joins, bulk deletes) must stay noticeable once it has no main tab.
-4. **Score Card button in `Recent` only:** Remove **Score card** from **Library** rows, leaving it on recently played songs in **Recent**. Score Card Studio stays as it is for Recent runs.
-   - Consequence: songs with no play in Recent lose their card, including showcase and typed-score cards, and songs that are only under `Scored` (played before tracking).
-5. **Canonical `SongDetail` in `Downloads`:** Downloaded songs show the full canonical detail (instrument intensity meters, `E/M/H/X` pills, duration, metadata with rich text stripped), per the Canonical Song Details rule.
+#### Phase 1: Window mode apply, header and row cleanup, Downloads detail (done)
+1. Remove the fullscreen button from the app header. `F11` keeps working in the native WebView2 window.
+2. An **Apply** button on the *Open Serverus on its PC as* card, disabled until the selection differs from the saved mode: it saves the mode and restarts Serverus into it.
+3. **Score Card** in **Recent** only: removed from **Library** rows, which keep the *Scored* and *Recently played* filters and badges. Consequence: songs with no play in Recent have no score card, including showcase and typed-score cards, and songs that are only under *Scored* (played before tracking).
+4. The canonical **`SongDetail`** on the songs listed in **Downloads**.
+
+How it works:
+- **Apply** (`POST /api/node/launch-mode/apply`, admin, JSON only): saves the mode, answers `202`, and quits a second later; once `run` has returned, so that the port and the single-instance lock are free, `cmd/serverus/restart.go` starts the executable again with the same flags minus `--app`, `--kiosk` and `--no-browser`. Running games are left alone. It is refused while a download, transfer, import or update is running (`restart_busy`, `restart_in_progress`). The page waits until the launch-mode view reports another `instance`. The restart is injected (`server.WithRestart`), so tests never restart anything.
+- **Downloads** (`019_download_detail.sql`): `downloads.file_path` is where the chart landed and `downloads.meta` what the search told of it. A row shows the library song (found by path, else by name and charter), else the search's data; `gone` marks a song that has since left the library.
+- **Gamepad:** for up and down moves, a control that is alone in its `data-row` counts as wide as the row (`span` in `web/src/hooks/gamepadActions.ts`).
+- **Still to check:** Apply in the real WebView2 window, installed and portable, and a physical Xbox pad.
+
+#### Phase 2: Settings, navigation and Score Card Studio (done)
+1. **Settings tabs**, in this order (admin only: Clone Hero, YARG, Node):
+   - **Clone Hero:** `Setlists` folder, `scoredata.bin`, `Clone Hero.exe` path and status.
+   - **YARG:** channel and playlists folder, `scores.db`, `YARG.exe` path and status.
+   - **UI:** language, theme, scale, **Controller icons** (Phase 3) and **Quick-access tabs**.
+   - **Node:** node name and `read_only`, launch mode with Apply, launcher switch, global hotkey, delete mode.
+   - **Network:** the former main tab, for everyone, with its admin parts still admin-only.
+   - **Account & Sources** (`Account` for a `user`): password and sign out; for admins also Difficulties and Search sources.
+   - **About:** node summary and version, Credits and license texts; for admins also updates.
+2. **Main bar:** Network left it. Each browser hides any of Library, Setlists, Search, Downloads and Recent (`serverus.hiddenTabs`, not synced), never all of them; `LB`/`RB` cycle only what is listed. Settings and Admin cannot be hidden. A notification that leads to a hidden tab lists it until it is left. While join requests or paused deletions wait, the gear has an alert dot and opens at Network (`web/src/hooks/useNavTabs.ts`).
+3. **Score Card Studio:** the button is on **Recent**, on phones only (Rule 12). Switches choose player names, score, percentage, notes hit and missed, stars and FC, instrument and difficulty, speed, cover with album and charter, and the footer. The 9:16 format is the Instagram Stories layout (1080×1920), with content between y=250 and y=1670; 1:1 and 16:9 remain. Layouts are blocks that shrink to fit (`web/src/scorecard/`).
+   - **Several players:** each YARG run carries `notes_hit`, `notes_missed`, `band_score`, `band_stars` and `match` (one per `GameRecordId`) inside the `score` JSON of `play_history`. `GET .../plays` returns `players` where a game had several, grouped by device and `match`. Recent still has one row per player, which then names them. On the card, several players are a small card each, two to a line.
+   - **Sync:** no new field or migration. v1.4 and v1.5 nodes keep and relay the run as text and ignore the new keys. Rows a v1.5 node published get them when a v1.6 node reads that `scores.db` again; a run with `match` replaces one without, never the reverse.
+   - Clone Hero's `scoredata.bin` counts no notes, so that switch is off for its runs.
+- **Still to check:** a real phone (Instagram upload, iOS and Android downloads), a real multi-player `scores.db`, and a physical Xbox pad.
+
+#### Phase 3: Console-style controller UI (done)
+With no new dependency; the glyphs are original inline SVG, with no brand logos or icon packs.
+1. **Controller bar** (`web/src/components/controller/`): across the whole bottom edge while a pad is in use. A touch or the mouse hides it, and the next pad press brings it back. Left: `Menu`, `LB`/`RB` and `View`; right: `Y`, `X`, `A`, `B`. It lists only what works where the focus is.
+2. **Controller family** (`web/src/gamepad/family.ts`): Xbox, PlayStation or Nintendo from `Gamepad.id` of the pad last used, else Xbox. XInput and Xbox names win over vendor IDs, and "Wireless Controller" means PlayStation only at the start of the name. Settings → UI overrides it per browser (`serverus.controllerIcons`, not synced).
+3. **`Menu` (button 9):** opens Settings from any tab, and closes it again, back to the control that had the focus. Nothing under a dialog.
+4. **`View` (button 8):** up to the current tab, and back to where the focus came from.
+
+How it works:
+- **Glyphs** (`web/src/gamepad/buttons.ts`) are looked up by standard button index, which is a position: on a Nintendo pad the bottom button, which selects, reads `B`. No binding differs between families.
+- **Prompts and actions share their lookups** (the `*Target` functions in `gamepadActions.ts` and `gamepadShell.ts`), so a new button or a new condition belongs there.
+- **The bar is a manual popover**, shown again over each new modal dialog, which would otherwise cover it. Its measured height is `--controller-bar`, which the page, the dialogs, the player and the phone tabs stay clear of (`web/src/controller.css`).
+- **Still to check:** physical Xbox, PlayStation and Nintendo pads (above all that each reports the standard mapping), a ROG Ally through Armoury Crate, and the real WebView2 window.
 
 ### v2.0 — Community Catalog & Clone Hero Customization Studio
 - **Spreadsheet-Backed Community Catalog (Zero Go Bloat):** Parse public community spreadsheets covering setlists, performance/music video packs, custom highways (static and animated), venues and fret color profiles. Extract real cell hyperlinks, pack names, notes and credits with pure Go `.xlsx`/HTML parsing, never plain CSV, which strips URLs.

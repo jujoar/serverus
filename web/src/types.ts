@@ -146,6 +146,7 @@ export interface LaunchSetting {
   mode: LaunchMode
   supported: boolean
   native: boolean // its own window; otherwise Edge, Chrome or Brave
+  instance: string // changes when Serverus restarts
 }
 
 /** A game the Serverus PC can start. */
@@ -251,6 +252,20 @@ export interface Download {
   speed_bps: number
   finishing: boolean // downloaded, being added to the library
   can_cancel: boolean
+  // Only in the queue's listing: the library song a completed download became,
+  // and what its search told of the chart.
+  song?: Song
+  chart?: DownloadChart
+  gone?: boolean // that song is no longer in the library
+}
+
+export interface DownloadChart {
+  album: string
+  genre: string
+  year: string
+  duration_ms?: number
+  instruments: ChartInstrument[] | null
+  album_art_url?: string
 }
 
 export interface SongRequest {
@@ -287,6 +302,8 @@ export interface Play {
   /** What that game's scores say of this play, if they saw it. */
   score?: SongScore
   new_best?: boolean
+  /** Everyone's runs, this one's among them, where YARG had several players. */
+  players?: SongScore[]
 }
 
 export interface PlayHistory {
@@ -560,6 +577,13 @@ export interface SongScore {
   source_game?: Game // absent: Clone Hero
   star_tier?: 'gold' | 'silver' | 'brutal' // YARG's special stars
   player?: string // YARG's profile name
+  // Of YARG's runs, and absent in those published before v1.6.
+  notes_hit?: number
+  notes_missed?: number
+  band_score?: number
+  band_stars?: number // 0 to 5
+  band_star_tier?: 'gold' | 'silver' | 'brutal'
+  match?: string // the same for every player of one game
 }
 
 /** Whether Clone Hero's score file could be read. */

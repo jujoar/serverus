@@ -38,7 +38,7 @@ export default {
   'setlists.gameRunning': 'Clone Hero is running on the Serverus PC. It reads setlists as it starts, so restart it to see changes.',
   'setlists.noFolder': 'No Clone Hero folder was found on the Serverus PC, so no setlist files are written there. Setlists are still saved and synced.',
   'setlists.folderUnwritable': 'The setlists folder on the Serverus PC cannot be written to.',
-  'setlists.folderSettings': 'An admin can set the folder under Settings → Node & About.',
+  'setlists.folderSettings': 'An admin can set the folder under Settings → Clone Hero.',
   'setlists.readOnly': 'This node is read-only: setlists arrive from other devices.',
   'setlists.import': 'Import from Clone Hero ({count})',
   'setlists.imported': 'Setlists imported: {count}.',

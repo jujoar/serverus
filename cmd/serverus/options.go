@@ -18,6 +18,7 @@ type options struct {
 	ctx                context.Context
 	updater            *updater.Service // nil if unavailable
 	exe                string
+	restart            func() // starts Serverus again; nil if it cannot
 	// All nil in tests, which show no window.
 	handOver    func(port int) bool                      // asks the running instance to open
 	outside     func(string)                             // opens from a second launch, which cannot keep a window

@@ -57,6 +57,16 @@ type Score struct {
 	Speed        int    `json:"speed"` // percent of the charted speed
 	Stars        int    `json:"stars"`
 	Score        int    `json:"score"`
+	// Since v1.6, of YARG's runs alone: the notes of the run and the result of
+	// the whole band. A run travels between peers as stored text, so older nodes
+	// ignore these and pass them on.
+	NotesHit     int    `json:"notes_hit,omitempty"`
+	NotesMissed  int    `json:"notes_missed,omitempty"`
+	BandScore    int    `json:"band_score,omitempty"`
+	BandStars    int    `json:"band_stars,omitempty"` // 0 to 5, as Stars
+	BandStarTier string `json:"band_star_tier,omitempty"`
+	// Match is the same for every player of one game.
+	Match string `json:"match,omitempty"`
 	// The rest is left empty in what is read from scoredata.bin, whose records
 	// are compared as stored text.
 	SourceGame string `json:"source_game,omitempty"` // CloneHero or YARG

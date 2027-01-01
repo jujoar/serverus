@@ -51,7 +51,7 @@ function Menu({ user, onPhone, onGames, gameRunning, onSettings, onSignOut, onCl
       </div>
       <div className="flex flex-col gap-2 p-3">
         {/* In the header where it has room, which the games button takes some of. */}
-        <button type="button" className={`btn-secondary justify-start ${onGames ? 'min-[28rem]:hidden' : 'min-[26rem]:hidden'}`} data-focusable aria-haspopup="dialog" onClick={() => { close(); onPhone() }}>
+        <button type="button" className={`btn-secondary justify-start ${onGames ? 'min-[26rem]:hidden' : 'min-[23rem]:hidden'}`} data-focusable aria-haspopup="dialog" onClick={() => { close(); onPhone() }}>
           <Icon name="phone" /> {t('header.phone')}
         </button>
         {onGames && (

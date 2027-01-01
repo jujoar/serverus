@@ -1,4 +1,4 @@
-import type { RecentSong, Song, SongScore } from '../../api'
+import type { RecentSong } from '../../api'
 import ErrorBanner from '../../components/ErrorBanner'
 import PlayedScore from '../../components/PlayedScore'
 import { useRecentPlays } from '../../hooks/useRecentPlays'
@@ -23,7 +23,7 @@ function Played({ play: { played_at, score, new_best }, showGame }: { play: Rece
 }
 
 /** The songs played in YARG, and in Clone Hero since Serverus began to watch. */
-export default function RecentlyPlayed({ isAdmin, onShare }: { isAdmin: boolean; onShare: (song: Song, score?: SongScore) => void }) {
+export default function RecentlyPlayed({ isAdmin }: { isAdmin: boolean }) {
   const { data, error, refresh } = useRecentPlays()
   const showGame = !!data?.songs.some((play) => play.score?.source_game === 'yarg')
   const read = data?.status === 'ok' || data?.yarg_status === 'ok'
@@ -41,7 +41,7 @@ export default function RecentlyPlayed({ isAdmin, onShare }: { isAdmin: boolean;
       {read && !data.songs.length && !data.pending && <p className="card text-muted">{t('played.empty')}</p>}
       <ul className="flex flex-col gap-2" aria-label={t('library.view.recent')}>
         {data?.songs.map((play) => (
-          <LibraryRow key={play.song.id} song={play.song} isAdmin={isAdmin} detail={<Played play={play} showGame={showGame} />} onShare={() => onShare(play.song, play.score ?? undefined)} />
+          <LibraryRow key={play.song.id} song={play.song} isAdmin={isAdmin} detail={<Played play={play} showGame={showGame} />} />
         ))}
       </ul>
       {!!data?.unmatched && <p className="text-sm text-muted">{t('played.unmatched', { count: data.unmatched })}</p>}

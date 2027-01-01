@@ -81,11 +81,14 @@ func main() {
 	defer quit()
 	o.ctx = ctx
 	o.updater, o.exe = newUpdater(ctx, restartArgs(flag.CommandLine), quit, reopenArgs(win.Showing))
+	restart := newRestarter(o.exe, savedModeArgs(restartArgs(flag.CommandLine)), quit)
+	o.restart = restart.hook()
 	err := run(o)
 	// Now that the port and the instance lock are free.
 	if o.updater != nil {
 		err = errors.Join(err, o.updater.Relaunch())
 	}
+	err = errors.Join(err, restart.Relaunch())
 	if err != nil {
 		fail(err)
 	}
@@ -178,7 +181,7 @@ func run(o options) (err error) {
 	registry.Register(rhythmverse)
 
 	node := &app{configPath: o.configPath, store: store, logger: logger, registry: registry, browse: o.browse,
-		rhythmverse: rhythmverse, updater: o.updater, hotkey: o.hotkey}
+		rhythmverse: rhythmverse, updater: o.updater, hotkey: o.hotkey, restart: o.restart}
 	for {
 		reload, err := node.runNode(ctx, cfg)
 		if err != nil || !reload {

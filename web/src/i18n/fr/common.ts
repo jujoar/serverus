@@ -74,5 +74,13 @@ const fr: Record<keyof typeof en, string> = {
   'gamepad.delete': 'Supprimer',
 
   'gamepad.player': 'Lecteur',
+  'gamepad.change': 'Changer',
+  'gamepad.close': 'Fermer',
+  'gamepad.backTo': 'Retour à {tab}',
+  'gamepad.tabBar': 'Barre d’onglets',
+  'gamepad.return': 'Revenir',
+  'controller.icons': 'Icônes de la manette',
+  'controller.auto': 'Auto ({family})',
+  'controller.iconsHint': 'Auto suit la manette utilisée. Choisissez-en une si Armoury Crate ou Steam Input en indiquent une autre.',
 }
 export default fr

@@ -74,5 +74,13 @@ const pt: Record<keyof typeof en, string> = {
   'gamepad.delete': 'Excluir',
 
   'gamepad.player': 'Player',
+  'gamepad.change': 'Alterar',
+  'gamepad.close': 'Fechar',
+  'gamepad.backTo': 'Voltar para {tab}',
+  'gamepad.tabBar': 'Barra de abas',
+  'gamepad.return': 'Retornar',
+  'controller.icons': 'Ícones do controle',
+  'controller.auto': 'Auto ({family})',
+  'controller.iconsHint': 'Auto segue o controle em uso. Escolha um se o Armoury Crate ou o Steam Input informarem outro.',
 }
 export default pt

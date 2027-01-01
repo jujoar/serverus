@@ -35,22 +35,14 @@ func (s *session) listen() error {
 	)
 }
 
-// onMessage serves the page's fullscreen and copy buttons, which the browser's
-// own APIs would refuse for a gamepad press.
+// onMessage serves the page's copy buttons, which the browser's own API would
+// refuse for a gamepad press.
 func (s *session) onMessage(_ uintptr, args *comObject) {
 	if s.gone || !sameOrigin(s.app, args.text(messageSource)) {
 		return
 	}
-	message := args.text(messageString)
-	if reply, ok := copyRequest(message, s.copyText); ok {
+	if reply, ok := copyRequest(args.text(messageString), s.copyText); ok {
 		s.tell(reply)
-		return
-	}
-	switch message {
-	case msgToggle:
-		s.setFullscreen(!s.fullscreen)
-	case msgQuery:
-		s.tellFullscreen()
 	}
 }
 
@@ -60,14 +52,6 @@ func (s *session) copyText(text string) error {
 		slog.Warn("could not copy for the window", "error", err)
 	}
 	return err
-}
-
-func (s *session) tellFullscreen() {
-	msg := msgOff
-	if s.fullscreen {
-		msg = msgOn
-	}
-	s.tell(msg)
 }
 
 // tell sends the page a message.

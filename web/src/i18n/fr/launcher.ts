@@ -23,6 +23,8 @@ export default {
   'launcher.useDetected': 'Utiliser le détecté',
   'launcher.useDetectedFor': 'Utiliser le détecté pour {game}',
   'launcher.saved': 'Réglages du lanceur enregistrés.',
+  'launcher.program': 'Programme du jeu',
+  'launcher.offHint': 'Le lanceur de jeux est désactivé. Activez-le dans Réglages → Nœud.',
 
   'hotkey.title': 'Raccourci global',
   'hotkey.combo': 'Combinaison de touches',

@@ -8,7 +8,7 @@ export default function JoinRequestsPanel({ hint, onReviewed }: { hint: number; 
 
   return (
     <section className="card flex flex-col gap-3 border-warning/70" aria-label={t('join.pendingLabel')}>
-      <h2 className="text-lg font-semibold">{t('join.pendingTitle')}</h2>
+      <h3 className="text-lg font-semibold">{t('join.pendingTitle')}</h3>
       <p className="text-sm text-muted">{t('join.warning')}</p>
       <ErrorBanner message={error} />
       {requests.map((r) => (

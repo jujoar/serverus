@@ -60,7 +60,7 @@ const pt: Record<keyof typeof en, string> = {
   'connectStep.adminOptional': 'Conta de admin (opcional): só se nenhum par estiver online agora.',
   'connectStep.linkNote': 'Ela se liga à rede na primeira sincronização, onde vale a senha da rede.',
 
-  'joinCodeStep.hint': 'Outros dispositivos precisam dele para entrar nesta rede. Quem o tiver pode entrar, então não o divulgue. Admins podem vê-lo de novo na aba Rede.',
+  'joinCodeStep.hint': 'Outros dispositivos precisam dele para entrar nesta rede. Quem o tiver pode entrar, então não o divulgue. Admins podem vê-lo de novo em Configurações → Rede.',
   'joinCodeStep.hidden': 'Código de entrada oculto',
 
   'folder.label': 'Pasta de músicas do Clone Hero',

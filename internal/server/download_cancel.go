@@ -35,6 +35,14 @@ type downloadView struct {
 	SpeedBPS        int64     `json:"speed_bps"`
 	Finishing       bool      `json:"finishing"`  // downloaded, being indexed
 	CanCancel       bool      `json:"can_cancel"` // by the signed-in user
+
+	// Set by the queue's listing only. Song is the library song a completed
+	// download became; Chart is what its search told, known or not.
+	Song  *manifestSong  `json:"song,omitempty"`
+	Chart *downloadChart `json:"chart,omitempty"`
+	// Gone: the song it became is no longer in the library. Unknown, and so
+	// false, for downloads from before their landing place was recorded.
+	Gone bool `json:"gone,omitempty"`
 }
 
 // downloadViewer renders downloads for the signed-in user, and tells which they
@@ -55,6 +63,7 @@ func (s *server) downloadViewer(ctx context.Context) (view func(db.Download) dow
 			ErrorMessage: d.ErrorMessage, Downchart: d.Downchart, Note: d.Note,
 			CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt,
 		}
+		plain(&v.Title, &v.Artist, &v.Charter)
 		if d.Status == db.StatusFailed && d.ErrorMessage == db.CancelledMessage {
 			v.Status, v.ErrorMessage = statusCancelled, ""
 		}

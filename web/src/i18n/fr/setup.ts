@@ -60,7 +60,7 @@ const fr: Record<keyof typeof en, string> = {
   'connectStep.adminOptional': 'Compte admin (facultatif) : utile seulement si aucun pair n’est en ligne.',
   'connectStep.linkNote': 'Il se relie au réseau à la première synchro, où le mot de passe du réseau l’emporte.',
 
-  'joinCodeStep.hint': 'Les autres appareils en ont besoin pour rejoindre ce réseau. Quiconque l’a peut entrer : gardez-le privé. Les admins peuvent le revoir dans l’onglet Réseau.',
+  'joinCodeStep.hint': 'Les autres appareils en ont besoin pour rejoindre ce réseau. Quiconque l’a peut entrer : gardez-le privé. Les admins peuvent le revoir dans Réglages → Réseau.',
   'joinCodeStep.hidden': 'Code d’accès masqué',
 
   'folder.label': 'Dossier des morceaux Clone Hero',

@@ -13,7 +13,6 @@ interface Props {
   isAdmin: boolean
   scores?: { count: number; full_combo: boolean } // recorded by Clone Hero and YARG
   detail?: ReactNode // in place of the badges, as for a play
-  onShare: () => void
   // Editing and deleting, where the list offers them.
   manage?: {
     busy: boolean
@@ -22,7 +21,7 @@ interface Props {
   }
 }
 
-export default function LibraryRow({ song: listed, isAdmin, scores, detail, onShare, manage }: Props) {
+export default function LibraryRow({ song: listed, isAdmin, scores, detail, manage }: Props) {
   const song = asGenerated(listed, useGenerator())
   const meta = songMeta(song)
 
@@ -48,7 +47,7 @@ export default function LibraryRow({ song: listed, isAdmin, scores, detail, onSh
             {scores?.full_combo && <span className="badge border-accent/50 text-accent">{t('scorecard.badgeFc')}</span>}
           </span>
         )}
-        <SongActions song={song} isAdmin={isAdmin} onShare={onShare} manage={manage} />
+        <SongActions song={song} isAdmin={isAdmin} manage={manage} />
       </div>
     </li>
   )

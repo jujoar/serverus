@@ -17,7 +17,7 @@ export default function SyncStatusCard({ status, error, isAdmin, refresh }: Prop
   return (
     <div className="card flex flex-col gap-2">
       <div className="flex items-center gap-2">
-        <h2 className="mr-auto text-lg font-semibold">{t('sync.title')}</h2>
+        <h3 className="mr-auto text-lg font-semibold">{t('sync.title')}</h3>
         <span role="status"><StatusBadge status={status?.running ? 'syncing' : 'idle'} /></span>
       </div>
       <ErrorBanner message={action.error || error} onDismiss={action.error ? action.dismiss : undefined} />

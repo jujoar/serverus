@@ -28,6 +28,9 @@ type playView struct {
 	// Score and NewBest are what that game's scores say of this play.
 	Score   *scores.Score `json:"score,omitempty"`
 	NewBest bool          `json:"new_best,omitempty"`
+	// Players are the runs of everyone in a game YARG had several players in,
+	// this one's among them, the highest score first.
+	Players []scores.Score `json:"players,omitempty"`
 }
 
 // The rows the history lists unless ?limit= says otherwise.
@@ -137,6 +140,7 @@ func (s *server) listPlays(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	devices, keys := playDevices(plays)
+	bands := lineups(plays, keys) // before the filters, which may leave players out
 	games := []string{}
 	for _, game := range []string{scores.CloneHero, scores.YARG} {
 		if slices.ContainsFunc(plays, func(p db.Play) bool { return p.SourceGame == game }) {
@@ -166,6 +170,9 @@ func (s *server) listPlays(w http.ResponseWriter, r *http.Request) {
 		if p.Score != "" && json.Unmarshal([]byte(p.Score), &run) == nil {
 			run.SourceGame = p.SourceGame
 			view.Score, view.NewBest = &run, p.NewBest
+			if players := bands[lineupKey(keys[i], run.Match)]; run.Match != "" && len(players) > 1 {
+				view.Players = players
+			}
 		}
 		out = append(out, view)
 	}

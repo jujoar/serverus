@@ -5,8 +5,6 @@ const PATHS = {
   pause: 'M8 5v14M16 5v14',
   stop: 'M6 6h12v12H6z',
   volume: 'M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12',
-  expand: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',
-  compress: 'M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5',
   next: 'M9 5l7 7-7 7',
   guitar: 'M20 4l-8 8M18 3l3 3M12 12c-1-2-4-1-4 1-3 0-5 2-4 5s4 4 6 2c1-1 1-2 1-3 2 0 3-3 1-5M7.500 16.500l.01.01',
   bass: 'M21 3L11 13M16 4l1 1M19 7l1 1M11 13l-3-2c-1 2-2 2-4 3s-1 4 1 5 4 2 5-1 1-2 3-3zM7 17l.01.01',
@@ -35,7 +33,6 @@ const PATHS = {
   Search: 'M11 5a6 6 0 1 1 0 12 6 6 0 0 1 0-12M16 16l4 4',
   Downloads: 'M12 4v11M7 11l5 5 5-5M5 20h14',
   Recent: 'M12 4a8 8 0 1 1 0 16 8 8 0 0 1 0-16M12 8v4l3 2',
-  Network: 'M12 4v6M12 10l-6 7M12 10l6 7M12 4h.01M6 18h.01M18 18h.01',
   Admin: 'M12 3l8 3v5c0 5-4 8-8 10-4-2-8-5-8-10V6z',
 }
 

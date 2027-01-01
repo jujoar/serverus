@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { api, errorText, type Song, type SongScore } from '../api'
+import { api, errorText, type Song } from '../api'
 import ErrorBanner from '../components/ErrorBanner'
 import ImportButton from '../components/imports/ImportButton'
 import Icon from '../components/Icon'
@@ -19,7 +19,6 @@ import DeleteSongDialog, { askDelete, deletedText, type Doomed } from './DeleteS
 import GenerateMissing from './library/GenerateMissing'
 import LibraryRow from './library/LibraryRow'
 import RecentlyPlayed from './library/RecentlyPlayed'
-import ScoreCardStudio from './scorecard/ScoreCardStudio'
 import SongEditor from './SongEditor'
 
 export default function LibraryView({ isAdmin }: { isAdmin: boolean }) {
@@ -31,7 +30,6 @@ export default function LibraryView({ isAdmin }: { isAdmin: boolean }) {
   const [doomed, setDoomed] = useState<Doomed>()
   const [rescanning, setRescanning] = useState(false)
   const [editing, setEditing] = useState<Song>()
-  const [sharing, setSharing] = useState<{ song: Song; score?: SongScore }>()
   // Asked again on coming back from the recent list, as there may be new ones.
   const scores = useScoreSummaries(show === 'recent' ? undefined : data?.songs)
   const [writable, setWritable] = useState(false)
@@ -99,7 +97,7 @@ export default function LibraryView({ isAdmin }: { isAdmin: boolean }) {
         <Segmented label={t('library.show')} className={views.length > 3 ? 'grid-cols-2 sm:grid-cols-4' : undefined} options={views} value={show} onChange={choose} />
       </div>
       <GeneratorStatus />
-      {show === 'recent' ? <RecentlyPlayed isAdmin={isAdmin} onShare={(song, score) => setSharing({ song, score })} /> : (
+      {show === 'recent' ? <RecentlyPlayed isAdmin={isAdmin} /> : (
         <>
           <div className="flex gap-2">
             <div className="relative min-w-0 flex-1">
@@ -152,7 +150,7 @@ export default function LibraryView({ isAdmin }: { isAdmin: boolean }) {
           <ul className="flex flex-col gap-2" aria-label={t('library.songs')}>
             {data?.songs.map((song) => (
               <LibraryRow
-                key={song.id} song={song} isAdmin={isAdmin} scores={scores[song.id]} onShare={() => setSharing({ song })}
+                key={song.id} song={song} isAdmin={isAdmin} scores={scores[song.id]}
                 manage={isAdmin ? { busy, onEdit: () => setEditing(song), onDelete: () => void askDelete(song).then(setDoomed) } : undefined}
               />
             ))}
@@ -165,7 +163,6 @@ export default function LibraryView({ isAdmin }: { isAdmin: boolean }) {
           )}
         </>
       )}
-      {sharing && <ScoreCardStudio song={sharing.song} score={sharing.score} onClose={() => setSharing(undefined)} />}
       {editing && <SongEditor songId={editing.id} title={editing.title} onClose={() => setEditing(undefined)} onSaved={() => void load()} />}
       {doomed && (
         <DeleteSongDialog

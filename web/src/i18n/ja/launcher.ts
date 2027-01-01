@@ -23,6 +23,8 @@ export default {
   'launcher.useDetected': '検出値を使う',
   'launcher.useDetectedFor': '{game} は検出値を使う',
   'launcher.saved': 'ランチャーの設定を保存しました。',
+  'launcher.program': 'ゲーム本体',
+  'launcher.offHint': 'ゲームランチャーはオフです。「設定」→「ノード」でオンにできます。',
 
   'hotkey.title': 'グローバルショートカット',
   'hotkey.combo': 'キーの組み合わせ',

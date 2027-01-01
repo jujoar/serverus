@@ -14,9 +14,14 @@ type ImportedPlay struct {
 	Play
 }
 
+// richerScore holds where the incoming run of a play says which game it was of,
+// which runs stored before v1.6 do not. It only ever adds, so that nodes
+// converge, also when an older one relays the poorer run.
+const richerScore = `(instr(excluded.score, '"match":') > 0 AND instr(score, '"match":') = 0)`
+
 // ImportPlays adds to the history the plays it does not hold yet, and fills in
-// the song or the device of those it does. Reading a record again changes
-// nothing. The plays are of one device.
+// the song or the device of those it does, and what a newer reader tells of the
+// run. Reading a record again changes nothing. The plays are of one device.
 func (d *DB) ImportPlays(ctx context.Context, plays []ImportedPlay) error {
 	if len(plays) == 0 {
 		return nil
@@ -37,9 +42,10 @@ func (d *DB) ImportPlays(ctx context.Context, plays []ImportedPlay) error {
 				ON CONFLICT(sync_id) WHERE sync_id <> '' DO UPDATE SET
 					song_id = COALESCE(song_id, excluded.song_id),
 					device_id = COALESCE(NULLIF(device_id, ''), excluded.device_id),
+					score = CASE WHEN `+richerScore+` THEN excluded.score ELSE score END,
 					updated_at = excluded.updated_at
 				WHERE (song_id IS NULL AND excluded.song_id IS NOT NULL)
-					OR (device_id = '' AND excluded.device_id <> '')`, playValues(p.SyncID, p.Play)...); err != nil {
+					OR (device_id = '' AND excluded.device_id <> '') OR `+richerScore, playValues(p.SyncID, p.Play)...); err != nil {
 				return err
 			}
 		}

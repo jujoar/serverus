@@ -1,19 +1,13 @@
 import { useState } from 'react'
 import type { User } from '../../api'
-import type { Launcher as LauncherState } from '../../hooks/useLauncher'
 import { useNodeInfo } from '../../hooks/useNodeInfo'
 import type { Updates as UpdateState } from '../../hooks/useUpdate'
 import { useVersion } from '../../hooks/useVersion'
 import { t, tValue } from '../../i18n'
 import CreditsModal from './CreditsModal'
-import DeleteMode from './DeleteMode'
-import Launcher from './Launcher'
-import ScoreData from './ScoreData'
-import SetlistsFolder from './SetlistsFolder'
 import Updates from './Updates'
-import Yarg from './Yarg'
 
-export default function About({ user, updates, launcher }: { user: User; updates: UpdateState; launcher: LauncherState }) {
+export default function About({ user, updates }: { user: User; updates: UpdateState }) {
   const node = useNodeInfo()
   const version = useVersion()
   const [credits, setCredits] = useState(false)
@@ -39,17 +33,7 @@ export default function About({ user, updates, launcher }: { user: User; updates
         </button>
         {credits && <CreditsModal onClose={() => setCredits(false)} />}
       </div>
-      {user.role === 'admin' && (
-        <>
-          <Updates updates={updates} />
-          <Launcher launcher={launcher} />
-          <DeleteMode />
-          <ScoreData game="clone_hero" />
-          <ScoreData game="yarg" />
-          <SetlistsFolder />
-          <Yarg />
-        </>
-      )}
+      {user.role === 'admin' && <Updates updates={updates} />}
     </>
   )
 }

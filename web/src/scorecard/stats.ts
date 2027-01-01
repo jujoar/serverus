@@ -1,6 +1,7 @@
+// The words a run is told in, and rows of them drawn side by side.
 import { formatNumber, t, tValue } from '../i18n'
 import type { SongScore } from '../types'
-import type { CardData } from './card'
+import type { Stats } from './card'
 import { font, roundedPath, star } from './canvas'
 import type { Palette } from './palette'
 
@@ -9,6 +10,8 @@ export const capitalize = (text: string) => text.charAt(0).toLocaleUpperCase() +
 export const instrumentName = (key: string) => (key === 'other' ? t('scorecard.otherInstrument') : tValue('instrument', key))
 
 export const percentText = (value: number) => formatNumber(value / 100, { style: 'percent', maximumFractionDigits: 0 })
+
+export const notesText = (hit: number, missed: number) => t('scorecard.notesLine', { hit: formatNumber(hit), missed: formatNumber(missed) })
 
 /** A recorded run in a line, but for its points. */
 export const describeScore = (s: SongScore) =>
@@ -21,13 +24,13 @@ export const describeScore = (s: SongScore) =>
     s.speed !== 100 && t('scorecard.speedBadge', { speed: percentText(s.speed) }),
   ].filter(Boolean).join(' · ')
 
-interface Item {
+export interface Item {
   width: number
   draw: (x: number) => void
 }
 
 /** Draws items side by side around or from x, shrinking them to fit width. */
-function row(ctx: CanvasRenderingContext2D, items: Item[], x: number, width: number, centered: boolean, gap: number) {
+export function row(ctx: CanvasRenderingContext2D, items: Item[], x: number, width: number, centered: boolean, gap: number) {
   if (!items.length) return
   const total = items.reduce((sum, item) => sum + item.width, gap * (items.length - 1))
   const scale = Math.min(1, width / total)
@@ -42,7 +45,8 @@ function row(ctx: CanvasRenderingContext2D, items: Item[], x: number, width: num
   ctx.restore()
 }
 
-function pill(ctx: CanvasRenderingContext2D, text: string, y: number, size: number, fill: string, ink: string, line?: string, glow?: string): Item {
+/** A label in a capsule, its top at y and 1.9 times size high. */
+export function pill(ctx: CanvasRenderingContext2D, text: string, y: number, size: number, fill: string, ink: string, line?: string, glow?: string): Item {
   ctx.font = font(size, 700)
   const height = size * 1.9
   const width = ctx.measureText(text).width + size * 1.6
@@ -69,7 +73,8 @@ function pill(ctx: CanvasRenderingContext2D, text: string, y: number, size: numb
   }
 }
 
-function words(ctx: CanvasRenderingContext2D, text: string, y: number, size: number, weight: number, color: string): Item {
+/** Text centered on y. */
+export function words(ctx: CanvasRenderingContext2D, text: string, y: number, size: number, weight: number, color: string): Item {
   ctx.font = font(size, weight)
   return {
     width: ctx.measureText(text).width,
@@ -85,7 +90,7 @@ function words(ctx: CanvasRenderingContext2D, text: string, y: number, size: num
 
 // Clone Hero shows five stars, and up to seven for the best runs. YARG's five
 // may be gold, silver or brutal, which a label beside them also says.
-function starRow(ctx: CanvasRenderingContext2D, stars: number, y: number, radius: number, p: Palette, color = p.star): Item {
+function starRow(ctx: CanvasRenderingContext2D, stars: number, y: number, radius: number, p: Palette, color: string): Item {
   const slots = Math.max(5, stars)
   const step = radius * 2.3
   return {
@@ -103,37 +108,15 @@ function starRow(ctx: CanvasRenderingContext2D, stars: number, y: number, radius
   }
 }
 
-/** The instrument, score, accuracy, stars and badges, from y down. */
-export function stats(ctx: CanvasRenderingContext2D, data: CardData, p: Palette, x: number, y: number, width: number, centered: boolean, scale: number) {
-  const chips: Item[] = []
-  if (data.instrument) chips.push(pill(ctx, capitalize(instrumentName(data.instrument)), y, 32 * scale, p.surface, p.text, p.line))
-  if (data.difficulty) chips.push(pill(ctx, tValue('difficulty', data.difficulty), y, 32 * scale, p.surface, p.text, p.line))
-  if (data.speed !== undefined && data.speed !== 100) {
-    chips.push(pill(ctx, t('scorecard.speedBadge', { speed: percentText(data.speed) }), y, 32 * scale, p.surface, p.warning, p.warning))
+/** The stars of a run and the name of their kind, centered on y. */
+export function starItems(ctx: CanvasRenderingContext2D, data: Pick<Stats, 'stars' | 'starTier'>, y: number, radius: number, p: Palette): Item[] {
+  if (data.stars === undefined) return []
+  const tier = data.starTier && { gold: p.star, silver: p.secondary, brutal: p.frets[1] }[data.starTier]
+  const items = [starRow(ctx, data.stars, y, radius, p, tier || p.star)]
+  if (data.starTier) {
+    // Centered on the stars: a pill is 1.9 times its text high.
+    const size = radius * 1.04
+    items.push(pill(ctx, t(`stars.${data.starTier}`).toLocaleUpperCase(), y - size * 0.95, size, p.surface, tier!, tier, data.starTier === 'gold' ? tier : undefined))
   }
-  row(ctx, chips, x, width, centered, 16)
-  if (chips.length) y += 32 * scale * 1.9 + 28 * scale
-
-  if (data.score !== undefined) {
-    row(ctx, [words(ctx, t('scorecard.score').toLocaleUpperCase(), y + 14 * scale, 28 * scale, 600, p.muted)], x, width, centered, 0)
-    row(ctx, [words(ctx, formatNumber(data.score), y + 108 * scale, 140 * scale, 800, p.accent)], x, width, centered, 0)
-    y += 196 * scale
-  }
-
-  const result: Item[] = []
-  if (data.percent !== undefined) result.push(words(ctx, percentText(data.percent), y + 34 * scale, 68 * scale, 700, p.text))
-  if (data.stars !== undefined) {
-    const tier = data.starTier && { gold: p.star, silver: p.secondary, brutal: p.frets[1] }[data.starTier]
-    result.push(starRow(ctx, data.stars, y + 34 * scale, 25 * scale, p, tier || p.star))
-    if (data.starTier) {
-      // Centered on the stars: a pill is 1.9 times its text high.
-      result.push(pill(ctx, t(`stars.${data.starTier}`).toLocaleUpperCase(), y + 34 * scale - 26 * scale * 0.95, 26 * scale, p.surface, tier!, tier, data.starTier === 'gold' ? tier : undefined))
-    }
-  }
-  row(ctx, result, x, width, centered, 36 * scale)
-  if (result.length) y += 100 * scale
-
-  if (data.fullCombo) {
-    row(ctx, [pill(ctx, t('scorecard.fc').toLocaleUpperCase(), y, 36 * scale, p.accent, p.onAccent, undefined, p.accent)], x, width, centered, 0)
-  }
+  return items
 }

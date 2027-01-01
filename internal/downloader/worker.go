@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"path/filepath"
 	"runtime/debug"
 	"sync"
 	"time"
@@ -160,6 +161,12 @@ func (w *Worker) download(ctx context.Context, logger *slog.Logger, job db.Downl
 	// The file is in place: record it even if shutdown starts now, so that
 	// the next startup does not download a second copy.
 	ctx = context.WithoutCancel(ctx)
+	// So that the queue can show the song this became.
+	if rel, err := filepath.Rel(destDir, saved); err == nil && filepath.IsLocal(rel) {
+		if err := w.store.SetDownloadPath(ctx, job.ID, filepath.ToSlash(rel)); err != nil {
+			logger.Error("record download path", "err", err)
+		}
+	}
 	if job.Title == "" {
 		w.fillMetadata(ctx, logger, job, saved)
 	}
