@@ -145,6 +145,7 @@ func (s *server) enqueueBatch(w http.ResponseWriter, r *http.Request) {
 		jobs, of = append(jobs, db.Download{
 			GameID: gameID, ProviderID: out.ProviderID, ProviderSongID: item.ProviderSongID,
 			Title: item.Title, Artist: item.Artist, Charter: item.Charter, Downchart: req.Downchart,
+			Meta: s.seen.get(out.ProviderID, item.ProviderSongID),
 		}), append(of, i)
 	}
 

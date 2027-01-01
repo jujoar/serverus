@@ -146,6 +146,7 @@ export interface LaunchSetting {
   mode: LaunchMode
   supported: boolean
   native: boolean // its own window; otherwise Edge, Chrome or Brave
+  instance: string // changes when Serverus restarts
 }
 
 /** A game the Serverus PC can start. */
@@ -251,6 +252,20 @@ export interface Download {
   speed_bps: number
   finishing: boolean // downloaded, being added to the library
   can_cancel: boolean
+  // Only in the queue's listing: the library song a completed download became,
+  // and what its search told of the chart.
+  song?: Song
+  chart?: DownloadChart
+  gone?: boolean // that song is no longer in the library
+}
+
+export interface DownloadChart {
+  album: string
+  genre: string
+  year: string
+  duration_ms?: number
+  instruments: ChartInstrument[] | null
+  album_art_url?: string
 }
 
 export interface SongRequest {

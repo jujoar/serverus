@@ -80,15 +80,6 @@ func route(app, target string) navigation {
 	return navBlock
 }
 
-// The messages between the page and the window, as web/src/webview.ts
-// spells them.
-const (
-	msgToggle = "fullscreen:toggle"
-	msgQuery  = "fullscreen:query"
-	msgOn     = "fullscreen:on"
-	msgOff    = "fullscreen:off"
-)
-
 // pageScript runs before the page's own. It marks the window for the UI, and
 // drops the browser's context menu except where it edits or copies text.
 const pageScript = `window.__serverusShell = true

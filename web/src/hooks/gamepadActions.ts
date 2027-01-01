@@ -19,6 +19,14 @@ let left: HTMLElement | undefined
 // How far apart the spans a..b and c..d are; 0 if they overlap.
 const gap = (a: number, b: number, c: number, d: number) => Math.max(0, c - b, a - d)
 
+// How wide a control counts for a move up or down: as its whole row if it is
+// alone there, so that a cover at the left end of one row and a button at the
+// right end of the next are still one below the other.
+function span(el: Element) {
+  const row = el.closest('[data-row]')
+  return (row && stops(row).length === 1 ? row : el).getBoundingClientRect()
+}
+
 /** Moves focus to the closest element in the direction (dx, dy). */
 export function move(dx: number, dy: number) {
   const slider = focused()
@@ -36,6 +44,7 @@ export function move(dx: number, dy: number) {
   // The page's content as a whole, after the skip link: enter it at its top.
   if (current.tagName === 'MAIN') return focus(items.find((el) => current.contains(el)))
   const from = current.getBoundingClientRect()
+  const wide = dy ? span(current) : from
   // A bar fixed to the bottom is the last stop on the way down, not a shortcut.
   const nav = document.querySelector('nav')
   const fixedNav = dy > 0 && nav && !nav.contains(current) && getComputedStyle(nav).position === 'fixed'
@@ -47,7 +56,7 @@ export function move(dx: number, dy: number) {
     const to = el.getBoundingClientRect()
     // The spans along the way (a, b) and across it (c, d).
     const [a0, a1, b0, b1, c0, c1, d0, d1] = dy
-      ? [from.top, from.bottom, to.top, to.bottom, from.left, from.right, to.left, to.right]
+      ? [from.top, from.bottom, to.top, to.bottom, wide.left, wide.right, span(el).left, span(el).right]
       : [from.left, from.right, to.left, to.right, from.top, from.bottom, to.top, to.bottom]
     const ahead = ((b0 + b1 - a0 - a1) / 2) * (dx + dy)
     if (ahead <= 1) continue

@@ -1,6 +1,6 @@
 // The bridge to the Serverus window; see internal/window.
 interface ShellWebView {
-  postMessage(message: 'fullscreen:toggle' | 'fullscreen:query' | `copy:${string}`): void
+  postMessage(message: `copy:${string}`): void
   addEventListener(type: 'message', listener: (event: { data: unknown }) => void): void
   removeEventListener(type: 'message', listener: (event: { data: unknown }) => void): void
 }

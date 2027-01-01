@@ -15,7 +15,6 @@ import { AddToSetlist } from './hooks/addToSetlist'
 import { resetGenerator } from './hooks/generate'
 import { resetImports } from './hooks/imports'
 import { stop } from './hooks/player'
-import { useFullscreen } from './hooks/useFullscreen'
 import { launchable, useLauncher } from './hooks/useLauncher'
 import { useMeshStatus } from './hooks/useMeshStatus'
 import { useNotifications } from './hooks/useNotifications'
@@ -50,7 +49,6 @@ export default function Shell({ user, restartRequired, onLogout }: Props) {
   const [settings, setSettings] = useState(false)
   const gear = useRef<HTMLButtonElement>(null)
   const scrolled = useRef(0)
-  const fullscreen = useFullscreen()
   const isAdmin = user.role === 'admin'
   // Admins add songs to setlists wherever songs are listed, except on a mirror.
   const [writable, setWritable] = useState(false)
@@ -125,18 +123,12 @@ export default function Shell({ user, restartRequired, onLogout }: Props) {
       <a href="#content" data-skip className="btn-primary fixed top-2 left-2 z-30 -translate-y-[200%] focus:translate-y-0">{t('nav.skip')}</a>
       <header className="flex items-center gap-1 border-b border-line p-3 pt-[max(0.75rem,env(safe-area-inset-top))] min-[22.5rem]:gap-2 sm:px-4">
         <h1 className="mr-auto"><Brand /></h1>
-        <button className={`btn-secondary size-11 min-h-11 shrink-0 px-0 text-sm sm:w-auto sm:px-3 ${games.length ? 'max-[28rem]:hidden' : 'max-[26rem]:hidden'}`} data-focusable aria-label={t('header.phone')} aria-haspopup="dialog" aria-expanded={connecting} aria-controls={connecting ? 'connect-dialog' : undefined} onClick={() => setConnecting(true)}>
+        <button className={`btn-secondary size-11 min-h-11 shrink-0 px-0 text-sm sm:w-auto sm:px-3 ${games.length ? 'max-[26rem]:hidden' : 'max-[23rem]:hidden'}`} data-focusable aria-label={t('header.phone')} aria-haspopup="dialog" aria-expanded={connecting} aria-controls={connecting ? 'connect-dialog' : undefined} onClick={() => setConnecting(true)}>
           <Icon name="phone" />
           <span className="hidden sm:inline">{t('header.phone')}</span>
         </button>
         <NotificationBell inbox={inbox} onNavigate={openLink} />
         <LaunchControl launcher={launcher} open={launching} onOpen={() => setLaunching(true)} onClose={() => setLaunching(false)} />
-        {fullscreen.supported && (
-          <button type="button" className="icon-btn" data-focusable aria-label={t(fullscreen.active ? 'header.exitFullscreen' : 'header.fullscreen')} title={t(fullscreen.active ? 'header.exitFullscreen' : 'header.fullscreen')}
-            onClick={() => { setError(''); fullscreen.toggle().catch(() => setError(t('header.fullscreenBlocked'))) }}>
-            <Icon name={fullscreen.active ? 'compress' : 'expand'} />
-          </button>
-        )}
         <button ref={gear} type="button" className="icon-btn aria-[current=page]:border-accent aria-[current=page]:text-accent aria-[current=page]:shadow-[inset_0_-3px_0_var(--accent-primary)]" data-focusable aria-label={settingsLabel} title={settingsLabel} aria-current={settings ? 'page' : undefined} onClick={openSettings}>
           <Icon name="settings" />
           {updateReady && <span data-update-dot className="absolute top-1.5 right-1.5 size-2 rounded-full bg-accent" aria-hidden />}

@@ -7,7 +7,7 @@ import GenerateButton from './GenerateButton'
 interface Props {
   song: Song
   isAdmin: boolean
-  onShare: () => void
+  onShare?: () => void // the score card, where the list offers it
   // Editing and deleting, where the list offers them.
   manage?: {
     busy: boolean
@@ -22,7 +22,9 @@ export default function SongActions({ song, isAdmin, onShare, manage }: Props) {
 
   return (
     <div className="ml-auto flex flex-wrap justify-end gap-2 max-sm:w-full">
-      <button className="btn-secondary px-3 text-sm max-sm:flex-1" data-focusable aria-label={t('scorecard.openFor', { title: song.title })} onClick={onShare}>{t('scorecard.open')}</button>
+      {onShare && (
+        <button className="btn-secondary px-3 text-sm max-sm:flex-1" data-focusable aria-label={t('scorecard.openFor', { title: song.title })} onClick={onShare}>{t('scorecard.open')}</button>
+      )}
       {addToSetlist && (
         <button type="button" className="btn-secondary px-3 text-sm max-sm:flex-1" data-focusable aria-haspopup="dialog" aria-label={t('setlists.addFor', { title: song.title })} onClick={() => addToSetlist(song)}>{t('setlists.add')}</button>
       )}

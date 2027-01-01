@@ -92,3 +92,7 @@ func listenForOpen(port int, open func(mode string)) (stop func()) {
 		closeAll()
 	}
 }
+
+// allowNextForeground lets the process started next bring its window to the
+// front, which Windows allows only while this one may take it.
+func allowNextForeground() { allowForeground.Call(^uintptr(0)) } // ASFW_ANY

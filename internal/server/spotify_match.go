@@ -81,6 +81,7 @@ func (s *server) spotifyMatch(w http.ResponseWriter, r *http.Request) {
 		s.searchFailed(w, gameID, primary.ProviderID(), err)
 		return
 	}
+	s.seen.add(found)
 	candidates, err := s.markOwned(r.Context(), gameID, found)
 	if err != nil {
 		internalError(w, err)

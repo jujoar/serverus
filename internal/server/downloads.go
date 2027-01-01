@@ -97,6 +97,7 @@ func (s *server) enqueueDownload(w http.ResponseWriter, r *http.Request) {
 	d, err := s.worker.Enqueue(r.Context(), db.Download{
 		GameID: gameID, ProviderID: p.ProviderID(), ProviderSongID: req.ProviderSongID,
 		Title: req.Title, Artist: req.Artist, Charter: req.Charter, Downchart: req.Downchart,
+		Meta: s.seen.get(p.ProviderID(), req.ProviderSongID),
 	})
 	switch {
 	case errors.Is(err, downloader.ErrAlreadyQueued):
@@ -126,6 +127,10 @@ func (s *server) listDownloads(w http.ResponseWriter, r *http.Request) {
 	out := make([]downloadView, 0, len(downloads))
 	for _, d := range downloads {
 		out = append(out, view(d))
+	}
+	if err := s.describeDownloads(r.Context(), gameID, downloads, out); err != nil {
+		internalError(w, err)
+		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"game_id": gameID, "downloads": out})
 }

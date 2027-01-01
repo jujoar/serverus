@@ -1,9 +1,14 @@
-import type { Download } from '../api'
+import { artUrl, songAudio, type Download } from '../api'
 import CancelButton from '../components/CancelButton'
+import CoverButton from '../components/CoverButton'
+import AlbumArt from '../components/search/AlbumArt'
+import { songMeta } from '../components/song/meta'
+import SongDetail from '../components/song/SongDetail'
 import StatusBadge from '../components/StatusBadge'
 import TransferStatus from '../components/TransferStatus'
 import { isActive, jobName } from '../hooks/useDownloads'
 import { useHandOff } from '../hooks/useHandOff'
+import { songKey } from '../hooks/player'
 import { t } from '../i18n'
 
 interface Props {
@@ -23,15 +28,34 @@ export default function DownloadRow({ download: d, cancelling, retrying, onCance
   const retry = useHandOff(() => focusRow(d.id))
   // The row itself may have focus when its job moves from one list to the other.
   const row = useHandOff(() => focusRow(d.id))
+  // The library song once there is one, else what the search told of the chart.
+  const { song, chart } = d
+  const detail = song ?? chart
+  const title = song?.title || name
+  const artist = song?.artist || d.artist
+  const meta = songMeta({ album: detail?.album ?? '', year: detail?.year ?? '', charter: song?.charter || d.charter })
+
   return (
-    <li ref={row} className={`card flex flex-col gap-2 py-3 ${active ? 'border-accent/40' : ''}`} data-row data-download={d.id} tabIndex={-1}>
-      <div className="flex items-start gap-3">
-        <div className="mr-auto min-w-0">
-          <p className="truncate font-semibold" title={name}>{name}</p>
-          {d.artist && <p className="truncate text-sm">{d.artist}</p>}
-          {d.charter && <p className="truncate text-xs text-muted">{t('song.chartedBy', { charter: d.charter })}</p>}
+    <li ref={row} className={`card flex flex-col gap-2 p-3 ${active ? 'border-accent/40' : ''}`} data-row data-download={d.id} tabIndex={-1}>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 sm:flex-nowrap">
+        {song ? (
+          <CoverButton art={artUrl(song.id, song.file_hash)} item={{ key: songKey(song.id), title: song.title, artist: song.artist, source: songAudio(song.id) }} />
+        ) : (
+          <span className="size-16 shrink-0 sm:size-20"><AlbumArt key={chart?.album_art_url} url={chart?.album_art_url} /></span>
+        )}
+        <div className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
+          <p className="line-clamp-2 w-full font-semibold break-words" title={title}>{title}</p>
+          {artist && <p className="max-w-full truncate text-sm">{artist}</p>}
+          {meta && <p className="w-full text-xs break-words text-muted">{meta}</p>}
+          <p className="flex flex-wrap items-center gap-1.5">
+            <StatusBadge status={d.status} />
+            {d.gone && <span className="badge border-warning/50 text-warning">{t('recent.notInLibrary')}</span>}
+          </p>
         </div>
-        <StatusBadge status={d.status} />
+        {/* Under the text when narrow, beside it when there is room. */}
+        <div className="basis-full empty:hidden sm:basis-auto">
+          <SongDetail instruments={detail?.instruments} durationMs={detail?.duration_ms} incomplete={song?.needs_downchart} />
+        </div>
       </div>
       {active && <TransferStatus job={d} name={name} />}
       {d.note && <p className="border-l-2 border-line-strong pl-2 text-sm break-words text-muted">{d.note}</p>}

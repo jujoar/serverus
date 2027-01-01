@@ -71,6 +71,7 @@ func (s *server) routes() *http.ServeMux {
 	handle("GET", "/api/access-urls", s.RequireAuth(s.accessURLs))
 	handle("GET", "/api/node/launch-mode", s.RequireAdmin(s.getLaunchMode))
 	handle("PATCH", "/api/node/launch-mode", s.RequireAdmin(s.setLaunchMode))
+	handle("POST", "/api/node/launch-mode/apply", s.RequireAdmin(s.applyLaunchMode))
 	handle("GET", "/api/node/delete-mode", s.RequireAdmin(s.getDeleteMode))
 	handle("PATCH", "/api/node/delete-mode", s.RequireAdmin(s.setDeleteMode))
 	handle("GET", "/api/node/sources", s.RequireAuth(s.getSources))

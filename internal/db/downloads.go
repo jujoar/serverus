@@ -36,24 +36,28 @@ type Download struct {
 	ErrorMessage   string // empty is stored as NULL
 	Downchart      bool   // generate missing difficulties after downloading
 	Note           string // what that did; empty if not asked for
+	FilePath       string // of the song, relative to the songs folder; empty until then
+	Meta           string // JSON of what the search told of the chart; may be empty
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
 }
 
 const downloadColumns = `id, game_id, provider_id, provider_song_id, title, artist, charter,
-	status, progress, COALESCE(error_message, ''), downchart, note, created_at, updated_at`
+	status, progress, COALESCE(error_message, ''), downchart, note, file_path, meta, created_at, updated_at`
 
 func scanDownload(row interface{ Scan(...any) error }) (Download, error) {
 	var d Download
 	err := row.Scan(
 		&d.ID, &d.GameID, &d.ProviderID, &d.ProviderSongID, &d.Title, &d.Artist, &d.Charter,
-		&d.Status, &d.Progress, &d.ErrorMessage, &d.Downchart, &d.Note, &d.CreatedAt, &d.UpdatedAt,
+		&d.Status, &d.Progress, &d.ErrorMessage, &d.Downchart, &d.Note, &d.FilePath, &d.Meta,
+		&d.CreatedAt, &d.UpdatedAt,
 	)
 	return d, err
 }
 
 // CreateDownload inserts a download. An empty Status means pending;
-// CreatedAt and UpdatedAt are always set by the database.
+// CreatedAt and UpdatedAt are always set by the database. Without Meta, as on a
+// retry, it takes that of an earlier download of the same chart.
 func (d *DB) CreateDownload(ctx context.Context, dl Download) error {
 	if dl.Status == "" {
 		dl.Status = StatusPending
@@ -61,10 +65,13 @@ func (d *DB) CreateDownload(ctx context.Context, dl Download) error {
 	_, err := d.db.ExecContext(ctx, `
 		INSERT INTO downloads (
 			id, game_id, provider_id, provider_song_id, title, artist, charter,
-			status, progress, error_message, downchart
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?)`,
+			status, progress, error_message, downchart, meta
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?,
+			COALESCE(NULLIF(?, ''), (SELECT meta FROM downloads
+				WHERE provider_id = ? AND provider_song_id = ? AND meta <> ''
+				ORDER BY rowid DESC LIMIT 1), ''))`,
 		dl.ID, dl.GameID, dl.ProviderID, dl.ProviderSongID, dl.Title, dl.Artist, dl.Charter,
-		dl.Status, dl.Progress, dl.ErrorMessage, dl.Downchart,
+		dl.Status, dl.Progress, dl.ErrorMessage, dl.Downchart, dl.Meta, dl.ProviderID, dl.ProviderSongID,
 	)
 	if err != nil {
 		return fmt.Errorf("create download %q: %w", dl.ID, err)
@@ -208,6 +215,11 @@ func (d *DB) CancelDownload(ctx context.Context, id string) (bool, error) {
 // SetDownloadMetadata replaces the title, artist and charter of a download.
 func (d *DB) SetDownloadMetadata(ctx context.Context, id, title, artist, charter string) error {
 	return d.updateDownload(ctx, id, `title = ?, artist = ?, charter = ?`, title, artist, charter)
+}
+
+// SetDownloadPath records where the song landed in the songs folder.
+func (d *DB) SetDownloadPath(ctx context.Context, id, path string) error {
+	return d.updateDownload(ctx, id, `file_path = ?`, path)
 }
 
 // SetDownloadNote records what generating difficulties did.

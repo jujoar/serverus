@@ -79,7 +79,7 @@ func (s *server) setAutoUpdateCheck(w http.ResponseWriter, r *http.Request) {
 // busy reports whether restarting now would cut a transfer off: a queued or
 // running download, songs being synced, or a song being sent to a peer.
 func (s *server) busy(ctx context.Context) (bool, error) {
-	if s.sending.Load() > 0 || s.importing.Load() > 0 {
+	if s.restarting.Load() || s.sending.Load() > 0 || s.importing.Load() > 0 {
 		return true, nil
 	}
 	if s.syncer != nil {

@@ -48,7 +48,7 @@ Clone Hero is at its best with a full library and friends around, and keeping th
 | **Recent plays** | What was played on every device, over the last 24 hours or all history, with each song's actions. |
 | **Library Doctor** | Admins find duplicate and broken songs (`notes.chart`, `notes.mid`, `notes.midi` and `notes.txt` charts), edit `song.ini`, and rename or move song folders. |
 | **5-fret downcharter** | A clean-room generator that adds missing Hard, Medium and Easy difficulties. |
-| **Living-room friendly** | TV and gamepad navigation (`Y` jumps to the player), a fullscreen button, Serverus's own app window or fullscreen, saved per PC or set with `--app` and `--kiosk`, a mobile web app you open with a QR code, and `serverus.local` (mDNS) access. |
+| **Living-room friendly** | TV and gamepad navigation (`Y` jumps to the player), Serverus's own app window or fullscreen, saved per PC or set with `--app` and `--kiosk`, a mobile web app you open with a QR code, and `serverus.local` (mDNS) access. |
 | **Game launcher (optional)** | Admins start Clone Hero or YARG on the Serverus PC, and a global hotkey brings up Serverus's window. Off by default, per PC. |
 | **Themes and languages** | Five themes, including Light and High Contrast. Web app and installer in English, Español, 日本語, Português and Français. |
 | **Accessibility** | Keyboard and Xbox gamepad navigation by rows, visible focus, screen reader labels and reduced motion support. |
@@ -127,7 +127,7 @@ Select **Phone / QR** (in the ☰ menu on narrow screens) and scan the code from
 
 ### Settings
 
-Open **Settings** from the gear button or the account menu. Theme and language are saved to your account on that PC, so they follow you to any browser or phone that connects to it; they do not sync between PCs. UI scale is saved in each browser. Admins can also choose how Serverus opens on its own PC (**Browser tab**, **App window** or **Fullscreen**), and set its setlists folder, YARG channel and folders, score files, game launcher and hotkey. Some messages from the server are still in English.
+Open **Settings** from the gear button or the account menu. Theme and language are saved to your account on that PC, so they follow you to any browser or phone that connects to it; they do not sync between PCs. UI scale is saved in each browser. Admins can also choose how Serverus opens on its own PC (**Browser tab**, **App window** or **Fullscreen**; **Apply** restarts Serverus there in that mode), and set its setlists folder, YARG channel and folders, score files, game launcher and hotkey. Some messages from the server are still in English.
 
 ### TV and handheld
 
@@ -137,7 +137,7 @@ Open **Settings** from the gear button or the account menu. Theme and language a
 "C:\Program Files\Serverus\Serverus.exe" --kiosk
 ```
 
-With the portable version, use the path to your `Serverus.exe`. Sign in once in that window; it remembers you. The fullscreen button and **F11** switch between fullscreen and a window. Closing the window leaves Serverus in the tray, and starting it again brings the window back. To skip the shortcut, choose **App window** or **Fullscreen** under **Settings** instead; command-line options take precedence.
+With the portable version, use the path to your `Serverus.exe`. Sign in once in that window; it remembers you. **F11** switches between fullscreen and a window. Closing the window leaves Serverus in the tray, and starting it again brings the window back. To skip the shortcut, choose **App window** or **Fullscreen** under **Settings** instead; command-line options take precedence.
 
 On a gamepad, **Y** jumps to the audio player and back.
 
