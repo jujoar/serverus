@@ -89,6 +89,9 @@ type Config struct {
 	// empty: that of YargChannel, "release" or "nightly", or of the first found.
 	YargPlaylistsDir string `json:"yarg_playlists_dir,omitempty"`
 	YargChannel      string `json:"yarg_channel,omitempty"`
+	// YargScoresPath is YARG's scores.db where it is not the detected one; empty: as
+	// for the playlists.
+	YargScoresPath string `json:"yarg_scores_path,omitempty"`
 
 	LogLevel string  `json:"log_level,omitempty"` // debug, info, warn or error
 	LogFile  *string `json:"log_file,omitempty"`  // nil: default; "": no file

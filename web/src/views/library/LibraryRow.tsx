@@ -11,7 +11,7 @@ import { t } from '../../i18n'
 interface Props {
   song: Song
   isAdmin: boolean
-  scores?: { count: number; full_combo: boolean } // recorded by Clone Hero
+  scores?: { count: number; full_combo: boolean } // recorded by Clone Hero and YARG
   detail?: ReactNode // in place of the badges, as for a play
   onShare: () => void
   // Editing and deleting, where the list offers them.

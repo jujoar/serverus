@@ -1,12 +1,14 @@
 package db
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"fmt"
 	"time"
 
 	"serverus/internal/mesh"
+	"serverus/internal/scores"
 )
 
 // playedAtFormat is how CURRENT_TIMESTAMP writes play_history.played_at.
@@ -32,8 +34,9 @@ type Play struct {
 	DeviceID   string
 	DeviceName string
 	PlayedAt   time.Time
-	Score      string // JSON of Clone Hero's run; "" if not known
+	Score      string // JSON of the run; "" if not known
 	NewBest    bool
+	SourceGame string // scores.CloneHero, also if "", or scores.YARG
 }
 
 // RecordPlay stores a play, now unless p says when. ID and SyncID are set by the
@@ -60,13 +63,20 @@ func insertPlay(ctx context.Context, tx *sql.Tx, syncID string, p Play) error {
 	if p.PlayedAt.IsZero() {
 		p.PlayedAt = time.Now()
 	}
-	_, err := tx.ExecContext(ctx, `
-		INSERT INTO play_history (game_id, song_id, title, artist, charter, device_id, device_name,
-			score, new_best, played_at, sync_id, updated_at)
-		VALUES (?, NULLIF(?, 0), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		p.GameID, p.SongID, p.Title, p.Artist, p.Charter, p.DeviceID, p.DeviceName,
-		p.Score, p.NewBest, p.PlayedAt.UTC().Format(playedAtFormat), syncID, syncNow())
+	_, err := tx.ExecContext(ctx, insertPlayQuery, playValues(syncID, p)...)
 	return err
+}
+
+const insertPlayQuery = `
+	INSERT INTO play_history (game_id, song_id, title, artist, charter, device_id, device_name,
+		score, new_best, played_at, sync_id, updated_at, source_game)
+	VALUES (?, NULLIF(?, 0), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+
+// playValues are the arguments of insertPlayQuery.
+func playValues(syncID string, p Play) []any {
+	return []any{p.GameID, p.SongID, p.Title, p.Artist, p.Charter, p.DeviceID, p.DeviceName,
+		p.Score, p.NewBest, p.PlayedAt.UTC().Format(playedAtFormat), syncID, syncNow(),
+		cmp.Or(p.SourceGame, scores.CloneHero)}
 }
 
 // prunePlays applies the retention rule. Rows from before device_id count with
@@ -92,7 +102,7 @@ func prunePlays(ctx context.Context, tx *sql.Tx) error {
 }
 
 const playColumns = `id, sync_id, game_id, COALESCE(song_id, 0), title, artist, charter,
-	device_id, device_name, played_at, score, new_best`
+	device_id, device_name, played_at, score, new_best, source_game`
 
 // ListPlaysByGame returns up to limit plays, newest first; all of them if limit
 // is 0. An empty deviceFilter matches every device.
@@ -117,7 +127,7 @@ func scanPlays(rows *sql.Rows) ([]Play, error) {
 	for rows.Next() {
 		var p Play
 		err := rows.Scan(&p.ID, &p.SyncID, &p.GameID, &p.SongID, &p.Title, &p.Artist, &p.Charter,
-			&p.DeviceID, &p.DeviceName, &p.PlayedAt, &p.Score, &p.NewBest)
+			&p.DeviceID, &p.DeviceName, &p.PlayedAt, &p.Score, &p.NewBest, &p.SourceGame)
 		if err != nil {
 			return nil, fmt.Errorf("scan play: %w", err)
 		}

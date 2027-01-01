@@ -114,7 +114,7 @@ func (r *Reader) remember(path string, info fs.FileInfo, file File, status Statu
 }
 
 func readFile(path string) ([]byte, error) {
-	f, err := openShared(path)
+	f, err := OpenShared(path)
 	if err != nil {
 		return nil, err
 	}

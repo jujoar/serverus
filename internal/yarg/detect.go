@@ -89,6 +89,30 @@ func PlaylistsDir(base, override, channel string) string {
 	return filepath.Join(base, channel, PlaylistsName)
 }
 
+// ScoresPath is the scores.db that is read: override if set, else that of the
+// chosen channel, else of the first that has one, else of the first found. "" if
+// there is no channel.
+func ScoresPath(base, override, channel string) string {
+	if override != "" {
+		return override
+	}
+	found := channels(base)
+	if len(found) == 0 {
+		return ""
+	}
+	file := func(c string) string { return filepath.Join(base, c, "scores", ScoresName) }
+	if !slices.Contains(found, channel) {
+		channel = found[0]
+		if i := slices.IndexFunc(found, func(c string) bool {
+			_, err := os.Stat(file(c))
+			return err == nil
+		}); i >= 0 {
+			channel = found[i]
+		}
+	}
+	return file(channel)
+}
+
 // CheckDir accepts only an existing local folder called playlists, so that the
 // setting cannot be used to write elsewhere. It returns an error code.
 func CheckDir(path string) string {

@@ -41,6 +41,12 @@ var instruments = map[int]string{
 
 var difficulties = [maxDifficulty + 1]string{"easy", "medium", "hard", "expert"}
 
+// The games a run can be from. A run or play that does not say is Clone Hero's.
+const (
+	CloneHero = "clone_hero"
+	YARG      = "yarg"
+)
+
 // Score is the best run of one instrument and difficulty of a song.
 type Score struct {
 	Instrument   string `json:"instrument"`
@@ -51,6 +57,12 @@ type Score struct {
 	Speed        int    `json:"speed"` // percent of the charted speed
 	Stars        int    `json:"stars"`
 	Score        int    `json:"score"`
+	// The rest is left empty in what is read from scoredata.bin, whose records
+	// are compared as stored text.
+	SourceGame string `json:"source_game,omitempty"` // CloneHero or YARG
+	// StarTier is YARG's gold, silver or brutal, over its five Stars.
+	StarTier string `json:"star_tier,omitempty"`
+	Player   string `json:"player,omitempty"` // YARG's profile name
 }
 
 // Song is what the file holds about one chart.

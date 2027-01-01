@@ -11,5 +11,6 @@ import (
 func TestMain(m *testing.M) {
 	recycle.Trash = os.RemoveAll
 	defaultScorePath = func() string { return "" }
+	defaultYargBase = func() string { return "" }
 	os.Exit(m.Run())
 }

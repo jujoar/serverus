@@ -1,8 +1,13 @@
 import { useEffect, useState } from 'react'
-import { api, errorText, type ScoreData } from '../api'
+import { api, errorText, type Game, type ScoreData } from '../api'
 
-/** Where this node reads Clone Hero's scores; only admins may ask. */
-export function useScoreData() {
+const SOURCES = {
+  clone_hero: { load: api.scoreData, store: api.setScoreData },
+  yarg: { load: api.yargScores, store: api.setYargScores },
+}
+
+/** Where this node reads a game's scores; only admins may ask. */
+export function useScoreData(game: Game) {
   const [data, setData] = useState<ScoreData>()
   const [path, setPath] = useState('')
   const [error, setError] = useState('')
@@ -14,14 +19,14 @@ export function useScoreData() {
   }
 
   useEffect(() => {
-    api.scoreData().then(show, (e) => setError(errorText(e)))
-  }, [])
+    SOURCES[game].load().then(show, (e) => setError(errorText(e)))
+  }, [game])
 
   async function save(next: string) {
     setError('')
     setSaved(false)
     try {
-      show(await api.setScoreData(next))
+      show(await SOURCES[game].store(next))
       setSaved(true)
     } catch (e) {
       setError(errorText(e))

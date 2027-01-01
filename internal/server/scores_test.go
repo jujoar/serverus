@@ -31,6 +31,7 @@ type scoreTest struct {
 	store                 *db.DB
 	admin, user           string
 	root, path, configDir string // path is the default scoredata.bin
+	yargBase              string // holds no channel until a test makes one
 	ids                   map[string]string
 }
 
@@ -52,7 +53,8 @@ func scoreFile(charts ...string) []byte {
 
 func scoreSetup(t *testing.T) scoreTest {
 	t.Helper()
-	s := scoreTest{root: t.TempDir(), configDir: t.TempDir()}
+	s := scoreTest{root: t.TempDir(), configDir: t.TempDir(), yargBase: t.TempDir()}
+	yargBase := s.yargBase
 	s.path = filepath.Join(t.TempDir(), scores.FileName)
 	write(t, filepath.Join(s.root, "Loose", "song.ini"), "name=Loose")
 	write(t, filepath.Join(s.root, "Loose", "notes.chart"), looseChart)
@@ -79,6 +81,7 @@ func scoreSetup(t *testing.T) scoreTest {
 	// Never the real file of whoever runs the tests.
 	s.h = New(cfg, store, WithConfigPath(configPath), func(srv *server) {
 		srv.scoreDefault = func() string { return s.path }
+		srv.yargBase = func() string { return yargBase }
 	})
 	_, s.admin = newSession(t, store, "boss", db.RoleAdmin, time.Hour)
 	_, s.user = newSession(t, store, "guest", db.RoleUser, time.Hour)

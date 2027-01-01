@@ -34,7 +34,8 @@ export default function About({ user, updates }: { user: User; updates: UpdateSt
         <>
           <Updates updates={updates} />
           <DeleteMode />
-          <ScoreData />
+          <ScoreData game="clone_hero" />
+          <ScoreData game="yarg" />
           <SetlistsFolder />
           <Yarg />
         </>

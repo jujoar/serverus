@@ -10,9 +10,10 @@ import (
 
 	"serverus/internal/db"
 	"serverus/internal/scores"
+	"serverus/internal/yarg"
 )
 
-// The one game whose score file is read.
+// The library whose charts Clone Hero and YARG play, and keep scores of.
 const scoreGame = "clone-hero"
 
 // The most songs one summary request may name: the largest page of the library.
@@ -36,7 +37,9 @@ type songRecord struct {
 	Scores []scores.Score `json:"scores"` // the highest first
 }
 
-func (s *server) record(ctx context.Context, root string, song db.Song, file scores.File) (songRecord, error) {
+// record gathers what both games have for a song: Clone Hero by its notes MD5s,
+// YARG by its SHA-1.
+func (s *server) record(ctx context.Context, root string, song db.Song, file scores.File, history *yarg.History) (songRecord, error) {
 	out := songRecord{Scores: []scores.Score{}}
 	hashes, err := s.chartHashes(ctx, root, song)
 	if err != nil {
@@ -44,14 +47,20 @@ func (s *server) record(ctx context.Context, root string, song db.Song, file sco
 	}
 	for _, hash := range hashes.MD5s {
 		out.Plays += file[hash].Plays
-		out.Scores = append(out.Scores, file[hash].Scores...)
+		for _, run := range file[hash].Scores {
+			run.SourceGame = scores.CloneHero
+			out.Scores = append(out.Scores, run)
+		}
 	}
+	runs, games := history.Best(hashes.SHA1)
+	out.Plays += games
+	out.Scores = append(out.Scores, runs...)
 	slices.SortStableFunc(out.Scores, func(a, b scores.Score) int { return b.Score - a.Score })
 	return out, nil
 }
 
-// songScores lists what Clone Hero on this computer has recorded for a song.
-// status says why there may be nothing.
+// songScores lists what Clone Hero and YARG on this computer have recorded for a
+// song. status and yarg_status say why there may be nothing.
 func (s *server) songScores(w http.ResponseWriter, r *http.Request) {
 	gameID, root, songs, ok := s.gameSongs(w, r)
 	if !ok {
@@ -68,14 +77,15 @@ func (s *server) songScores(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	file, status := s.readScores(gameID)
+	history, yargStatus := s.readYARG(gameID)
 	found := songRecord{Scores: []scores.Score{}}
-	if len(file) > 0 {
-		if found, err = s.record(r.Context(), root, songs[i], file); err != nil {
+	if len(file) > 0 || history != nil {
+		if found, err = s.record(r.Context(), root, songs[i], file, history); err != nil {
 			internalError(w, err)
 			return
 		}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"status": status, "plays": found.Plays, "scores": found.Scores})
+	writeJSON(w, http.StatusOK, map[string]any{"status": status, "yarg_status": yargStatus, "plays": found.Plays, "scores": found.Scores})
 }
 
 type scoreSummary struct {
@@ -101,12 +111,13 @@ func (s *server) scoreSummaries(w http.ResponseWriter, r *http.Request) {
 		wanted[id] = true
 	}
 	file, status := s.readScores(gameID)
+	history, yargStatus := s.readYARG(gameID)
 	found := map[string]scoreSummary{}
 	for _, song := range songs {
-		if len(file) == 0 || !wanted[song.ID] {
+		if (len(file) == 0 && history == nil) || !wanted[song.ID] {
 			continue
 		}
-		record, err := s.record(r.Context(), root, song, file)
+		record, err := s.record(r.Context(), root, song, file, history)
 		if err != nil {
 			internalError(w, err)
 			return
@@ -118,5 +129,5 @@ func (s *server) scoreSummaries(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"status": status, "songs": found})
+	writeJSON(w, http.StatusOK, map[string]any{"status": status, "yarg_status": yargStatus, "songs": found})
 }

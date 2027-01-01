@@ -8,11 +8,13 @@ function summary(d: CardData) {
   return [
     d.title,
     d.artist,
+    d.game && t(`game.${d.game}`),
     d.instrument && instrumentName(d.instrument),
     d.difficulty && tValue('difficulty', d.difficulty),
     d.score !== undefined && `${t('scorecard.score')} ${formatNumber(d.score)}`,
     d.percent !== undefined && percentText(d.percent),
     d.stars !== undefined && t('scorecard.starsCount', { count: d.stars }),
+    d.starTier && t(`stars.${d.starTier}`),
     d.fullCombo && t('scorecard.fc'),
     d.speed !== undefined && d.speed !== 100 && t('scorecard.speedBadge', { speed: percentText(d.speed) }),
     d.player,

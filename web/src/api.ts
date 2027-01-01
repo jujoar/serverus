@@ -204,6 +204,8 @@ export const api = {
   recentScores: () => call<RecentScores>('GET', `${GAME}/scores/recent`),
   scoreData: () => call<ScoreData>('GET', '/api/node/score-data'),
   setScoreData: (path: string) => call<ScoreData>('PATCH', '/api/node/score-data', { path }),
+  yargScores: () => call<ScoreData>('GET', '/api/node/yarg-scores'),
+  setYargScores: (path: string) => call<ScoreData>('PATCH', '/api/node/yarg-scores', { path }),
 
   setlists: () => call<Setlists>('GET', `${GAME}/setlists`),
   setlist: (id: string) => call<Setlist>('GET', `${GAME}/setlists/${encodeURIComponent(id)}`),

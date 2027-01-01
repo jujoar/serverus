@@ -28,7 +28,6 @@ type setlistTest struct {
 	cfg         *config.Config
 	dir         string // the setlists folder
 	running     *bool
-	yargBase    string // has no channel until a test makes one
 	yargRunning *bool
 }
 
@@ -36,7 +35,8 @@ type setlistTest struct {
 func listSetup(t *testing.T) setlistTest {
 	t.Helper()
 	s := setlistTest{dir: filepath.Join(t.TempDir(), setlists.FolderName), running: new(bool),
-		yargBase: t.TempDir(), yargRunning: new(bool)}
+		yargRunning: new(bool)}
+	s.yargBase = t.TempDir()
 	base, yargRunning := s.yargBase, s.yargRunning
 	s.root, s.configDir = t.TempDir(), t.TempDir()
 	write(t, filepath.Join(s.root, "Loose", "song.ini"), "name=<color=#f00>Loose</color>\nartist=Band")

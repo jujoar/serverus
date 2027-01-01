@@ -63,7 +63,7 @@ const fr: Record<keyof typeof en, string> = {
 
   'recent.filter': 'Filtrer par appareil',
   'recent.allDevices': 'Tous les appareils',
-  'recent.empty': 'Rien n’a encore été joué. Les morceaux apparaissent ici automatiquement dès que vous les jouez dans Clone Hero : via son fichier de scores (scoredata.bin) à la fin d’un morceau, ou via currentsong.txt (Export Current Song) à son lancement.',
+  'recent.empty': 'Rien n’a encore été joué. Les morceaux apparaissent ici automatiquement dès que vous les jouez : dans Clone Hero, via son fichier de scores (scoredata.bin) à la fin d’un morceau ou via currentsong.txt (Export Current Song) à son lancement ; dans YARG, via ses scores (scores.db).',
   'recent.lastPlayed': 'Joué en dernier',
   'recent.removed': 'Retiré de la bibliothèque',
   'recent.window': 'Période',

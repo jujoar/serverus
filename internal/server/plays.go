@@ -23,8 +23,9 @@ type playView struct {
 	Charter    string    `json:"charter"`
 	PlayedAt   time.Time `json:"played_at"`
 	// Song is the library song, for a score card; absent if there is none.
-	Song *manifestSong `json:"song,omitempty"`
-	// Score and NewBest are what Clone Hero's score file says of this play.
+	Song       *manifestSong `json:"song,omitempty"`
+	SourceGame string        `json:"source_game"` // scores.CloneHero or scores.YARG
+	// Score and NewBest are what that game's scores say of this play.
 	Score   *scores.Score `json:"score,omitempty"`
 	NewBest bool          `json:"new_best,omitempty"`
 }
@@ -93,8 +94,9 @@ func (s *server) recordPlay(w http.ResponseWriter, r *http.Request) {
 
 // listPlays is the history of what was played on every device: what has been
 // reported, which on this machine is currentsong.txt, and what Clone Hero's score
-// file shows, here and on peers. ?device= and ?hours= narrow it; total counts
-// what they leave, of which the newest ?limit= are listed.
+// file and YARG's scores.db show, here and on peers. ?device= and ?hours= narrow
+// it; total counts what they leave, of which the newest ?limit= are listed.
+// games names every game there are plays of, whatever the filters.
 func (s *server) listPlays(w http.ResponseWriter, r *http.Request) {
 	gameID, ok := s.queueGame(w, r)
 	if !ok {
@@ -122,7 +124,12 @@ func (s *server) listPlays(w http.ResponseWriter, r *http.Request) {
 			internalError(w, err)
 			return
 		}
-		body["score_status"], body["pending"] = status, pending
+		yargPending, yargStatus, err := s.publishYARG(r.Context())
+		if err != nil {
+			internalError(w, err)
+			return
+		}
+		body["score_status"], body["yarg_status"], body["pending"] = status, yargStatus, max(pending, yargPending)
 	}
 	plays, err := s.store.ListPlaysByGame(r.Context(), gameID, "", 0)
 	if err != nil {
@@ -130,6 +137,12 @@ func (s *server) listPlays(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	devices, keys := playDevices(plays)
+	games := []string{}
+	for _, game := range []string{scores.CloneHero, scores.YARG} {
+		if slices.ContainsFunc(plays, func(p db.Play) bool { return p.SourceGame == game }) {
+			games = append(games, game)
+		}
+	}
 	if want := r.URL.Query().Get("device"); want != "" {
 		plays, keys = ofDevice(plays, keys, want)
 	}
@@ -144,13 +157,14 @@ func (s *server) listPlays(w http.ResponseWriter, r *http.Request) {
 	out := make([]playView, 0, min(total, limit))
 	for i, p := range plays[:min(total, limit)] {
 		view := playView{ID: p.ID, DeviceKey: keys[i], DeviceName: p.DeviceName, Title: p.Title,
-			Artist: p.Artist, Charter: p.Charter, PlayedAt: p.PlayedAt}
+			Artist: p.Artist, Charter: p.Charter, PlayedAt: p.PlayedAt, SourceGame: p.SourceGame}
 		plain(&view.Title, &view.Artist, &view.Charter)
 		if p.SongID != 0 {
 			view.SongID = &p.SongID
 		}
 		var run scores.Score
 		if p.Score != "" && json.Unmarshal([]byte(p.Score), &run) == nil {
+			run.SourceGame = p.SourceGame
 			view.Score, view.NewBest = &run, p.NewBest
 		}
 		out = append(out, view)
@@ -173,7 +187,7 @@ func (s *server) listPlays(w http.ResponseWriter, r *http.Request) {
 		internalError(w, err)
 		return
 	}
-	body["plays"], body["total"], body["devices"] = out, total, devices
+	body["plays"], body["total"], body["devices"], body["games"] = out, total, devices, games
 	body["charts_pending"] = chartsPending
 	writeJSON(w, http.StatusOK, body)
 }

@@ -77,6 +77,8 @@ func (s *server) routes() *http.ServeMux {
 	handle("PATCH", "/api/node/sources", s.RequireAdmin(s.setSources))
 	handle("GET", "/api/node/score-data", s.RequireAdmin(s.getScoreData))
 	handle("PATCH", "/api/node/score-data", s.RequireAdmin(s.setScoreData))
+	handle("GET", "/api/node/yarg-scores", s.RequireAdmin(s.getYargScores))
+	handle("PATCH", "/api/node/yarg-scores", s.RequireAdmin(s.setYargScores))
 	handle("GET", "/api/node/setlists-folder", s.RequireAdmin(s.getSetlistsFolder))
 	handle("PATCH", "/api/node/setlists-folder", s.RequireAdmin(s.setSetlistsFolder))
 	handle("GET", "/api/node/yarg", s.RequireAdmin(s.getYarg))

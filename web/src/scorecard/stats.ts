@@ -16,7 +16,7 @@ export const describeScore = (s: SongScore) =>
     capitalize(instrumentName(s.instrument)),
     tValue('difficulty', s.difficulty),
     percentText(s.percent),
-    `${s.stars}★`,
+    s.star_tier ? `${s.stars}★ ${t(`stars.${s.star_tier}`)}` : `${s.stars}★`,
     s.full_combo && t('scorecard.badgeFc'),
     s.speed !== 100 && t('scorecard.speedBadge', { speed: percentText(s.speed) }),
   ].filter(Boolean).join(' · ')
@@ -83,8 +83,9 @@ function words(ctx: CanvasRenderingContext2D, text: string, y: number, size: num
   }
 }
 
-// Clone Hero shows five stars, and up to seven for the best runs.
-function starRow(ctx: CanvasRenderingContext2D, stars: number, y: number, radius: number, p: Palette): Item {
+// Clone Hero shows five stars, and up to seven for the best runs. YARG's five
+// may be gold, silver or brutal, which a label beside them also says.
+function starRow(ctx: CanvasRenderingContext2D, stars: number, y: number, radius: number, p: Palette, color = p.star): Item {
   const slots = Math.max(5, stars)
   const step = radius * 2.3
   return {
@@ -92,8 +93,8 @@ function starRow(ctx: CanvasRenderingContext2D, stars: number, y: number, radius
     draw: (x) => {
       for (let i = 0; i < slots; i++) {
         star(ctx, x + radius + i * step, y, radius)
-        ctx.fillStyle = p.star
-        ctx.strokeStyle = i < stars ? p.star : p.muted
+        ctx.fillStyle = color
+        ctx.strokeStyle = i < stars ? color : p.muted
         ctx.lineWidth = 3
         if (i < stars) ctx.fill()
         ctx.stroke()
@@ -121,7 +122,14 @@ export function stats(ctx: CanvasRenderingContext2D, data: CardData, p: Palette,
 
   const result: Item[] = []
   if (data.percent !== undefined) result.push(words(ctx, percentText(data.percent), y + 34 * scale, 68 * scale, 700, p.text))
-  if (data.stars !== undefined) result.push(starRow(ctx, data.stars, y + 34 * scale, 25 * scale, p))
+  if (data.stars !== undefined) {
+    const tier = data.starTier && { gold: p.star, silver: p.secondary, brutal: p.frets[1] }[data.starTier]
+    result.push(starRow(ctx, data.stars, y + 34 * scale, 25 * scale, p, tier || p.star))
+    if (data.starTier) {
+      // Centered on the stars: a pill is 1.9 times its text high.
+      result.push(pill(ctx, t(`stars.${data.starTier}`).toLocaleUpperCase(), y + 34 * scale - 26 * scale * 0.95, 26 * scale, p.surface, tier!, tier, data.starTier === 'gold' ? tier : undefined))
+    }
+  }
   row(ctx, result, x, width, centered, 36 * scale)
   if (result.length) y += 100 * scale
 

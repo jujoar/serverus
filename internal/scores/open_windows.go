@@ -5,9 +5,9 @@ import (
 	"syscall"
 )
 
-// openShared opens path for reading only, and lets others write, rename or
-// delete it meanwhile. os.Open would hold back the last two.
-func openShared(path string) (*os.File, error) {
+// OpenShared opens a game's file for reading only, and lets others write, rename
+// or delete it meanwhile. os.Open would hold back the last two.
+func OpenShared(path string) (*os.File, error) {
 	name, err := syscall.UTF16PtrFromString(path)
 	if err != nil {
 		return nil, err

@@ -132,6 +132,7 @@ export interface LibraryPage {
   // With the scored filter:
   pending?: number // songs still to be matched
   score_status?: ScoreStatus
+  yarg_status?: YargScoreStatus
 }
 
 export interface AudioInfo {
@@ -240,7 +241,8 @@ export interface Play {
   played_at: string
   /** The library song, if it is still there. */
   song?: Song
-  /** What Clone Hero's score file says of this play, if it saw it. */
+  source_game: Game
+  /** What that game's scores say of this play, if they saw it. */
   score?: SongScore
   new_best?: boolean
 }
@@ -249,7 +251,9 @@ export interface PlayHistory {
   plays: Play[] // newest first
   total: number // those the filters leave, listed or not
   devices: { key: string; name: string }[] // every device with plays
+  games: Game[] // every game there are plays of
   score_status?: ScoreStatus
+  yarg_status?: YargScoreStatus
   pending?: number // songs not yet matched with the score file
   charts_pending?: number // listed songs whose charts are still to be read
 }
@@ -498,7 +502,10 @@ export interface SongIni {
   fields: Record<IniField, string>
 }
 
-/** The best run Clone Hero recorded of one instrument and difficulty. */
+/** The game a run or a play was in. Both play the songs of one library. */
+export type Game = 'clone_hero' | 'yarg'
+
+/** The best run a game recorded of one instrument and difficulty. */
 export interface SongScore {
   instrument: string // an instrument.* key, or "other"
   instrument_id: number
@@ -506,16 +513,22 @@ export interface SongScore {
   percent: number
   full_combo: boolean
   speed: number // percent of the charted speed
-  stars: number // 0 to 7
+  stars: number // 0 to 7 in Clone Hero, 0 to 5 in YARG
   score: number
+  source_game?: Game // absent: Clone Hero
+  star_tier?: 'gold' | 'silver' | 'brutal' // YARG's special stars
+  player?: string // YARG's profile name
 }
 
 /** Whether Clone Hero's score file could be read. */
 export type ScoreStatus = 'ok' | 'missing' | 'unsupported' | 'invalid' | 'unreadable'
+/** The same of YARG's scores.db, which may also be in the middle of a write. */
+export type YargScoreStatus = ScoreStatus | 'busy'
 
 export interface SongScores {
-  status: ScoreStatus
-  plays: number // of the song, over all instruments
+  status: ScoreStatus // of Clone Hero's score file
+  yarg_status: YargScoreStatus
+  plays: number // of the song, over both games and all instruments
   scores: SongScore[] // the highest first
 }
 
@@ -524,14 +537,15 @@ export interface ScoreSummaries {
   songs: Record<string, { count: number; full_combo: boolean }> // only songs with scores
 }
 
+/** Where this node reads a game's scores, and how that went. */
 export interface ScoreData {
   path: string // this node's override; "" uses the default
   default_path: string
-  status: ScoreStatus
+  status: YargScoreStatus // 'busy' is YARG's alone
   songs: number
 }
 
-/** A library song seen to have been played in Clone Hero. */
+/** A library song seen to have been played. */
 export interface RecentSong {
   song: Song
   played_at: string
@@ -541,7 +555,8 @@ export interface RecentSong {
 }
 
 export interface RecentScores {
-  status: ScoreStatus
+  status: ScoreStatus // of Clone Hero's score file
+  yarg_status: YargScoreStatus
   songs: RecentSong[] // newest first
   pending: number // library songs still to be matched
   unmatched: number // played charts the library does not have

@@ -64,8 +64,11 @@ type server struct {
 	unhashable   sync.Map            // songs whose charts could not be read
 	unreadCharts sync.Map            // the same, of the chart survey
 
-	publishMu sync.Mutex   // held while score plays go into the history
-	published publishState // guarded by publishMu
+	yargScores yarg.ScoreReader // YARG's scores.db
+
+	publishMu     sync.Mutex   // held while score plays go into the history
+	published     publishState // guarded by publishMu
+	publishedYARG yargState    // guarded by publishMu
 
 	setlists    *setlists.Manager // the setlist files of this computer
 	gameRunning func() bool       // whether Clone Hero is running here
@@ -105,7 +108,7 @@ func New(cfg *config.Config, store *db.DB, opts ...Option) http.Handler {
 	s := &server{cfg: cfg, store: store, logger: slog.Default(), pickFolder: nativeFolderPicker,
 		installDirs: cloneHeroInstallDirs, joins: newJoinStore(),
 		spotify: spotify.NewClient(), matchTurn: make(chan struct{}, 1), scoreDefault: defaultScorePath,
-		gameRunning: setlists.GameRunning, yargRunning: setlists.YargRunning, yargBase: yarg.Base}
+		gameRunning: setlists.GameRunning, yargRunning: setlists.YargRunning, yargBase: defaultYargBase}
 	for _, opt := range opts {
 		opt(s)
 	}

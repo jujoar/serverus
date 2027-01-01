@@ -1,6 +1,7 @@
 package server
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -9,6 +10,7 @@ import (
 
 	"serverus/internal/db"
 	"serverus/internal/scores"
+	"serverus/internal/yarg"
 )
 
 // The most songs "Recently played" lists.
@@ -23,8 +25,9 @@ type recentSong struct {
 }
 
 type recentView struct {
-	Status scores.Status `json:"status"`
-	Songs  []recentSong  `json:"songs"` // newest first
+	Status     scores.Status `json:"status"` // of Clone Hero's score file
+	YargStatus scores.Status `json:"yarg_status"`
+	Songs      []recentSong  `json:"songs"` // newest first
 	// Pending counts the library songs still to be matched.
 	Pending int `json:"pending"`
 	// Unmatched counts the charts played that the library does not have.
@@ -33,7 +36,7 @@ type recentView struct {
 	ChartsPending int `json:"charts_pending"`
 }
 
-// trackedPlay is a play of a library song seen in Clone Hero's score file.
+// trackedPlay is a play of a library song seen in a game's scores.
 type trackedPlay struct {
 	song    db.Song // with the names as shown
 	at      time.Time
@@ -48,14 +51,14 @@ type trackedHistory struct {
 	pending, unmatched int           // see recentView
 }
 
-// recentScores lists the library songs seen to have been played in Clone Hero on
-// this computer since Serverus began to look.
+// recentScores lists the library songs played on this computer: in Clone Hero
+// since Serverus began to look, and in YARG, which dates every play.
 func (s *server) recentScores(w http.ResponseWriter, r *http.Request) {
 	gameID, root, songs, ok := s.gameSongs(w, r)
 	if !ok {
 		return
 	}
-	view := recentView{Status: scores.StatusMissing, Songs: []recentSong{}}
+	view := recentView{Status: scores.StatusMissing, YargStatus: scores.StatusMissing, Songs: []recentSong{}}
 	if gameID == scoreGame {
 		if err := s.fillRecent(r.Context(), &view, root, songs); err != nil {
 			internalError(w, err)
@@ -70,7 +73,16 @@ func (s *server) fillRecent(ctx context.Context, view *recentView, root string, 
 	if err != nil {
 		return err
 	}
-	view.Status, view.Pending, view.Unmatched = history.status, history.pending, history.unmatched
+	yargHistory, yargStatus := s.readYARG(scoreGame)
+	if err := s.addYargPlays(ctx, &history, root, songs, yargHistory); err != nil {
+		return err
+	}
+	view.Status, view.YargStatus = history.status, yargStatus
+	view.Pending, view.Unmatched = history.pending, history.unmatched
+	// Not known until every song has been matched.
+	if view.Pending > 0 {
+		view.Unmatched = 0
+	}
 	listed := map[int64]bool{}
 	for _, p := range history.plays {
 		// A song is listed once, for its latest play.
@@ -88,6 +100,38 @@ func (s *server) fillRecent(ctx context.Context, view *recentView, root string, 
 	}
 	view.ChartsPending, err = s.describeCharts(ctx, root, songs, listedSongs)
 	return err
+}
+
+// addYargPlays merges the latest game of each library song in YARG's scores into
+// history, which stays newest first. songs have the names as shown.
+func (s *server) addYargPlays(ctx context.Context, history *trackedHistory, root string, songs []db.Song, found *yarg.History) error {
+	if found == nil || len(found.Plays) == 0 {
+		return nil
+	}
+	bySHA1, pending, err := s.songsBySHA1(ctx, root, songs, found)
+	if err != nil {
+		return err
+	}
+	history.pending = max(history.pending, pending)
+	latest := map[string]yarg.Play{} // by chart; the highest score of its last game
+	unmatched := map[string]bool{}
+	for _, p := range found.Plays {
+		if _, ok := bySHA1[p.SHA1]; !ok {
+			unmatched[p.SHA1] = true
+		} else if last, ok := latest[p.SHA1]; !ok || (p.RecordID == last.RecordID && p.Run.Score > last.Run.Score) {
+			latest[p.SHA1] = p
+		}
+	}
+	for sha1, p := range latest {
+		_, games := found.Best(sha1)
+		run := p.Run
+		history.plays = append(history.plays, trackedPlay{song: bySHA1[sha1], at: p.PlayedAt, plays: games, score: &run, newBest: p.NewBest})
+	}
+	history.unmatched += len(unmatched)
+	slices.SortStableFunc(history.plays, func(a, b trackedPlay) int {
+		return cmp.Or(b.at.Compare(a.at), cmp.Compare(a.song.Title, b.song.Title))
+	})
+	return nil
 }
 
 // trackedPlays looks at the score file and matches the plays seen in it with the
@@ -136,6 +180,9 @@ func (s *server) trackedPlays(ctx context.Context, root string, songs []db.Song)
 			top := slices.MaxFunc(all, func(a, b scores.Score) int { return a.Score - b.Score })
 			play.score = &top
 		}
+		if play.score != nil {
+			play.score.SourceGame = scores.CloneHero
+		}
 		history.plays = append(history.plays, play)
 	}
 	// Not known until every song has been matched.
@@ -145,20 +192,26 @@ func (s *server) trackedPlays(ctx context.Context, root string, songs []db.Song)
 	return history, nil
 }
 
-// scoredSongs keeps the songs Clone Hero has a record of.
-func (s *server) scoredSongs(ctx context.Context, gameID, root string, songs []db.Song) ([]db.Song, scores.Status, int, error) {
+// scoreStates says whether each game's scores could be read.
+type scoreStates struct{ cloneHero, yarg scores.Status }
+
+// scoredSongs keeps the songs Clone Hero or YARG has a record of.
+func (s *server) scoredSongs(ctx context.Context, gameID, root string, songs []db.Song) ([]db.Song, scoreStates, int, error) {
 	file, status := s.readScores(gameID)
-	if len(file) == 0 {
-		return nil, status, 0, nil
+	history, yargStatus := s.readYARG(gameID)
+	states := scoreStates{status, yargStatus}
+	if len(file) == 0 && (history == nil || len(history.Plays) == 0) {
+		return nil, states, 0, nil
 	}
-	index, pending, err := s.chartIndex(ctx, root, songs, nil)
+	index, pending, err := s.hashIndex(ctx, root, songs, nil)
 	if err != nil {
-		return nil, status, 0, err
+		return nil, states, 0, err
 	}
 	return slices.DeleteFunc(songs, func(song db.Song) bool {
-		return !slices.ContainsFunc(index[song.ID], func(hash string) bool {
+		hashes := index[song.ID]
+		return !history.Has(hashes.SHA1) && !slices.ContainsFunc(hashes.MD5s, func(hash string) bool {
 			_, found := file[hash]
 			return found
 		})
-	}), status, pending, nil
+	}), states, pending, nil
 }
