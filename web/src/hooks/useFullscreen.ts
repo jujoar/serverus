@@ -1,21 +1,8 @@
 import { useEffect, useState } from 'react'
-
-// The bridge to the Serverus window; see internal/window.
-interface ShellWebView {
-  postMessage(message: 'fullscreen:toggle' | 'fullscreen:query'): void
-  addEventListener(type: 'message', listener: (event: { data: unknown }) => void): void
-  removeEventListener(type: 'message', listener: (event: { data: unknown }) => void): void
-}
-
-declare global {
-  interface Window {
-    __serverusShell?: boolean // set by the Serverus window before the page runs
-    chrome?: { webview?: ShellWebView }
-  }
-}
+import { shell as bridge } from '../webview'
 
 // Its own window goes fullscreen by itself, which no gamepad press is refused.
-const shell = window.__serverusShell ? window.chrome?.webview : undefined
+const shell = bridge // a local constant stays narrowed inside the callbacks
 
 /** The fullscreen state of the window or page. Safari on iPhone has none to offer. */
 export function useFullscreen() {

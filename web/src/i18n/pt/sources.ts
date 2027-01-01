@@ -4,9 +4,8 @@ export default {
   'search.source.all': 'Ambas',
   'search.noneYet': 'Ainda não há correspondências nesta página. Carregue mais para continuar procurando.',
   'song.manualFormat': 'Download manual ({format})',
-  'song.openPage': 'Abrir página',
-  'song.openPageNamed': 'Abrir página: {title} (nova aba)',
-  'song.openPageGamepad': 'Para abrir links, use o toque, o mouse ou o teclado.',
+  'link.copy': 'Copiar link',
+  'link.copyPageNamed': 'Copiar link da página de {title}',
   'batch.manual': '{count} exigem download manual.',
   'batch.manual_one': '{count} exige download manual.',
 

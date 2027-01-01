@@ -26,9 +26,14 @@ func (s *server) device() (id, name string) {
 	return s.cfg.NodeID, local.LocalPlay.Device()
 }
 
+// publishInBackground runs after each look at Clone Hero's score file, and so
+// also looks at YARG's as often.
 func (s *server) publishInBackground(ctx context.Context) {
 	if _, err := s.publishPlays(ctx); err != nil && ctx.Err() == nil {
 		s.logger.Warn("publish played songs", "err", err)
+	}
+	if _, _, err := s.publishYARG(ctx); err != nil && ctx.Err() == nil {
+		s.logger.Warn("publish YARG plays", "err", err)
 	}
 }
 

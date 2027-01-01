@@ -38,6 +38,8 @@ type (
 		// Since v1.4; older nodes ignore them and send none.
 		DeviceID, Score string
 		NewBest         bool
+		// Since v1.5; "" from older nodes, which also drop it when they relay.
+		SourceGame string `json:"source_game,omitempty"`
 	}
 	ClusterNotification struct {
 		SyncID, TargetRole, TargetUser, Kind, Title, Body, LinkTab, ReadAt, CreatedAt, RefID string
@@ -51,6 +53,8 @@ type Cluster struct {
 	Accounts      []ClusterAccount      `json:"account_requests"`
 	Plays         []ClusterPlay         `json:"play_history"`
 	Notifications []ClusterNotification `json:"notifications"`
+	// Since v1.5, with their tombstones; older nodes ignore them and send none.
+	Setlists []Setlist `json:"setlists,omitempty"`
 }
 
 // ExportCluster reads the records to send to peers.
@@ -85,10 +89,10 @@ func (d *DB) ExportCluster(ctx context.Context) (c Cluster, err error) {
 	}
 	c.Plays, err = collect(ctx, d, `SELECT p.sync_id, p.game_id, COALESCE(s.file_path, ''), p.title,
 		p.artist, p.charter, p.device_name, CAST(p.played_at AS TEXT), p.updated_at,
-		p.device_id, p.score, p.new_best
+		p.device_id, p.score, p.new_best, p.source_game
 		FROM play_history p LEFT JOIN songs s ON s.id = p.song_id`, func(p *ClusterPlay) []any {
 		return []any{&p.SyncID, &p.GameID, &p.SongPath, &p.Title, &p.Artist, &p.Charter, &p.DeviceName,
-			&p.PlayedAt, &p.UpdatedAt, &p.DeviceID, &p.Score, &p.NewBest}
+			&p.PlayedAt, &p.UpdatedAt, &p.DeviceID, &p.Score, &p.NewBest, &p.SourceGame}
 	})
 	if err != nil {
 		return c, err
@@ -99,12 +103,16 @@ func (d *DB) ExportCluster(ctx context.Context) (c Cluster, err error) {
 		return []any{&n.SyncID, &n.TargetRole, &n.TargetUser, &n.Kind, &n.Title, &n.Body, &n.LinkTab,
 			&n.ReadAt, &n.CreatedAt, &n.RefID}
 	})
+	if err != nil {
+		return c, err
+	}
+	c.Setlists, err = d.ListSetlists(ctx, true)
 	return c, err
 }
 
 // collect scans every row of query into the fields that fields points at.
-func collect[T any](ctx context.Context, d *DB, query string, fields func(*T) []any) ([]T, error) {
-	rows, err := d.db.QueryContext(ctx, query)
+func collect[T any](ctx context.Context, d *DB, query string, fields func(*T) []any, args ...any) ([]T, error) {
+	rows, err := d.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("export cluster records: %w", err)
 	}

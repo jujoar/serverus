@@ -1,15 +1,22 @@
+import { useState } from 'react'
 import type { User } from '../../api'
+import type { Launcher as LauncherState } from '../../hooks/useLauncher'
 import { useNodeInfo } from '../../hooks/useNodeInfo'
 import type { Updates as UpdateState } from '../../hooks/useUpdate'
 import { useVersion } from '../../hooks/useVersion'
 import { t, tValue } from '../../i18n'
+import CreditsModal from './CreditsModal'
 import DeleteMode from './DeleteMode'
+import Launcher from './Launcher'
 import ScoreData from './ScoreData'
+import SetlistsFolder from './SetlistsFolder'
 import Updates from './Updates'
+import Yarg from './Yarg'
 
-export default function About({ user, updates }: { user: User; updates: UpdateState }) {
+export default function About({ user, updates, launcher }: { user: User; updates: UpdateState; launcher: LauncherState }) {
   const node = useNodeInfo()
   const version = useVersion()
+  const [credits, setCredits] = useState(false)
 
   return (
     <>
@@ -27,12 +34,20 @@ export default function About({ user, updates }: { user: User; updates: UpdateSt
           <dt>{t('about.version')}</dt>
           <dd className="font-mono">{version ? `Serverus v${version}` : '—'}</dd>
         </dl>
+        <button type="button" className="btn-secondary min-h-11 self-start" data-focusable aria-haspopup="dialog" onClick={() => setCredits(true)}>
+          {t('credits.button')}
+        </button>
+        {credits && <CreditsModal onClose={() => setCredits(false)} />}
       </div>
       {user.role === 'admin' && (
         <>
           <Updates updates={updates} />
+          <Launcher launcher={launcher} />
           <DeleteMode />
-          <ScoreData />
+          <ScoreData game="clone_hero" />
+          <ScoreData game="yarg" />
+          <SetlistsFolder />
+          <Yarg />
         </>
       )}
     </>

@@ -24,10 +24,11 @@ import (
 // meshDevice is one node of a network, with its own library and score file.
 type meshDevice struct {
 	scoreTest
-	id, name string
-	url      string
-	sync     *syncer.Syncer
+	id, name  string
+	url       string
+	sync      *syncer.Syncer
 	configure func(peer string)
+	mirror    func() // makes the node read-only
 }
 
 func newMeshDevice(t *testing.T, id, name, key string) *meshDevice {
@@ -35,6 +36,7 @@ func newMeshDevice(t *testing.T, id, name, key string) *meshDevice {
 	d := &meshDevice{id: id, name: name}
 	d.root = t.TempDir()
 	d.path = filepath.Join(t.TempDir(), scores.FileName)
+	d.yargBase = t.TempDir()
 	write(t, filepath.Join(d.root, "Loose", "song.ini"), "name=Loose\nartist=Band")
 	write(t, filepath.Join(d.root, "Loose", "notes.chart"), looseChart)
 	store, err := db.Memory()
@@ -50,13 +52,17 @@ func newMeshDevice(t *testing.T, id, name, key string) *meshDevice {
 		Server: &config.ServerConfig{SongsDirs: map[string]string{"clone-hero": d.root},
 			LocalPlay: &config.LocalPlayConfig{DeviceName: name}}}
 	quiet := slog.New(slog.NewTextHandler(io.Discard, nil))
-	d.h = New(cfg, store, WithLogger(quiet), func(s *server) { s.scoreDefault = func() string { return d.path } })
+	d.h = New(cfg, store, WithLogger(quiet), func(s *server) {
+		s.scoreDefault = func() string { return d.path }
+		s.yargBase = func() string { return d.yargBase }
+	})
 	srv := httptest.NewServer(d.h)
 	t.Cleanup(srv.Close)
 	d.url = srv.URL
 	d.sync = syncer.New(cfg, store, quiet)
 	// The peer is set once both are listening.
 	d.configure = func(peer string) { cfg.Peers = []string{peer} }
+	d.mirror = func() { cfg.SyncMode = config.SyncReadOnly }
 	_, d.user = newSession(t, store, "user-"+id, db.RoleUser, time.Hour)
 	return d
 }
@@ -112,7 +118,7 @@ func TestScorePlaysTravelBetweenDevices(t *testing.T) {
 			for _, on := range []*meshDevice{pc, deck} {
 				all := history(t, on.h, on.user, "")
 				if all.Total != 2 || len(all.Devices) != 2 {
-t.Fatalf("on %s: %d rows, devices %+v", on.id, all.Total, all.Devices)
+					t.Fatalf("on %s: %d rows, devices %+v", on.id, all.Total, all.Devices)
 				}
 				for i, of := range []*meshDevice{pc, deck} {
 					got := history(t, on.h, on.user, "?device="+of.id)

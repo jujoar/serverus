@@ -132,6 +132,7 @@ export interface LibraryPage {
   // With the scored filter:
   pending?: number // songs still to be matched
   score_status?: ScoreStatus
+  yarg_status?: YargScoreStatus
 }
 
 export interface AudioInfo {
@@ -145,6 +146,48 @@ export interface LaunchSetting {
   mode: LaunchMode
   supported: boolean
   native: boolean // its own window; otherwise Edge, Chrome or Brave
+}
+
+/** A game the Serverus PC can start. */
+export interface LauncherGame {
+  id: Game
+  name: string
+  exe: string
+  path: string // the admin's; "" uses the detected one
+  detected_path: string
+  available: boolean
+  running: boolean
+  error?: string // the code of what is wrong with path
+}
+
+export interface HotkeySetting {
+  supported: boolean
+  enabled: boolean
+  combo: string
+  combos: string[]
+  registered: boolean
+  error?: string // a code
+  window: boolean // without WebView2 a press cannot hide what it opened
+}
+
+export interface LauncherStatus {
+  supported: boolean
+  enabled: boolean
+  games: LauncherGame[]
+  hotkey: HotkeySetting
+}
+
+export interface LaunchReply {
+  status: 'launched' | 'already_running'
+  focused: boolean
+}
+
+export interface LauncherChange {
+  enabled?: boolean
+  clone_hero_path?: string
+  yarg_path?: string
+  hotkey_enabled?: boolean
+  hotkey?: string
 }
 
 /** Where a search looks: enchor.us, RhythmVerse or both. */
@@ -240,7 +283,8 @@ export interface Play {
   played_at: string
   /** The library song, if it is still there. */
   song?: Song
-  /** What Clone Hero's score file says of this play, if it saw it. */
+  source_game: Game
+  /** What that game's scores say of this play, if they saw it. */
   score?: SongScore
   new_best?: boolean
 }
@@ -249,7 +293,9 @@ export interface PlayHistory {
   plays: Play[] // newest first
   total: number // those the filters leave, listed or not
   devices: { key: string; name: string }[] // every device with plays
+  games: Game[] // every game there are plays of
   score_status?: ScoreStatus
+  yarg_status?: YargScoreStatus
   pending?: number // songs not yet matched with the score file
   charts_pending?: number // listed songs whose charts are still to be read
 }
@@ -498,7 +544,10 @@ export interface SongIni {
   fields: Record<IniField, string>
 }
 
-/** The best run Clone Hero recorded of one instrument and difficulty. */
+/** The game a run or a play was in. Both play the songs of one library. */
+export type Game = 'clone_hero' | 'yarg'
+
+/** The best run a game recorded of one instrument and difficulty. */
 export interface SongScore {
   instrument: string // an instrument.* key, or "other"
   instrument_id: number
@@ -506,16 +555,22 @@ export interface SongScore {
   percent: number
   full_combo: boolean
   speed: number // percent of the charted speed
-  stars: number // 0 to 7
+  stars: number // 0 to 7 in Clone Hero, 0 to 5 in YARG
   score: number
+  source_game?: Game // absent: Clone Hero
+  star_tier?: 'gold' | 'silver' | 'brutal' // YARG's special stars
+  player?: string // YARG's profile name
 }
 
 /** Whether Clone Hero's score file could be read. */
 export type ScoreStatus = 'ok' | 'missing' | 'unsupported' | 'invalid' | 'unreadable'
+/** The same of YARG's scores.db, which may also be in the middle of a write. */
+export type YargScoreStatus = ScoreStatus | 'busy'
 
 export interface SongScores {
-  status: ScoreStatus
-  plays: number // of the song, over all instruments
+  status: ScoreStatus // of Clone Hero's score file
+  yarg_status: YargScoreStatus
+  plays: number // of the song, over both games and all instruments
   scores: SongScore[] // the highest first
 }
 
@@ -524,14 +579,15 @@ export interface ScoreSummaries {
   songs: Record<string, { count: number; full_combo: boolean }> // only songs with scores
 }
 
+/** Where this node reads a game's scores, and how that went. */
 export interface ScoreData {
   path: string // this node's override; "" uses the default
   default_path: string
-  status: ScoreStatus
+  status: YargScoreStatus // 'busy' is YARG's alone
   songs: number
 }
 
-/** A library song seen to have been played in Clone Hero. */
+/** A library song seen to have been played. */
 export interface RecentSong {
   song: Song
   played_at: string
@@ -541,9 +597,81 @@ export interface RecentSong {
 }
 
 export interface RecentScores {
-  status: ScoreStatus
+  status: ScoreStatus // of Clone Hero's score file
+  yarg_status: YargScoreStatus
   songs: RecentSong[] // newest first
   pending: number // library songs still to be matched
   unmatched: number // played charts the library does not have
   charts_pending: number // listed songs whose charts are still to be read
+}
+
+/** How a setlist's file stands on the Serverus PC. */
+export type SetlistFileState = 'synced' | 'changed' | 'unreadable' | 'error' | 'pending'
+export type SetlistsFolderStatus = 'ok' | 'missing' | 'unwritable'
+/** The games a setlist is written for. */
+export type SetlistTarget = 'clone-hero' | 'yarg'
+
+export interface SetlistFile {
+  name: string
+  state: SetlistFileState
+}
+
+export interface SetlistSummary {
+  id: string
+  name: string
+  count: number
+  updated_at: string // also the version of its songs
+  file: SetlistFile
+  yarg_file?: SetlistFile // absent where the PC keeps no YARG playlists
+}
+
+export interface Setlists {
+  setlists: SetlistSummary[]
+  folder: SetlistsFolderStatus
+  game_running: boolean // Clone Hero, on the Serverus PC
+  yarg_running: boolean
+  writable: boolean
+  importable: number // setlist files there that Serverus does not have
+  // Absent where the PC has no YARG playlists folder.
+  yarg?: { folder: SetlistsFolderStatus; importable: number; favorites: number }
+}
+
+export interface SetlistItem {
+  song_md5: string // '' for a song only YARG has named
+  song_sha1?: string
+  speed_pct: number
+  title: string // '' if no node has told
+  artist: string
+  song?: Song // absent while not installed here
+}
+
+export interface Setlist extends SetlistSummary {
+  items: SetlistItem[]
+  pending: number // library songs still to be matched
+  charts_pending: number
+  game_running: boolean
+  yarg_running: boolean
+  writable: boolean
+}
+
+export interface SetlistImport {
+  imported: number
+  skipped: string[] // files that are not setlists
+}
+
+export interface SetlistsFolder {
+  path: string // the override; '' uses the default
+  default_path: string
+  status: SetlistsFolderStatus
+}
+
+export type YargChannel = '' | 'release' | 'nightly' // '' takes the first found
+
+export interface YargSettings {
+  path: string // the override; '' uses the detected folder
+  channel: YargChannel
+  active_path: string // where playlists go; '' for nowhere
+  status: SetlistsFolderStatus
+  running: boolean
+  installs: { channel: Exclude<YargChannel, ''>; data_path: string; song_folders: string[] }[]
 }

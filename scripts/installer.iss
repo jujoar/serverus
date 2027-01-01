@@ -4,7 +4,7 @@
 ; Keep this file UTF-8 with BOM.
 
 #ifndef AppVersion
-  #define AppVersion "1.4.0"
+  #define AppVersion "1.5.0"
 #endif
 
 [Setup]
@@ -92,6 +92,7 @@ Name: "autostart"; Description: "{cm:AutoStart}"; Flags: unchecked
 
 [Files]
 Source: "..\dist\Serverus.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\THIRD_PARTY_NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 ; Tells Serverus it is installed, so each Windows account keeps its own
 ; settings, database and log in %LOCALAPPDATA%\Serverus.

@@ -4,9 +4,8 @@ export default {
   'search.source.all': 'Ambas',
   'search.noneYet': 'Aún no hay coincidencias en esta página. Carga más para seguir buscando.',
   'song.manualFormat': 'Descarga manual ({format})',
-  'song.openPage': 'Abrir página',
-  'song.openPageNamed': 'Abrir página: {title} (pestaña nueva)',
-  'song.openPageGamepad': 'Para abrir enlaces, usa la pantalla táctil, el ratón o el teclado.',
+  'link.copy': 'Copiar enlace',
+  'link.copyPageNamed': 'Copiar enlace a la página de {title}',
   'batch.manual': '{count} requieren descarga manual.',
   'batch.manual_one': '{count} requiere descarga manual.',
 

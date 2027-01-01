@@ -14,6 +14,8 @@ func (o *options) useWindow(launch launchFlags, given bool) (*window.Host, func(
 	open := launch.savedOpener(given, o.configPath, openAs)
 	o.browse, o.trayOpen, o.closeWindow = open, open, win.Close
 	o.outside = launch.savedOpener(given, o.configPath, opener(nil))
+	o.hotkey = &globalHotkey{register: win.SetHotkey,
+		press: launch.toggler(given, o.configPath, win.Retreat, openAs)}
 	var asked string // the mode this launch names, for a running instance
 	if given {
 		asked = launch.mode().String()

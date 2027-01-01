@@ -47,4 +47,5 @@ export default {
   'update.whatsNew': 'Novidades',
   'update.published': 'Publicada em {date}',
   'update.viewRelease': 'Notas completas no GitHub',
+  'link.copyRelease': 'Copiar link das notas da versão',
 }

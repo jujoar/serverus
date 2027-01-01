@@ -15,12 +15,15 @@ import (
 	"serverus/internal/config"
 	"serverus/internal/db"
 	"serverus/internal/downloader"
+	"serverus/internal/launcher"
 	"serverus/internal/mesh"
 	"serverus/internal/providers"
 	"serverus/internal/scores"
 	"serverus/internal/scorewatch"
+	"serverus/internal/setlists"
 	"serverus/internal/spotify"
 	"serverus/internal/updater"
+	"serverus/internal/yarg"
 )
 
 // A variable so that tests never read the scores of whoever runs them.
@@ -62,8 +65,19 @@ type server struct {
 	unhashable   sync.Map            // songs whose charts could not be read
 	unreadCharts sync.Map            // the same, of the chart survey
 
-	publishMu sync.Mutex   // held while score plays go into the history
-	published publishState // guarded by publishMu
+	yargScores yarg.ScoreReader // YARG's scores.db
+
+	publishMu     sync.Mutex   // held while score plays go into the history
+	published     publishState // guarded by publishMu
+	publishedYARG yargState    // guarded by publishMu
+
+	setlists    *setlists.Manager // the setlist files of this computer
+	gameRunning func() bool       // whether Clone Hero is running here
+	yargRunning func() bool       // the same of YARG
+	yargBase    func() string     // where YARG keeps its data
+
+	launcher *launcher.Launcher // starts the games of this computer
+	hotkey   Hotkey             // nil without a window of its own
 }
 
 // Option adds an optional dependency to the server.
@@ -97,13 +111,21 @@ func WithScoreTracker(tracker *scorewatch.Tracker) Option {
 func New(cfg *config.Config, store *db.DB, opts ...Option) http.Handler {
 	s := &server{cfg: cfg, store: store, logger: slog.Default(), pickFolder: nativeFolderPicker,
 		installDirs: cloneHeroInstallDirs, joins: newJoinStore(),
-		spotify: spotify.NewClient(), matchTurn: make(chan struct{}, 1), scoreDefault: defaultScorePath}
+		spotify: spotify.NewClient(), matchTurn: make(chan struct{}, 1), scoreDefault: defaultScorePath,
+		gameRunning: setlists.GameRunning, yargRunning: setlists.YargRunning, yargBase: defaultYargBase,
+		launcher: defaultLauncher()}
 	for _, opt := range opts {
 		opt(s)
 	}
 	if s.tracker == nil {
 		s.tracker = scorewatch.New(store)
 	}
+	if s.setlists == nil { // no folder, so no file is touched
+		none := func() string { return "" }
+		s.setlists = setlists.NewManager(store, s.logger, none, none, s.readOnly)
+	}
+	// So that setlists keep naming their songs as charts are hashed and rewritten.
+	s.setlists.SetLibrary(s.setlistCharts, cfg.NodeID)
 	// So that peers get this machine's scores without anyone opening Recent.
 	s.tracker.AfterCheck(s.publishInBackground)
 	return logRequests(s.logger, recoverPanics(s.logger, s.routes()))

@@ -23,4 +23,5 @@ type options struct {
 	outside     func(string)                             // opens from a second launch, which cannot keep a window
 	listen      func(port int, url string) (stop func()) // serves those requests
 	closeWindow func()
+	hotkey      *globalHotkey // released by closeWindow
 }

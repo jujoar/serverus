@@ -28,6 +28,7 @@ type uiThread struct {
 	// Used by this thread only.
 	win     *session // nil without a window
 	browser uint32   // the process ID of the last window's WebView2 browser
+	pressed func()   // what the global shortcut does; nil while none is held
 
 	mu    sync.Mutex
 	queue []func()
@@ -84,6 +85,7 @@ func (h *Host) Close() {
 	}
 	if first { // posted once: a second quit could be lost while the first waits
 		t.post(func() {
+			t.releaseHotkey()
 			if t.win != nil {
 				t.win.close()
 			}
@@ -142,6 +144,10 @@ func (t *uiThread) post(f func()) {
 }
 
 func (t *uiThread) message(msg uint32, _, _ uintptr) (handled bool) {
+	if msg == wmHotkey && t.pressed != nil {
+		go t.pressed() // it posts back to this thread
+		return true
+	}
 	if msg != wmRun {
 		return false
 	}

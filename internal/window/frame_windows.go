@@ -21,6 +21,12 @@ func (s *session) message(msg uint32, wParam, lParam uintptr) (handled bool) {
 		}
 	case wmSetFocus:
 		s.focus()
+	case wmActivate:
+		// Left by other means: there is no longer anything to go back to.
+		if wParam&0xFFFF == 0 {
+			s.previous = 0
+		}
+		return false
 	case wmDpiChanged: // moved to a screen of another scaling
 		var to rect
 		moveMemory.Call(uintptr(unsafe.Pointer(&to)), lParam, unsafe.Sizeof(to))

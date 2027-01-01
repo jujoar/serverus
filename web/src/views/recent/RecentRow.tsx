@@ -9,6 +9,7 @@ import { formatDate, t } from '../../i18n'
 interface Props {
   play: Play
   last: boolean // the newest of those listed
+  showGame: boolean
   isAdmin: boolean
   busy: boolean
   onShare: (song: Song) => void
@@ -16,7 +17,7 @@ interface Props {
   onDelete: (song: Song) => void
 }
 
-export default function RecentRow({ play, last, isAdmin, busy, onShare, onEdit, onDelete }: Props) {
+export default function RecentRow({ play, showGame, last, isAdmin, busy, onShare, onEdit, onDelete }: Props) {
   const generator = useGenerator()
   // Absent once the song has left the library: then there is no chart to show.
   const song = play.song && asGenerated(play.song, generator)
@@ -31,6 +32,12 @@ export default function RecentRow({ play, last, isAdmin, busy, onShare, onEdit, 
           <p className="truncate text-sm">{play.artist}</p>
           {meta && <p className="text-xs break-words text-muted">{meta}</p>}
           <p className={`text-xs break-words text-muted ${last ? 'lcd mt-2' : 'mt-1 font-mono'}`}>
+            {showGame && (
+              <span className="badge mr-2">
+                <span className="sr-only">{t('game.label')} </span>
+                {t(`game.${play.source_game}`)}
+              </span>
+            )}
             {play.device_name} · {formatDate(play.played_at)}
           </p>
         </div>
@@ -44,7 +51,8 @@ export default function RecentRow({ play, last, isAdmin, busy, onShare, onEdit, 
             manage={isAdmin ? { busy, onEdit: () => onEdit(song), onDelete: () => onDelete(song) } : undefined}
           />
         ) : (
-          <span className="badge ml-auto">{t('recent.removed')}</span>
+          // A song YARG played may never have been installed here.
+          <span className="badge ml-auto">{t(play.source_game === 'yarg' ? 'recent.notInLibrary' : 'recent.removed')}</span>
         )}
       </div>
     </li>

@@ -7,7 +7,7 @@
 <p align="center"><b>Self-hosted Clone Hero library sync, downcharter &amp; living-room hub</b></p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/release-v1.4.0-2dd4bf" alt="Release v1.4.0">
+  <img src="https://img.shields.io/badge/release-v1.5.0-2dd4bf" alt="Release v1.5.0">
   <img src="https://img.shields.io/badge/Go-1.26%2B-00ADD8?logo=go&amp;logoColor=white" alt="Go 1.26+">
   <img src="https://img.shields.io/badge/platform-Windows-0078D4" alt="Platform: Windows">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="License: MIT"></a>
@@ -24,11 +24,11 @@ Clone Hero is at its best with a full library and friends around, and keeping th
 
 ## Key features
 
-**New in 1.4.0:** a native app window for App window and Fullscreen, shareable score cards from your Clone Hero scores, a Recent list that follows you across devices, and the same song details everywhere, with missing difficulties one button away. See the [changelog](CHANGELOG.md).
+**New in 1.5.0:** synced setlists written as Clone Hero `.setlist` files and YARG playlists, YARG scores beside your Clone Hero ones, and an optional game launcher with a global hotkey. See the [changelog](CHANGELOG.md).
 
 | | |
 |---|---|
-| **P2P mesh sync** | Every PC is an equal peer: no master server, no cloud. Songs, users, requests and play history sync, and song files are verified with SHA-256. A `read_only` mirror receives changes and never publishes its own; only what is played on it shows on the other PCs. |
+| **P2P mesh sync** | Every PC is an equal peer: no master server, no cloud. Songs, users, requests, setlists and play history sync, and song files are verified with SHA-256. A `read_only` mirror receives changes and never publishes its own; only what is played on it shows on the other PCs. |
 | **Two-phase incremental scanner** | Songs are listed as soon as their metadata is read; only new and changed songs are then hashed. |
 | **Search and download** | Find songs on [enchor.us](https://www.enchor.us) and download them in the background, with live size and speed, and cancel any time. |
 | **Batch downloads** | Admins pick several results, or all of them, and queue them at once. |
@@ -42,11 +42,14 @@ Clone Hero is at its best with a full library and friends around, and keeping th
 | **Result details** | Expand a result for duration and offset, average and maximum NPS, note counts and chart feature flags. |
 | **Audio preview** | Listen before downloading (30 seconds), or play songs in your library, including `.sng` files, from a floating player. |
 | **Library** | Cover art and numbered pages of 10, 20 or 25 songs, with **Recently played**, **Scored** and **Missing difficulties** filters. |
-| **Score cards** | Turn a Clone Hero score into a 9:16, 1:1 or 16:9 PNG. `scoredata.bin` is only read, and a score can also be typed or left out. |
+| **Setlists** | Admins build setlists with a speed per song; they sync between PCs and are written as Clone Hero `.setlist` files and YARG playlists, with backups. |
+| **YARG** | Finds Stable and Nightly, writes their playlists and shows their scores. |
+| **Score cards** | Turn a Clone Hero or YARG score into a 9:16, 1:1 or 16:9 PNG. `scoredata.bin` and `scores.db` are only read, and a score can also be typed or left out. |
 | **Recent plays** | What was played on every device, over the last 24 hours or all history, with each song's actions. |
-| **Library Doctor** | Admins find duplicate and broken songs, edit `song.ini`, and rename or move song folders. |
+| **Library Doctor** | Admins find duplicate and broken songs (`notes.chart`, `notes.mid`, `notes.midi` and `notes.txt` charts), edit `song.ini`, and rename or move song folders. |
 | **5-fret downcharter** | A clean-room generator that adds missing Hard, Medium and Easy difficulties. |
 | **Living-room friendly** | TV and gamepad navigation (`Y` jumps to the player), a fullscreen button, Serverus's own app window or fullscreen, saved per PC or set with `--app` and `--kiosk`, a mobile web app you open with a QR code, and `serverus.local` (mDNS) access. |
+| **Game launcher (optional)** | Admins start Clone Hero or YARG on the Serverus PC, and a global hotkey brings up Serverus's window. Off by default, per PC. |
 | **Themes and languages** | Five themes, including Light and High Contrast. Web app and installer in English, Español, 日本語, Português and Français. |
 | **Accessibility** | Keyboard and Xbox gamepad navigation by rows, visible focus, screen reader labels and reduced motion support. |
 | **Network diagnostics** | Admins see the round-trip time to each peer. |
@@ -63,7 +66,7 @@ Windows 10 or 11, 64-bit.
 
 | File | Use it for |
 |---|---|
-| `Serverus-Setup-1.4.0.exe` | **Installer (recommended).** Adds shortcuts and the firewall rule. |
+| `Serverus-Setup-1.5.0.exe` | **Installer (recommended).** Adds shortcuts and the firewall rule. |
 | `Serverus.exe` | **Portable.** Put it in its own folder and run it. |
 | `SHA256SUMS.txt` | Checksums of both. |
 
@@ -81,7 +84,7 @@ A newer installer upgrades in place. From 1.3.0 on, an admin can also update fro
 Run this in the folder holding the download (use `Serverus.exe` for the portable version):
 
 ```powershell
-(Get-FileHash .\Serverus-Setup-1.4.0.exe -Algorithm SHA256).Hash.ToLower()
+(Get-FileHash .\Serverus-Setup-1.5.0.exe -Algorithm SHA256).Hash.ToLower()
 ```
 
 The result must match that file's line in `SHA256SUMS.txt`.
@@ -124,7 +127,7 @@ Select **Phone / QR** (in the ☰ menu on narrow screens) and scan the code from
 
 ### Settings
 
-Open **Settings** from the gear button or the account menu. Theme and language are saved to your account on that PC, so they follow you to any browser or phone that connects to it; they do not sync between PCs. UI scale is saved in each browser. Admins can also choose how Serverus opens on its own PC: **Browser tab**, **App window** or **Fullscreen**. Some messages from the server are still in English.
+Open **Settings** from the gear button or the account menu. Theme and language are saved to your account on that PC, so they follow you to any browser or phone that connects to it; they do not sync between PCs. UI scale is saved in each browser. Admins can also choose how Serverus opens on its own PC (**Browser tab**, **App window** or **Fullscreen**), and set its setlists folder, YARG channel and folders, score files, game launcher and hotkey. Some messages from the server are still in English.
 
 ### TV and handheld
 
@@ -138,12 +141,22 @@ With the portable version, use the path to your `Serverus.exe`. Sign in once in 
 
 On a gamepad, **Y** jumps to the audio player and back.
 
+### Setlists
+
+On the **Setlists** tab, admins create setlists, order their songs and set each speed, and add songs with **Add to setlist** in the Library or Recent. A read-only mirror receives setlists but cannot edit them.
+
+Each PC writes them for the games it has: Clone Hero `.setlist` files in `Documents\Clone Hero\Setlists`, and YARG playlists (without speeds) in its `playlists` folder. Serverus keeps the previous file in `.serverus-backup` and never overwrites one it did not write or import. **Import** brings in those made in the games; YARG's `favorites.json` is never changed. If a running game does not show a change, restart it.
+
+### Launching games
+
+Admins switch the launcher on per PC under **Settings → Node & About**. A button in the header then starts Clone Hero or YARG on that PC, even when clicked from a phone. Serverus runs only a local `Clone Hero.exe` or `YARG.exe` from outside the songs folders and the Recycle Bin. The same card can set a global hotkey that shows or minimizes Serverus's window, which needs the WebView2 Runtime.
+
 ### Downcharter
 
 - **Generate missing difficulties** (in Settings and in Search): **Ask**, **Always** or **Off** for new downloads.
 - **Generate difficulties** appears only on songs that lack them, in the Library and in Recent, and shows what will be created first. The Library's **Missing difficulties** filter lists those songs and can generate them all.
 
-Generating changes the chart file, so existing Clone Hero high scores for that song may not carry over. Rescan songs in Clone Hero afterwards.
+Generating changes the chart file, so existing high scores for that song may not carry over. Setlists and playlists follow the new chart. Rescan songs in the game afterwards.
 
 ## Files, logs and troubleshooting
 
@@ -184,7 +197,7 @@ Requires Windows (x64), [Go](https://go.dev/dl/) 1.26+ and [Node.js](https://nod
 
 ```powershell
 .\scripts\build.ps1              # dist\Serverus.exe
-.\scripts\build.ps1 -Installer   # also dist\Serverus-Setup-1.4.0.exe
+.\scripts\build.ps1 -Installer   # also dist\Serverus-Setup-1.5.0.exe
 ```
 
 Both write `dist\SHA256SUMS.txt`. The installer needs [Inno Setup](https://jrsoftware.org/isdl.php) 6.3 or newer. If PowerShell blocks the script, run `powershell -ExecutionPolicy Bypass -File .\scripts\build.ps1`.
@@ -195,16 +208,42 @@ go test ./...
 
 The icons, installer images, social preview and Windows version info are committed. To regenerate them, run `go run ./scripts/genassets` from the repository root. After changing the banner's wording, run `scripts\genassets\textmask.ps1` first.
 
-## Credits & Inspirations
+## Credits & Acknowledgments
 
-- **[Clone Hero Chart Manager](https://github.com/xlzipx/clone-hero-chart-manager)** (MIT, Copyright ZIPEEK): UX inspiration for compact song rows, search filtering flows and library management ideas. Serverus reimplements them from scratch in Go and React; no code, assets or bundled third-party binaries were copied.
-- **[enchor.us](https://www.enchor.us) / Chorus Encore:** community chart search and metadata.
-- **[RhythmVerse](https://rhythmverse.co):** optional live community chart source, off by default. Serverus queries it only when you search and never crawls or copies its catalog; it is not affiliated with RhythmVerse.
-- **[EMHX-downcharter-generator](https://github.com/IagoHale/EMHX-downcharter-generator)** by IagoHale: the conceptual basis for Serverus's own downcharter, a clean-room Go implementation.
-- **Public `scoredata.bin` parsers**, consulted for the layout of Clone Hero's score file: [story-hero](https://github.com/jphastings/story-hero), [DMBot](https://github.com/jpetersen5/DMBot), [d-level-tracker](https://github.com/Staycation44/d-level-tracker), [clonehero-score-exporter](https://github.com/Staycation44/clonehero-score-exporter) and [CH_HiScore](https://github.com/Dr-Goofenthol/CH_HiScore). Serverus's reader is its own Go code; none of theirs was copied.
-- **[webview/webview](https://github.com/webview/webview)** (MIT, Copyright Serge Zaitsev and Steffen André Langnes): consulted for how the WebView2 Runtime is started without Microsoft's loader DLL. Serverus's window is its own Go code; none of theirs was copied. The [Microsoft Edge WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) Runtime is used as installed on the PC and is not bundled.
-- **The Clone Hero and YARG communities:** the chart authors, spreadsheet curators and custom highway and venue creators whose work this is all about.
+Serverus shows the same list, as plain text, under **Settings → Node & About → Credits**.
 
-Serverus is **credit-first**: song results name the charter, and any community catalog it adds will name each pack's creator and link to the source.
+### Core Open-Source Stack & Dependencies
 
-Serverus is made by JuJoAr Labs. It is not affiliated with Clone Hero.
+| Project | License | Used for |
+|---|---|---|
+| [Go](https://go.dev) | BSD-3-Clause | The server, tray app and Windows integration |
+| [modernc.org/sqlite](https://pkg.go.dev/modernc.org/sqlite) | BSD-3-Clause | SQLite in pure Go, the only direct Go dependency |
+| [SQLite](https://sqlite.org) | Public domain | The database engine behind that driver |
+| [React and React DOM](https://react.dev) | MIT | The web app's interface |
+| [Vite](https://vite.dev) and `@vitejs/plugin-react` | MIT | Building the web app |
+| [Tailwind CSS](https://tailwindcss.com) and `@tailwindcss/vite` | MIT | Styling |
+| [TypeScript](https://www.typescriptlang.org) | Apache-2.0 | Type checking |
+| [qrcode](https://github.com/soldair/node-qrcode) | MIT | The QR code for phones |
+| [DefinitelyTyped](https://github.com/DefinitelyTyped/DefinitelyTyped) (`@types`) | MIT | Type definitions for React and qrcode |
+
+Their own dependencies are listed in [go.mod](go.mod) and [web/package-lock.json](web/package-lock.json). The full license texts of everything that ships in `Serverus.exe` are in [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt), which the installer puts beside it and **Credits** shows under **Full license texts**.
+
+### Community Inspirations & Format References (No Code, Logos, or Binaries Copied)
+
+- **[enchor.us](https://www.enchor.us) / Chorus Encore** (online service): community chart search and metadata.
+- **[RhythmVerse](https://rhythmverse.co)** (online service): optional live community chart source, off by default. Serverus queries it only when you search and never crawls or copies its catalog.
+- **[Clone Hero Chart Manager](https://github.com/xlzipx/clone-hero-chart-manager)** (MIT, Copyright ZIPEEK): UX inspiration for compact song rows, search filtering flows and library management ideas, which Serverus reimplements from scratch. It also documents the Clone Hero `.setlist` layout, which its authors checked against a file made by the game.
+- **[clonehero-setlist-tool](https://github.com/larsjuhw/clonehero-setlist-tool)** and **[Clone Hero Companion](https://github.com/Cr4zySh4rk/clone-hero-companion)** (GPL-3.0): read only to cross-check the `.setlist` layout.
+- **[scan-chart](https://github.com/Geomitron/scan-chart)** (MIT): consulted on which chart file is hashed when a song folder has several.
+- **[EMHX-downcharter-generator](https://github.com/IagoHale/EMHX-downcharter-generator)** by IagoHale (no license stated): the conceptual basis for Serverus's own downcharter, a clean-room Go implementation.
+- **Public `scoredata.bin` parsers**, consulted for the layout of Clone Hero's score file: [story-hero](https://github.com/jphastings/story-hero) (no license stated), [DMBot](https://github.com/jpetersen5/DMBot) (Apache-2.0), [d-level-tracker](https://github.com/Staycation44/d-level-tracker) (GPL-3.0), [clonehero-score-exporter](https://github.com/Staycation44/clonehero-score-exporter) (GPL-3.0) and [CH_HiScore](https://github.com/Dr-Goofenthol/CH_HiScore) (no license stated).
+- **[webview/webview](https://github.com/webview/webview)** (MIT, Copyright Serge Zaitsev and Steffen André Langnes): consulted for how the WebView2 Runtime is started without Microsoft's loader DLL. The [Microsoft Edge WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) Runtime is used as installed on the PC and is not bundled.
+- **[YARG](https://github.com/YARC-Official/YARG)** and **[YARG.Core](https://github.com/YARC-Official/YARG.Core)** (LGPL-3.0), and the **[YARC Launcher](https://github.com/YARC-Official/YARC-Launcher)** (YARG License 1.0): public format references only, for playlists, scores, chart hashes and launcher settings. No code, logos, assets or binaries of theirs are copied or bundled.
+
+Thanks to the Clone Hero and YARG communities: the chart authors, spreadsheet curators and custom highway and venue creators whose work this is all about.
+
+### Independence & License Note
+
+Serverus is an independent project by JuJoAr Labs, released under the [MIT License](LICENSE). It is not affiliated with or endorsed by Clone Hero, YARG, YARC, enchor.us or RhythmVerse.
+
+Serverus is **credit-first**: song results name the charter, and any community catalog it adds will name each pack's creator and give the source's address.

@@ -132,7 +132,7 @@ func TestLibraryDownchart(t *testing.T) {
 	l.page(t, l.user, "") // fills the cache
 	for _, path := range []string{"Expert", "Expert.sng"} {
 		before := l.song(t, path)
-		if err := l.store.SetChartHashes(ctx, before, []string{"old"}); err != nil {
+		if err := l.store.SetChartHashes(ctx, before, []string{"old"}, ""); err != nil {
 			t.Fatal(err)
 		}
 		url := downchartURL(before.ID)
@@ -152,8 +152,8 @@ func TestLibraryDownchart(t *testing.T) {
 		if after.FileHash == before.FileHash || !after.ModifiedAt.After(before.ModifiedAt) {
 			t.Errorf("%s: peers would not fetch it", path)
 		}
-		// The chart's MD5, cached for the old file, is not that of the new one.
-		if hashes, found, err := l.store.ChartHashes(ctx, after); err != nil || found {
+		// The new chart is hashed at once, in place of what was cached for the old.
+		if hashes, found, err := l.store.ChartHashes(ctx, after); err != nil || !found || hashes.MD5s[0] == "old" || len(hashes.SHA1) != 40 {
 			t.Errorf("%s: stale chart hash %v, %v", path, hashes, err)
 		}
 		stored, err := l.store.AllChartSurveys(ctx)

@@ -44,7 +44,7 @@ const defaultPageSize = 20
 
 // manifest lists the library: all of it, or with page or page_size one page. q
 // keeps the songs whose title, artist or charter contains it, scored=1 those
-// Clone Hero has a record of, and missing=1 those the downcharter can add
+// Clone Hero or YARG has a record of, and missing=1 those the downcharter can add
 // difficulties to.
 func (s *server) manifest(w http.ResponseWriter, r *http.Request) {
 	gameID, root, songs, ok := s.gameSongs(w, r)
@@ -55,12 +55,12 @@ func (s *server) manifest(w http.ResponseWriter, r *http.Request) {
 	total := len(songs)
 	body := map[string]any{"game_id": gameID, "library_total": total}
 	if params.Get("scored") == "1" {
-		scored, status, pending, err := s.scoredSongs(r.Context(), gameID, root, songs)
+		scored, states, pending, err := s.scoredSongs(r.Context(), gameID, root, songs)
 		if err != nil {
 			internalError(w, err)
 			return
 		}
-		songs, body["score_status"], body["pending"] = scored, status, pending
+		songs, body["score_status"], body["yarg_status"], body["pending"] = scored, states.cloneHero, states.yarg, pending
 	}
 	plainSongs(songs)
 	if needle := strings.ToLower(strings.TrimSpace(params.Get("q"))); needle != "" {

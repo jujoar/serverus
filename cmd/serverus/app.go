@@ -15,8 +15,10 @@ import (
 	"serverus/internal/providers"
 	"serverus/internal/scorewatch"
 	"serverus/internal/server"
+	"serverus/internal/setlists"
 	"serverus/internal/syncer"
 	"serverus/internal/updater"
+	"serverus/internal/yarg"
 	"serverus/web"
 )
 
@@ -28,6 +30,7 @@ type app struct {
 	registry   *providers.Registry
 	browse     func(string)     // cleared once used, so a reload opens no new tab
 	updater    *updater.Service // nil if unavailable
+	hotkey     *globalHotkey    // nil without a window of its own
 	// rhythmverse signs its song IDs with the network's key; see SetSecret.
 	rhythmverse *providers.RhythmVerseProvider
 }
@@ -78,12 +81,25 @@ func (a *app) runNode(ctx context.Context, cfg *config.Config) (reload bool, err
 	}
 
 	var worker *downloader.Worker
+	var lists *setlists.Manager
 	if cfg.Mode.IsActiveNode() {
 		worker = downloader.New(a.store, a.registry, cfg.Server.SongsDirs)
 		worker.Logger = a.logger
 		worker.Writable = func() bool { return cfg.Live().SyncMode != config.SyncReadOnly }
 		defer startWorker(nodeCtx, worker)()
 		defer startLocalPlay(nodeCtx, a.store, cfg.Server.LocalPlay, cfg.NodeID)()
+		// Written at startup and after each sync, so that a mirror gets its
+		// files without anyone opening the app.
+		lists = setlists.NewManager(a.store, a.logger, func() string { return cfg.Live().SetlistsDir },
+			setlists.DefaultDir, func() bool { return cfg.Live().SyncMode == config.SyncReadOnly })
+		lists.SetYARG(func() string {
+			live := cfg.Live()
+			return yarg.PlaylistsDir(yarg.Base(), live.YargPlaylistsDir, live.YargChannel)
+		})
+		if cfg.Server.SongsDirs[setlists.GameID] != "" {
+			lists.Refresh(nodeCtx)
+			sy.SetAfterSync(lists.Refresh)
+		}
 		defer startSync(nodeCtx, sy, scanned)()
 		if a.updater != nil {
 			go a.updater.Run(nodeCtx, func() bool { return !cfg.Live().DisableUpdateCheck })
@@ -96,12 +112,16 @@ func (a *app) runNode(ctx context.Context, cfg *config.Config) (reload bool, err
 		a.browse(displayURL(cfg.Server.Host, ln.Addr()))
 		a.browse = nil
 	}
+	var hotkey server.Hotkey // left nil rather than holding a nil pointer
+	if a.hotkey != nil {
+		hotkey = a.hotkey
+	}
 	err = serve(nodeCtx, ln, server.New(cfg, a.store,
 		server.WithDownloads(a.registry, worker), server.WithLogger(a.logger),
 		server.WithConfigPath(a.configPath), server.WithSyncer(sy),
 		server.WithDiscovery(lan), server.WithReload(requestReload),
 		server.WithAccess(port, port80), server.WithUI(web.Dist()), server.WithUpdater(a.updater),
-		server.WithScoreTracker(tracker)))
+		server.WithScoreTracker(tracker), server.WithSetlists(lists), server.WithHotkey(hotkey)))
 	return reloading.Load() && ctx.Err() == nil, err
 }
 

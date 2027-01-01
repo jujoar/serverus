@@ -4,9 +4,8 @@ export default {
   'search.source.all': 'Both',
   'search.noneYet': 'No matches on this page yet. Load more to look further.',
   'song.manualFormat': 'Manual download ({format})',
-  'song.openPage': 'Open page',
-  'song.openPageNamed': 'Open page: {title} (new tab)',
-  'song.openPageGamepad': 'To open links, use touch, a mouse or a keyboard.',
+  'link.copy': 'Copy link',
+  'link.copyPageNamed': 'Copy link to the page for {title}',
   'batch.manual': '{count} need a manual download.',
   'batch.manual_one': '{count} needs a manual download.',
 

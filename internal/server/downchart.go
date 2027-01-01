@@ -107,6 +107,11 @@ func (s *server) generateDownchart(w http.ResponseWriter, r *http.Request) {
 			"song changed since it was analyzed; rescan, then try again")
 		return
 	}
+	// Read before the charts are rewritten, for the setlists that name them.
+	before, err := readChartHashes(root, song)
+	if err != nil {
+		s.logger.Debug("chart not hashed", "file_path", song.FilePath, "err", err)
+	}
 	result, err := downcharter.Generate(full, want)
 	switch {
 	case err != nil && isFileError(err):
@@ -145,9 +150,10 @@ func (s *server) generateDownchart(w http.ResponseWriter, r *http.Request) {
 	}
 	s.logger.Info("difficulties generated", "game_id", song.GameID, "song_id", song.ID,
 		"added", downloader.Summarize(result.Changes))
+	updated.ID = song.ID
+	s.followDownchart(ctx, root, updated, before)
 	s.triggerSync()
 
-	updated.ID = song.ID
 	listed := listedSong(updated)
 	plain(&listed.Title, &listed.Artist, &listed.Album, &listed.Charter)
 	if _, err := s.describeCharts(ctx, root, []db.Song{updated}, []*manifestSong{&listed}); err != nil {

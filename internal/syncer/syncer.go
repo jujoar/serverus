@@ -40,8 +40,13 @@ type Syncer struct {
 	progress Progress
 	ping     pinger
 
-	discover func() []string // LAN peer addresses; nil: none
+	discover func() []string       // LAN peer addresses; nil: none
+	after    func(context.Context) // runs after each cycle; nil: nothing
 }
+
+// SetAfterSync has after run at the end of each cycle, to act on what came in.
+// Call it before Run.
+func (s *Syncer) SetAfterSync(after func(context.Context)) { s.after = after }
 
 // SetDiscover adds peers found on the LAN. Call it before Run.
 func (s *Syncer) SetDiscover(addresses func() []string) { s.discover = addresses }
@@ -134,6 +139,9 @@ func (s *Syncer) SyncNow(ctx context.Context) error {
 		}
 	}
 	s.wasFull = full
+	if s.after != nil && ctx.Err() == nil {
+		s.after(ctx)
+	}
 	err = errors.Join(errs...)
 	s.end(err)
 	return err

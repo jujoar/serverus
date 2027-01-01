@@ -4,9 +4,8 @@ export default {
   'search.source.all': '両方',
   'search.noneYet': 'このページには該当がありません。さらに読み込むと続きを検索します。',
   'song.manualFormat': '手動ダウンロード（{format}）',
-  'song.openPage': 'ページを開く',
-  'song.openPageNamed': 'ページを開く：{title}（新しいタブ）',
-  'song.openPageGamepad': 'リンクを開くには、タッチ、マウス、キーボードのいずれかを使ってください。',
+  'link.copy': 'リンクをコピー',
+  'link.copyPageNamed': 'リンクをコピー：{title} のページ',
   'batch.manual': '{count}件は手動ダウンロードが必要です。',
   'batch.manual_one': '{count}件は手動ダウンロードが必要です。',
 

@@ -23,6 +23,7 @@ type session struct {
 	style      uintptr         // the window's, before fullscreen
 	before     windowPlacement // where it was, before fullscreen
 	gone       bool            // closed; late callbacks do nothing
+	previous   uintptr         // what was in front before this window was shown
 }
 
 // How long WebView2 may take to start before the browser is used instead.
@@ -36,6 +37,7 @@ func (h *Host) newSession(t *uiThread, found installation, url string, fullscree
 		return
 	}
 	s.hwnd = hwnd
+	s.comingFrom() // before going fullscreen, which activates the window
 	t.win = s
 	windows.Store(hwnd, messageTarget(s))
 	h.showing.Store(true)
@@ -63,6 +65,7 @@ func (s *session) show(url string, fullscreen bool) {
 }
 
 func (s *session) front() {
+	s.comingFrom()
 	command := uintptr(swShow)
 	if iconic, _, _ := isIconic.Call(s.hwnd); iconic != 0 {
 		command = swRestore

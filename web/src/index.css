@@ -164,6 +164,12 @@ body:has([data-gamepad-footer]) .player-bar { bottom: calc(8rem + env(safe-area-
 /* The padding keeps a focused row clear of the bar at the bottom. */
 .spotify-modal { width: min(40rem, calc(100vw - 1.5rem)); scroll-padding-bottom: 9rem; }
 .editor-modal { width: min(36rem, calc(100vw - 1.5rem)); }
+/* A long list of text: the D-pad glides along it, and a focused row stays clear
+   of the header. Reduced motion turns the gliding off (a11y.css). */
+.credits-modal { width: min(40rem, calc(100vw - 1.5rem)); scroll-behavior: smooth; scroll-padding-block: 4.5rem 1rem; }
+/* With a pad the header scrolls along (B closes). Stuck, it would sit over a
+   row still gliding into view, and Up would jump from there to its Close. */
+:root[data-gamepad] .credits-head { position: static; }
 /* The score card's preview beside its choices on a wide screen. */
 .scorecard-modal { width: min(62rem, calc(100vw - 1.5rem)); }
 

@@ -4,9 +4,8 @@ export default {
   'search.source.all': 'Les deux',
   'search.noneYet': 'Aucune correspondance sur cette page pour l’instant. Chargez la suite pour chercher plus loin.',
   'song.manualFormat': 'Téléchargement manuel ({format})',
-  'song.openPage': 'Ouvrir la page',
-  'song.openPageNamed': 'Ouvrir la page : {title} (nouvel onglet)',
-  'song.openPageGamepad': 'Pour ouvrir un lien, utilisez l’écran tactile, la souris ou le clavier.',
+  'link.copy': 'Copier le lien',
+  'link.copyPageNamed': 'Copier le lien de la page de {title}',
   'batch.manual': '{count} à télécharger manuellement.',
   'batch.manual_one': '{count} à télécharger manuellement.',
 

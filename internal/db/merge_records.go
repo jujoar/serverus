@@ -4,6 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strings"
+
+	"serverus/internal/scores"
+	"serverus/internal/yarg"
 )
 
 // mergeRecords applies the records that refer to users.
@@ -37,9 +41,9 @@ func mergeRecords(ctx context.Context, tx *sql.Tx, c Cluster, users map[string]i
 		// A device and a score are only ever added to a play, so filling what is
 		// blank converges, also when an older node relays the row without them.
 		if _, err := tx.ExecContext(ctx, `INSERT INTO play_history (sync_id, game_id, song_id, title,
-			artist, charter, device_name, played_at, updated_at, device_id, score, new_best)
+			artist, charter, device_name, played_at, updated_at, device_id, score, new_best, source_game)
 			VALUES (?1, ?2, (SELECT id FROM songs WHERE game_id = ?2 AND file_path = ?3),
-				?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)
+				?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)
 			ON CONFLICT(sync_id) WHERE sync_id <> '' DO UPDATE SET
 				song_id = COALESCE(song_id, excluded.song_id),
 				device_id = COALESCE(NULLIF(device_id, ''), excluded.device_id),
@@ -48,7 +52,7 @@ func mergeRecords(ctx context.Context, tx *sql.Tx, c Cluster, users map[string]i
 				updated_at = MAX(updated_at, excluded.updated_at)
 			WHERE (device_id = '' AND excluded.device_id <> '') OR (score = '' AND excluded.score <> '')`,
 			p.SyncID, p.GameID, p.SongPath, p.Title, p.Artist, p.Charter, p.DeviceName,
-			p.PlayedAt, p.UpdatedAt, p.DeviceID, p.Score, p.NewBest); err != nil {
+			p.PlayedAt, p.UpdatedAt, p.DeviceID, p.Score, p.NewBest, sourceGame(p)); err != nil {
 			return err
 		}
 	}
@@ -72,6 +76,15 @@ func mergeRecords(ctx context.Context, tx *sql.Tx, c Cluster, users map[string]i
 		}
 	}
 	return nil
+}
+
+// sourceGame is the game of a peer's play. A v1.4 peer sends none, also for a
+// YARG play it relays, which its sync_id still tells.
+func sourceGame(p ClusterPlay) string {
+	if p.SourceGame == scores.YARG || strings.HasPrefix(p.SyncID, yarg.SyncPrefix) {
+		return scores.YARG
+	}
+	return scores.CloneHero
 }
 
 // mergeAccount keeps one pending request per username: the one with the smaller

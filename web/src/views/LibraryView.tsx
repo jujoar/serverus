@@ -146,7 +146,7 @@ export default function LibraryView({ isAdmin }: { isAdmin: boolean }) {
           )}
           {show === 'scored' && data && !data.total && !data.pending && !query && (
             <p className="card text-muted">
-              {data.score_status && data.score_status !== 'ok' ? `${t(`scoredata.${data.score_status}`, { count: 0 })}. ${t('played.setPath')}` : t('played.noScored')}
+              {data.score_status && data.score_status !== 'ok' && data.yarg_status !== 'ok' ? `${t(`scoredata.${data.score_status}`, { count: 0 })}. ${t('played.setPath')}` : t('played.noScored')}
             </p>
           )}
           <ul className="flex flex-col gap-2" aria-label={t('library.songs')}>

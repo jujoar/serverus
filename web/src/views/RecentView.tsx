@@ -46,6 +46,8 @@ export default function RecentView({ isAdmin }: { isAdmin: boolean }) {
   }
 
   const empty = data?.total === 0 && !data.pending
+  // Badges only where there is something to tell apart from Clone Hero.
+  const showGame = !!data?.games.includes('yarg')
 
   return (
     <section className="flex flex-col gap-3">
@@ -69,7 +71,7 @@ export default function RecentView({ isAdmin }: { isAdmin: boolean }) {
       {empty && (data.devices.length === 0 ? (
         <div className="card flex flex-col gap-2 text-muted">
           <p>{t('recent.empty')}</p>
-          {data.score_status && data.score_status !== 'ok' && (
+          {data.score_status && data.score_status !== 'ok' && data.yarg_status !== 'ok' && (
             <p className="text-sm">{t(`scoredata.${data.score_status}`, { count: 0 })}. {t('played.setPath')}</p>
           )}
         </div>
@@ -79,7 +81,7 @@ export default function RecentView({ isAdmin }: { isAdmin: boolean }) {
       <ul className="flex flex-col gap-2">
         {data?.plays.map((play, i) => (
           <RecentRow
-            key={play.id} play={play} last={i === 0} isAdmin={isAdmin} busy={busy}
+            key={play.id} play={play} showGame={showGame} last={i === 0} isAdmin={isAdmin} busy={busy}
             onShare={(song) => setSharing({ song, score: play.score })}
             onEdit={setEditing}
             onDelete={(song) => void askDelete(song).then(setDoomed)}

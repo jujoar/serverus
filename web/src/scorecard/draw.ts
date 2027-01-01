@@ -50,7 +50,9 @@ export function drawCard(ctx: CanvasRenderingContext2D, d: CardData, art: ImageB
   const { width: w, height: h } = SIZES[aspect]
   ctx.save()
   backdrop(ctx, art, p, w, h)
-  const eyebrow = t(hasResult(d) ? 'scorecard.cardTitle' : 'scorecard.showcase').toLocaleUpperCase()
+  const kind = t(hasResult(d) ? 'scorecard.cardTitle' : 'scorecard.showcase')
+  // A recorded run says which game it was in, in words and with no logo.
+  const eyebrow = [kind, d.game && t(`game.${d.game}`)].filter(Boolean).join(' · ').toLocaleUpperCase()
   // The player and the mark share the bottom line, or each has it to itself.
   const foot = h - 54
   // With no result to show, the song moves down to the middle.

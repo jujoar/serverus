@@ -82,6 +82,18 @@ type Config struct {
 	// ScoreDataPath is Clone Hero's scoredata.bin where it is not in the usual
 	// place; empty: the default.
 	ScoreDataPath string `json:"score_data_path,omitempty"`
+	// SetlistsDir is Clone Hero's setlists folder where it is not in the usual
+	// place; empty: the default.
+	SetlistsDir string `json:"setlists_dir,omitempty"`
+	// YargPlaylistsDir is YARG's playlists folder where it is not the detected one;
+	// empty: that of YargChannel, "release" or "nightly", or of the first found.
+	YargPlaylistsDir string `json:"yarg_playlists_dir,omitempty"`
+	YargChannel      string `json:"yarg_channel,omitempty"`
+	// YargScoresPath is YARG's scores.db where it is not the detected one; empty: as
+	// for the playlists.
+	YargScoresPath string `json:"yarg_scores_path,omitempty"`
+
+	LaunchSettings
 
 	LogLevel string  `json:"log_level,omitempty"` // debug, info, warn or error
 	LogFile  *string `json:"log_file,omitempty"`  // nil: default; "": no file

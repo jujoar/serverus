@@ -42,6 +42,9 @@ func (c *content) add(name string, size int64, read func() ([]byte, error)) erro
 		if err != nil {
 			return err
 		}
+		if !isGameNotes(name) && !ultraStar(data) {
+			return nil
+		}
 		if c.notes == nil {
 			c.notes = map[string][]byte{}
 		}
@@ -82,7 +85,7 @@ func notesID(notes map[string][]byte) string {
 		return ""
 	}
 	h := sha256.New()
-	for _, name := range []string{"notes.chart", "notes.mid"} {
+	for _, name := range chartNames {
 		if data, ok := notes[name]; ok {
 			sum := sha256.Sum256(data)
 			io.WriteString(h, name+"\x00")

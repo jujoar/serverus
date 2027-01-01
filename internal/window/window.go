@@ -80,7 +80,7 @@ func route(app, target string) navigation {
 	return navBlock
 }
 
-// The messages between the page and the window, as web/src/hooks/useFullscreen.ts
+// The messages between the page and the window, as web/src/webview.ts
 // spells them.
 const (
 	msgToggle = "fullscreen:toggle"

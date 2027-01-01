@@ -70,7 +70,14 @@ const fromGame = (s: SongScore): Stats => ({
   stars: s.stars,
   speed: s.speed,
   fullCombo: s.full_combo,
+  game: s.source_game ?? 'clone_hero',
+  starTier: s.star_tier,
 })
+
+// Both games number their instruments, so a run is told apart by its game too.
+const sameRun = (a: SongScore, b: SongScore) =>
+  (a.source_game ?? 'clone_hero') === (b.source_game ?? 'clone_hero') && a.instrument_id === b.instrument_id &&
+  a.difficulty === b.difficulty && a.score === b.score && (a.player ?? '') === (b.player ?? '')
 
 /** Everything on the score card of a song, as chosen; initial is the run to start with. */
 export function useScoreCard(song: Song, initial?: SongScore) {
@@ -85,7 +92,7 @@ export function useScoreCard(song: Song, initial?: SongScore) {
   useEffect(() => {
     api.songScores(song.id).then(setFound, (e) => {
       setError(errorText(e))
-      setFound({ status: 'unreadable', plays: 0, scores: [] })
+      setFound({ status: 'unreadable', yarg_status: 'missing', plays: 0, scores: [] })
     })
     let gone = false
     // Decoded from the fetched file, so the canvas is never tainted.
@@ -104,19 +111,21 @@ export function useScoreCard(song: Song, initial?: SongScore) {
     setPrefs(merged)
   }
 
-  // A run of another device, or one since beaten, is not in this computer's file.
+  // A run of another device, or one since beaten, is not in this computer's files.
   const recorded = found?.scores ?? []
-  const asked = (s: SongScore) => s.instrument_id === initial?.instrument_id && s.difficulty === initial.difficulty && s.score === initial.score
+  const asked = (s: SongScore) => !!initial && sameRun(s, initial)
   const scores = found && initial && !recorded.some(asked) ? [initial, ...recorded] : recorded
   const picked = choice ?? Math.max(scores.findIndex(asked), 0)
   const fromFile = !wantCustom && scores.length > 0
+  const run = fromFile ? (scores[picked] ?? scores[0]) : undefined
   const data: CardData = {
-    ...(fromFile ? fromGame(scores[picked] ?? scores[0]) : fromCustom(custom)),
+    ...(run ? fromGame(run) : fromCustom(custom)),
     title: song.title,
     artist: song.artist,
     album: song.album,
     charter: prefs.showCharter ? song.charter : '',
-    player: prefs.showPlayer ? prefs.player.trim() : '',
+    // The typed name, else the one YARG has for the run.
+    player: prefs.showPlayer ? prefs.player.trim() || run?.player || '' : '',
     watermark: prefs.showWatermark,
   }
 

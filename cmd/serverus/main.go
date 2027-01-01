@@ -162,6 +162,10 @@ func run(o options) (err error) {
 		defer o.closeWindow()
 	}
 
+	if o.hotkey != nil {
+		o.hotkey.start(url, cfg.LaunchSettings)
+	}
+
 	store, err := db.Open(o.dbPath)
 	if err != nil {
 		return fmt.Errorf("open database: %w", err)
@@ -174,7 +178,7 @@ func run(o options) (err error) {
 	registry.Register(rhythmverse)
 
 	node := &app{configPath: o.configPath, store: store, logger: logger, registry: registry, browse: o.browse,
-		rhythmverse: rhythmverse, updater: o.updater}
+		rhythmverse: rhythmverse, updater: o.updater, hotkey: o.hotkey}
 	for {
 		reload, err := node.runNode(ctx, cfg)
 		if err != nil || !reload {

@@ -63,7 +63,7 @@ const es: Record<keyof typeof en, string> = {
 
   'recent.filter': 'Filtrar por dispositivo',
   'recent.allDevices': 'Todos los dispositivos',
-  'recent.empty': 'Todavía no se ha jugado nada. Las canciones aparecen aquí solas cuando las juegas en Clone Hero: desde su archivo de puntuaciones (scoredata.bin) al terminar una canción, o desde currentsong.txt (Export Current Song) al empezarla.',
+  'recent.empty': 'Todavía no se ha jugado nada. Las canciones aparecen aquí solas cuando las juegas: en Clone Hero, desde su archivo de puntuaciones (scoredata.bin) al terminar una canción o desde currentsong.txt (Export Current Song) al empezarla; en YARG, desde sus puntuaciones (scores.db).',
   'recent.lastPlayed': 'Última tocada',
   'recent.removed': 'Quitada de la biblioteca',
   'recent.window': 'Periodo',

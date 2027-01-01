@@ -1,4 +1,5 @@
 // What a score card shows, and its formats.
+import type { SongScore } from '../types'
 
 export const ASPECTS = ['9:16', '1:1', '16:9'] as const
 export type Aspect = (typeof ASPECTS)[number]
@@ -21,6 +22,8 @@ export interface Stats {
   stars?: number
   speed?: number
   fullCombo: boolean
+  game?: SongScore['source_game'] // of a recorded run; absent for a typed one
+  starTier?: SongScore['star_tier']
 }
 
 export interface CardData extends Stats {
