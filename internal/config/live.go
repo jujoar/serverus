@@ -21,6 +21,7 @@ type Live struct {
 	YargChannel        string
 	YargScoresPath     string
 	Peers              []string
+	LaunchSettings
 }
 
 // Outside Config, which is copied by value when saved.
@@ -34,7 +35,7 @@ func (cfg *Config) Live() Live {
 		DeleteMode: cfg.DeleteMode, DisableUpdateCheck: cfg.DisableUpdateCheck,
 		RhythmVerse: cfg.RhythmVerse, ScoreDataPath: cfg.ScoreDataPath, SetlistsDir: cfg.SetlistsDir,
 		YargPlaylistsDir: cfg.YargPlaylistsDir, YargChannel: cfg.YargChannel, YargScoresPath: cfg.YargScoresPath,
-		Peers: slices.Clone(cfg.Peers)}
+		Peers: slices.Clone(cfg.Peers), LaunchSettings: cfg.LaunchSettings}
 }
 
 // SetLive replaces the changeable settings of a running node.
@@ -45,4 +46,5 @@ func (cfg *Config) SetLive(l Live) {
 	cfg.DeleteMode, cfg.DisableUpdateCheck = l.DeleteMode, l.DisableUpdateCheck
 	cfg.RhythmVerse, cfg.ScoreDataPath, cfg.SetlistsDir = l.RhythmVerse, l.ScoreDataPath, l.SetlistsDir
 	cfg.YargPlaylistsDir, cfg.YargChannel, cfg.YargScoresPath = l.YargPlaylistsDir, l.YargChannel, l.YargScoresPath
+	cfg.LaunchSettings = l.LaunchSettings
 }

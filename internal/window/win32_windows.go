@@ -11,6 +11,7 @@ import (
 
 const (
 	wmMove, wmSize, wmSetFocus        = 0x0003, 0x0005, 0x0007
+	wmActivate                        = 0x0006
 	wmClose, wmDisplayChange, wmTimer = 0x0010, 0x007E, 0x0113
 	wmDpiChanged, wmRun               = 0x02E0, 0x8001 // WM_APP+1
 	sizeMinimized                     = 1
@@ -21,6 +22,7 @@ const (
 
 	swHide, swNormal, swShowMinimized = 0, 1, 2
 	swMaximize, swShow, swRestore     = 3, 5, 9
+	swMinimize, swShowMinNoActive     = 6, 7
 
 	swpNoSize, swpNoMove, swpNoZOrder = 0x1, 0x2, 0x4
 	swpNoActivate, swpFrameChanged    = 0x10, 0x20
@@ -53,6 +55,8 @@ var (
 	isWindowVisible     = user32.NewProc("IsWindowVisible")
 	setForegroundWindow = user32.NewProc("SetForegroundWindow")
 	getForegroundWindow = user32.NewProc("GetForegroundWindow")
+	getWindowProcessID  = user32.NewProc("GetWindowThreadProcessId")
+	showWindowAsync     = user32.NewProc("ShowWindowAsync")
 	getClientRect       = user32.NewProc("GetClientRect")
 	setWindowPos        = user32.NewProc("SetWindowPos")
 	getWindowLong       = user32.NewProc("GetWindowLongPtrW")

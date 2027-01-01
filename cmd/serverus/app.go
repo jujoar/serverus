@@ -30,6 +30,7 @@ type app struct {
 	registry   *providers.Registry
 	browse     func(string)     // cleared once used, so a reload opens no new tab
 	updater    *updater.Service // nil if unavailable
+	hotkey     *globalHotkey    // nil without a window of its own
 	// rhythmverse signs its song IDs with the network's key; see SetSecret.
 	rhythmverse *providers.RhythmVerseProvider
 }
@@ -111,12 +112,16 @@ func (a *app) runNode(ctx context.Context, cfg *config.Config) (reload bool, err
 		a.browse(displayURL(cfg.Server.Host, ln.Addr()))
 		a.browse = nil
 	}
+	var hotkey server.Hotkey // left nil rather than holding a nil pointer
+	if a.hotkey != nil {
+		hotkey = a.hotkey
+	}
 	err = serve(nodeCtx, ln, server.New(cfg, a.store,
 		server.WithDownloads(a.registry, worker), server.WithLogger(a.logger),
 		server.WithConfigPath(a.configPath), server.WithSyncer(sy),
 		server.WithDiscovery(lan), server.WithReload(requestReload),
 		server.WithAccess(port, port80), server.WithUI(web.Dist()), server.WithUpdater(a.updater),
-		server.WithScoreTracker(tracker), server.WithSetlists(lists)))
+		server.WithScoreTracker(tracker), server.WithSetlists(lists), server.WithHotkey(hotkey)))
 	return reloading.Load() && ctx.Err() == nil, err
 }
 

@@ -15,6 +15,7 @@ import (
 	"serverus/internal/config"
 	"serverus/internal/db"
 	"serverus/internal/downloader"
+	"serverus/internal/launcher"
 	"serverus/internal/mesh"
 	"serverus/internal/providers"
 	"serverus/internal/scores"
@@ -74,6 +75,9 @@ type server struct {
 	gameRunning func() bool       // whether Clone Hero is running here
 	yargRunning func() bool       // the same of YARG
 	yargBase    func() string     // where YARG keeps its data
+
+	launcher *launcher.Launcher // starts the games of this computer
+	hotkey   Hotkey             // nil without a window of its own
 }
 
 // Option adds an optional dependency to the server.
@@ -108,7 +112,8 @@ func New(cfg *config.Config, store *db.DB, opts ...Option) http.Handler {
 	s := &server{cfg: cfg, store: store, logger: slog.Default(), pickFolder: nativeFolderPicker,
 		installDirs: cloneHeroInstallDirs, joins: newJoinStore(),
 		spotify: spotify.NewClient(), matchTurn: make(chan struct{}, 1), scoreDefault: defaultScorePath,
-		gameRunning: setlists.GameRunning, yargRunning: setlists.YargRunning, yargBase: defaultYargBase}
+		gameRunning: setlists.GameRunning, yargRunning: setlists.YargRunning, yargBase: defaultYargBase,
+		launcher: defaultLauncher()}
 	for _, opt := range opts {
 		opt(s)
 	}

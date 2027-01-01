@@ -9,6 +9,8 @@ import ModalHeader from './ModalHeader'
 interface Props {
   user: User
   onPhone: () => void
+  onGames?: () => void // set while there are games to start
+  gameRunning?: boolean
   onSettings: () => void
   onSignOut: () => void
 }
@@ -27,7 +29,7 @@ export default function AccountMenu(props: Props) {
 }
 
 /** Short on purpose, so that it never scrolls; the rest is in Settings. */
-function Menu({ user, onPhone, onSettings, onSignOut, onClose }: Props & { onClose: () => void }) {
+function Menu({ user, onPhone, onGames, gameRunning, onSettings, onSignOut, onClose }: Props & { onClose: () => void }) {
   const ref = useModal()
   const node = useNodeInfo()
 
@@ -48,10 +50,16 @@ function Menu({ user, onPhone, onSettings, onSignOut, onClose }: Props & { onClo
         )}
       </div>
       <div className="flex flex-col gap-2 p-3">
-        {/* In the header where it has room. */}
-        <button type="button" className="btn-secondary justify-start min-[26rem]:hidden" data-focusable aria-haspopup="dialog" onClick={() => { close(); onPhone() }}>
+        {/* In the header where it has room, which the games button takes some of. */}
+        <button type="button" className={`btn-secondary justify-start ${onGames ? 'min-[28rem]:hidden' : 'min-[26rem]:hidden'}`} data-focusable aria-haspopup="dialog" onClick={() => { close(); onPhone() }}>
           <Icon name="phone" /> {t('header.phone')}
         </button>
+        {onGames && (
+          <button type="button" className="btn-secondary justify-start min-[24rem]:hidden" data-focusable data-games aria-haspopup="dialog" onClick={() => { close(); onGames() }}>
+            <Icon name="gamepad" /> {t('launcher.open')}
+            {gameRunning && <span className="badge ml-auto border-success/50 text-success">{t('launcher.running')}</span>}
+          </button>
+        )}
         <button type="button" className="btn-secondary justify-start" data-focusable onClick={() => { close(); onSettings() }}>
           <Icon name="settings" /> {t('header.settings')}
         </button>

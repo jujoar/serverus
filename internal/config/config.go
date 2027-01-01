@@ -93,6 +93,8 @@ type Config struct {
 	// for the playlists.
 	YargScoresPath string `json:"yarg_scores_path,omitempty"`
 
+	LaunchSettings
+
 	LogLevel string  `json:"log_level,omitempty"` // debug, info, warn or error
 	LogFile  *string `json:"log_file,omitempty"`  // nil: default; "": no file
 }

@@ -1,15 +1,17 @@
 import type { User } from '../../api'
+import type { Launcher as LauncherState } from '../../hooks/useLauncher'
 import { useNodeInfo } from '../../hooks/useNodeInfo'
 import type { Updates as UpdateState } from '../../hooks/useUpdate'
 import { useVersion } from '../../hooks/useVersion'
 import { t, tValue } from '../../i18n'
 import DeleteMode from './DeleteMode'
+import Launcher from './Launcher'
 import ScoreData from './ScoreData'
 import SetlistsFolder from './SetlistsFolder'
 import Updates from './Updates'
 import Yarg from './Yarg'
 
-export default function About({ user, updates }: { user: User; updates: UpdateState }) {
+export default function About({ user, updates, launcher }: { user: User; updates: UpdateState; launcher: LauncherState }) {
   const node = useNodeInfo()
   const version = useVersion()
 
@@ -33,6 +35,7 @@ export default function About({ user, updates }: { user: User; updates: UpdateSt
       {user.role === 'admin' && (
         <>
           <Updates updates={updates} />
+          <Launcher launcher={launcher} />
           <DeleteMode />
           <ScoreData game="clone_hero" />
           <ScoreData game="yarg" />

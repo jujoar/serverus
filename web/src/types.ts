@@ -148,6 +148,48 @@ export interface LaunchSetting {
   native: boolean // its own window; otherwise Edge, Chrome or Brave
 }
 
+/** A game the Serverus PC can start. */
+export interface LauncherGame {
+  id: Game
+  name: string
+  exe: string
+  path: string // the admin's; "" uses the detected one
+  detected_path: string
+  available: boolean
+  running: boolean
+  error?: string // the code of what is wrong with path
+}
+
+export interface HotkeySetting {
+  supported: boolean
+  enabled: boolean
+  combo: string
+  combos: string[]
+  registered: boolean
+  error?: string // a code
+  window: boolean // without WebView2 a press cannot hide what it opened
+}
+
+export interface LauncherStatus {
+  supported: boolean
+  enabled: boolean
+  games: LauncherGame[]
+  hotkey: HotkeySetting
+}
+
+export interface LaunchReply {
+  status: 'launched' | 'already_running'
+  focused: boolean
+}
+
+export interface LauncherChange {
+  enabled?: boolean
+  clone_hero_path?: string
+  yarg_path?: string
+  hotkey_enabled?: boolean
+  hotkey?: string
+}
+
 /** Where a search looks: enchor.us, RhythmVerse or both. */
 export type Source = 'enchor' | 'rhythmverse' | 'all'
 

@@ -7,6 +7,7 @@ import type {
   DeleteMode, UpdateStatus, BatchReply, ImportResult, Sources, SpotifyPlaylist, SpotifyMatch,
   DoctorReport, Removal, SongIni, IniField, ScoreData, ScoreSummaries, SongScores, RecentScores,
   Setlist, Setlists, SetlistImport, SetlistsFolder, SetlistTarget, YargChannel, YargSettings,
+  Game, LauncherChange, LauncherStatus, LaunchReply,
 } from './types'
 
 export type * from './types'
@@ -167,6 +168,9 @@ export const api = {
   missingDifficulties: (q: string) => call<{ songs: Song[] }>('GET', `${GAME}/manifest?${new URLSearchParams({ missing: '1', q })}`),
   launchMode: () => call<LaunchSetting>('GET', '/api/node/launch-mode'),
   setLaunchMode: (mode: LaunchMode) => call<LaunchSetting>('PATCH', '/api/node/launch-mode', { mode }),
+  launcher: () => call<LauncherStatus>('GET', '/api/launcher/status'),
+  launchGame: (game: Game) => call<LaunchReply>('POST', '/api/launcher/launch', { game }),
+  setLauncher: (change: LauncherChange) => call<LauncherStatus>('PATCH', '/api/launcher/settings', change),
   deleteMode: () => call<{ mode: DeleteMode }>('GET', '/api/node/delete-mode'),
   setDeleteMode: (mode: DeleteMode) => call<{ mode: DeleteMode }>('PATCH', '/api/node/delete-mode', { mode }),
   sources: () => call<Sources>('GET', '/api/node/sources'),

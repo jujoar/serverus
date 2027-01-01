@@ -4,6 +4,7 @@ import Icon from '../components/Icon'
 import Segmented from '../components/Segmented'
 import { arrowKeys } from '../hooks/arrowKeys'
 import { useEscape } from '../hooks/useEscape'
+import type { Launcher } from '../hooks/useLauncher'
 import { t } from '../i18n'
 import type { Updates } from '../hooks/useUpdate'
 import About from './settings/About'
@@ -18,11 +19,12 @@ type Section = (typeof SECTIONS)[number]
 interface Props {
   user: User
   updates: Updates
+  launcher: Launcher
   onBack: () => void
   onSignOut: () => void
 }
 
-export default function SettingsView({ user, updates, onBack, onSignOut }: Props) {
+export default function SettingsView({ user, updates, launcher, onBack, onSignOut }: Props) {
   const [section, setSection] = useState<Section>('appearance')
   const nav = useRef<HTMLDivElement>(null)
   // Only admins queue downloads and choose sources.
@@ -50,7 +52,7 @@ export default function SettingsView({ user, updates, onBack, onSignOut }: Props
           {section === 'account' && <Account user={user} onSignOut={onSignOut} />}
           {section === 'difficulties' && <Difficulties />}
           {section === 'sources' && <Sources />}
-          {section === 'about' && <About user={user} updates={updates} />}
+          {section === 'about' && <About user={user} updates={updates} launcher={launcher} />}
         </div>
       </div>
     </section>
