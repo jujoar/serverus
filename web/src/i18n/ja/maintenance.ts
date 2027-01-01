@@ -47,4 +47,5 @@ export default {
   'update.whatsNew': '新機能と変更点',
   'update.published': '公開日: {date}',
   'update.viewRelease': 'GitHub でリリースノート全文を見る',
+  'link.copyRelease': 'リンクをコピー：リリースノート',
 }

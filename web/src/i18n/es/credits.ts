@@ -1,5 +1,8 @@
 export default {
   'credits.button': 'Créditos',
+  'credits.full': 'Textos completos de las licencias',
+  'credits.fullIntro': 'Las licencias del software incluido en Serverus, en inglés.',
+  'credits.fullFailed': 'No se pudieron cargar los textos de las licencias.',
   'credits.title': 'Créditos e inspiraciones',
   'credits.license': 'Licencia:',
   'credits.stack': 'Tecnología de código abierto',

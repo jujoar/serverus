@@ -35,13 +35,18 @@ func (s *session) listen() error {
 	)
 }
 
-// onMessage serves the page's fullscreen button, which the Fullscreen API would
-// refuse for a gamepad press.
+// onMessage serves the page's fullscreen and copy buttons, which the browser's
+// own APIs would refuse for a gamepad press.
 func (s *session) onMessage(_ uintptr, args *comObject) {
 	if s.gone || !sameOrigin(s.app, args.text(messageSource)) {
 		return
 	}
-	switch args.text(messageString) {
+	message := args.text(messageString)
+	if reply, ok := copyRequest(message, s.copyText); ok {
+		s.tell(reply)
+		return
+	}
+	switch message {
 	case msgToggle:
 		s.setFullscreen(!s.fullscreen)
 	case msgQuery:
@@ -49,13 +54,26 @@ func (s *session) onMessage(_ uintptr, args *comObject) {
 	}
 }
 
-func (s *session) tellFullscreen() {
-	if s.view == nil {
-		return
+func (s *session) copyText(text string) error {
+	err := setClipboard(s.hwnd, text)
+	if err != nil {
+		slog.Warn("could not copy for the window", "error", err)
 	}
+	return err
+}
+
+func (s *session) tellFullscreen() {
 	msg := msgOff
 	if s.fullscreen {
 		msg = msgOn
+	}
+	s.tell(msg)
+}
+
+// tell sends the page a message.
+func (s *session) tell(msg string) {
+	if s.view == nil {
+		return
 	}
 	if text, err := syscall.UTF16PtrFromString(msg); err == nil {
 		_ = s.view.call(viewPostString, uintptr(unsafe.Pointer(text)))

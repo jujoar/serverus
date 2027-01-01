@@ -1,5 +1,8 @@
 export default {
   'credits.button': 'クレジット',
+  'credits.full': 'ライセンス全文',
+  'credits.fullIntro': 'Serverus に組み込まれているソフトウェアのライセンス（英語）。',
+  'credits.fullFailed': 'ライセンス全文を読み込めませんでした。',
   'credits.title': 'クレジットと参考にしたもの',
   'credits.license': 'ライセンス:',
   'credits.stack': '主なオープンソース技術',

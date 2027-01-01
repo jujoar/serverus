@@ -226,7 +226,7 @@ Serverus shows the same list, as plain text, under **Settings â†’ Node & About â
 | [qrcode](https://github.com/soldair/node-qrcode) | MIT | The QR code for phones |
 | [DefinitelyTyped](https://github.com/DefinitelyTyped/DefinitelyTyped) (`@types`) | MIT | Type definitions for React and qrcode |
 
-Their own dependencies are listed in [go.mod](go.mod) and [web/package-lock.json](web/package-lock.json).
+Their own dependencies are listed in [go.mod](go.mod) and [web/package-lock.json](web/package-lock.json). The full license texts of everything that ships in `Serverus.exe` are in [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt), which the installer puts beside it and **Credits** shows under **Full license texts**.
 
 ### Community Inspirations & Format References (No Code, Logos, or Binaries Copied)
 
@@ -246,4 +246,4 @@ Thanks to the Clone Hero and YARG communities: the chart authors, spreadsheet cu
 
 Serverus is an independent project by JuJoAr Labs, released under the [MIT License](LICENSE). It is not affiliated with or endorsed by Clone Hero, YARG, YARC, enchor.us or RhythmVerse.
 
-Serverus is **credit-first**: song results name the charter, and any community catalog it adds will name each pack's creator and link to the source.
+Serverus is **credit-first**: song results name the charter, and any community catalog it adds will name each pack's creator and give the source's address.

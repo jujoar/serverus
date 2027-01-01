@@ -139,6 +139,13 @@ export async function songArt(id: number, hash: string): Promise<Blob | null> {
   return res?.ok ? res.blob() : null
 }
 
+/** A text file built into the web UI. */
+export async function textFile(url: string): Promise<string> {
+  const res = await fetch(url)
+  if (!res.ok) throw new Error(res.statusText)
+  return res.text()
+}
+
 export const api = {
   configStatus: () => call<ConfigStatus>('GET', '/api/config/status'),
   createNetwork: (body: CreateNetworkBody) => call<{ join_code: string }>('POST', '/api/setup/create-network', body),

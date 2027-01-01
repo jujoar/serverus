@@ -2,6 +2,7 @@ import ModalHeader from '../../components/ModalHeader'
 import { useModal } from '../../hooks/useModal'
 import { t, type Key } from '../../i18n'
 import { REFERENCES, STACK, type Credit } from './credits'
+import LicenseTexts from './LicenseTexts'
 
 // A license is shown as it is written, unless it is a phrase to translate.
 const license = (value: string) => (value.startsWith('credits.') ? t(value as Key) : value)
@@ -52,6 +53,7 @@ export default function CreditsModal({ onClose }: { onClose: () => void }) {
             <p className="text-muted">{t('credits.community')}</p>
           </div>
         </section>
+        <LicenseTexts />
       </div>
     </dialog>
   )

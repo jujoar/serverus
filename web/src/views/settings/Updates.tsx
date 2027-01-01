@@ -1,4 +1,5 @@
 import { codeText } from '../../api'
+import CopyButton from '../../components/CopyButton'
 import ErrorBanner from '../../components/ErrorBanner'
 import ReleaseNotes from '../../components/ReleaseNotes'
 import Segmented from '../../components/Segmented'
@@ -71,7 +72,11 @@ export default function Updates({ updates }: { updates: UpdateState }) {
           {latest.published_at && <p className="text-xs text-muted">{t('update.published', { date: formatDay(latest.published_at) })}</p>}
           <ReleaseNotes notes={latest.notes} />
           {latest.url && (
-            <a className="btn-secondary self-start" data-focusable href={latest.url} target="_blank" rel="noreferrer">{t('update.viewRelease')}</a>
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="basis-full text-sm font-semibold">{t('update.viewRelease')}</p>
+              <p className="min-w-0 flex-1 basis-56 font-mono text-xs break-all text-muted select-all">{latest.url}</p>
+              <CopyButton key={latest.url} text={latest.url} label="link.copy" name={t('link.copyRelease')} address />
+            </div>
           )}
         </section>
       )}

@@ -30,6 +30,10 @@ Synced setlists, YARG support and an optional game launcher.
 - A running game is not started twice, and YARG gets `-download-location` from the YARC Launcher's settings.
 - A global hotkey, changeable without a restart, shows or minimizes Serverus's own window.
 
+### Links & Licenses
+- The app no longer opens other sites: manual downloads and release notes have a **Copy link** button instead, which also works with a gamepad in Serverus's own window.
+- **Credits** shows the full license texts of the software built into Serverus; the installer adds them as `THIRD_PARTY_NOTICES.txt`.
+
 ## [1.4.0] - 2026-12-31
 
 A native app window, shareable score cards, play history across your devices and richer song details.

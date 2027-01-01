@@ -1,6 +1,9 @@
 // The Credits & Inspirations dialog, opened from Settings → Node & About.
 export default {
   'credits.button': 'Credits',
+  'credits.full': 'Full license texts',
+  'credits.fullIntro': 'The licenses of the software built into Serverus, in English.',
+  'credits.fullFailed': 'The license texts could not be loaded.',
   'credits.title': 'Credits & Inspirations',
   'credits.license': 'License:',
   'credits.stack': 'Core open-source stack',
