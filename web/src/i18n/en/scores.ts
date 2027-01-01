@@ -75,6 +75,7 @@ export default {
   'library.view.all': 'All songs',
   'library.view.recent': 'Recently played',
   'library.view.scored': 'Scored',
+  'library.view.missing': 'Missing difficulties',
   'played.at': 'Played {time}',
   'played.newBest': 'New best',
   'played.best': 'Best',

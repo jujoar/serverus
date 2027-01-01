@@ -29,6 +29,8 @@ type recentView struct {
 	Pending int `json:"pending"`
 	// Unmatched counts the charts played that the library does not have.
 	Unmatched int `json:"unmatched"`
+	// ChartsPending counts the listed songs whose charts are still to be read.
+	ChartsPending int `json:"charts_pending"`
 }
 
 // trackedPlay is a play of a library song seen in Clone Hero's score file.
@@ -80,7 +82,12 @@ func (s *server) fillRecent(ctx context.Context, view *recentView, root string, 
 			Song: listedSong(p.song), PlayedAt: p.at, Plays: p.plays, Score: p.score, NewBest: p.newBest,
 		})
 	}
-	return nil
+	listedSongs := make([]*manifestSong, len(view.Songs))
+	for i := range view.Songs {
+		listedSongs[i] = &view.Songs[i].Song
+	}
+	view.ChartsPending, err = s.describeCharts(ctx, root, songs, listedSongs)
+	return err
 }
 
 // trackedPlays looks at the score file and matches the plays seen in it with the

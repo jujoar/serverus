@@ -114,6 +114,7 @@ func (s *Service) install(release *Release, busy func(context.Context) (bool, er
 		return err
 	}
 	s.update(func(st *Status) { st.State = StateInstalling })
+	s.remember()
 	slog.Info("installing update", "version", release.Version, "installed", s.Status().Installed)
 	if s.Status().Installed {
 		return s.runInstaller(file)
@@ -151,10 +152,28 @@ func (s *Service) runInstaller(setup string) error {
 	return coded(CodeInstaller, errors.Join(errors.New("the installer ended without updating"), err))
 }
 
-// relaunchArgs are the flags of this run, and the one that keeps the new
-// process from opening another window.
+// remember keeps what the restart is about to close.
+func (s *Service) remember() {
+	if s.opts.Restore == nil {
+		return
+	}
+	restore := s.opts.Restore()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.restore = restore
+}
+
+// restartArgs are the flags of this run, and those that restore its window.
+func (s *Service) restartArgs() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append(s.opts.Args[:len(s.opts.Args):len(s.opts.Args)], s.restore...)
+}
+
+// relaunchArgs are restartArgs, and the flag that keeps the new process from
+// opening another window of the browser.
 func (s *Service) relaunchArgs() []string {
-	return append(s.opts.Args[:len(s.opts.Args):len(s.opts.Args)], AfterUpdateFlag)
+	return append(s.restartArgs(), AfterUpdateFlag)
 }
 
 // AfterUpdateFlag is passed to the version that an update starts.

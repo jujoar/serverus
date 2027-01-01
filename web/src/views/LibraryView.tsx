@@ -6,7 +6,9 @@ import Icon from '../components/Icon'
 import Pagination from '../components/Pagination'
 import ScanProgress from '../components/ScanProgress'
 import Segmented from '../components/Segmented'
+import GeneratorStatus from '../components/song/GeneratorStatus'
 import { arrowKeys } from '../hooks/arrowKeys'
+import { useGenerator } from '../hooks/generate'
 import { useImports } from '../hooks/imports'
 import { songKey, stopItem } from '../hooks/player'
 import { PAGE_SIZES, useLibrary } from '../hooks/useLibrary'
@@ -14,7 +16,7 @@ import { useScanStatus } from '../hooks/useScanStatus'
 import { useScoreSummaries } from '../hooks/useScoreSummaries'
 import { t } from '../i18n'
 import ConfirmDialog from './ConfirmDialog'
-import DownchartDialog from './DownchartDialog'
+import GenerateMissing from './library/GenerateMissing'
 import LibraryRow from './library/LibraryRow'
 import RecentlyPlayed from './library/RecentlyPlayed'
 import ScoreCardStudio from './scorecard/ScoreCardStudio'
@@ -28,7 +30,6 @@ export default function LibraryView({ isAdmin }: { isAdmin: boolean }) {
   const [busy, setBusy] = useState(false)
   const [doomed, setDoomed] = useState<{ song: Song; mode: DeleteMode }>()
   const [rescanning, setRescanning] = useState(false)
-  const [charting, setCharting] = useState<Song>()
   const [editing, setEditing] = useState<Song>()
   const [sharing, setSharing] = useState<{ song: Song; score?: SongScore }>()
   // Asked again on coming back from the recent list, as there may be new ones.
@@ -39,6 +40,11 @@ export default function LibraryView({ isAdmin }: { isAdmin: boolean }) {
     if (isAdmin) api.configStatus().then((s) => setWritable(!s.read_only), (e) => setError(errorText(e)))
   }, [isAdmin])
   const scan = useScanStatus(rescanning, load)
+  // A batch changes many songs: list them anew once it ends.
+  const batched = useGenerator().batch?.finished
+  useEffect(() => {
+    if (batched) void load()
+  }, [batched, load])
 
   // Lists what an import has added, as it lands.
   const { revision } = useImports()
@@ -88,13 +94,18 @@ export default function LibraryView({ isAdmin }: { isAdmin: boolean }) {
 
   const scanning = busy || rescanning || !!scan
 
+  // Only where difficulties can be generated is there a list of the songs lacking them.
+  const views: [typeof show, string][] = [['all', t('library.view.all')], ['recent', t('library.view.recent')], ['scored', t('library.view.scored')]]
+  if (isAdmin && writable) views.push(['missing', t('library.view.missing')])
+
   return (
     <section className="flex flex-col gap-3">
       <ErrorBanner message={error} onDismiss={() => setError('')} onRetry={() => { setError(''); void load() }} />
       <div onKeyDown={arrowKeys}>
-        <Segmented label={t('library.show')} options={[['all', t('library.view.all')], ['recent', t('library.view.recent')], ['scored', t('library.view.scored')]]} value={show} onChange={choose} />
+        <Segmented label={t('library.show')} className={views.length > 3 ? 'grid-cols-2 sm:grid-cols-4' : undefined} options={views} value={show} onChange={choose} />
       </div>
-      {show === 'recent' ? <RecentlyPlayed onShare={(song, score) => setSharing({ song, score })} /> : (
+      <GeneratorStatus />
+      {show === 'recent' ? <RecentlyPlayed isAdmin={isAdmin} onShare={(song, score) => setSharing({ song, score })} /> : (
         <>
           <div className="flex gap-2">
             <div className="relative min-w-0 flex-1">
@@ -117,7 +128,7 @@ export default function LibraryView({ isAdmin }: { isAdmin: boolean }) {
           {data && (
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="eyebrow">
-                {t(query || show === 'scored' ? 'library.filtered' : 'library.count', { shown: data.total, count: data.library_total })}
+                {t(query || show !== 'all' ? 'library.filtered' : 'library.count', { shown: data.total, count: data.library_total })}
               </p>
               <label className="flex items-center gap-2 text-sm font-semibold">
                 {t('library.pageSize')}
@@ -130,6 +141,15 @@ export default function LibraryView({ isAdmin }: { isAdmin: boolean }) {
           <p role="status" className={data?.pending ? 'text-sm text-muted' : 'sr-only'}>
             {data?.pending ? t('played.matching', { count: data.pending }) : ''}
           </p>
+          {show === 'missing' && data && (
+            <>
+              <p role="status" className={data.charts_pending ? 'text-sm text-muted' : 'sr-only'}>
+                {data.charts_pending ? t('library.readingCharts', { count: data.charts_pending }) : ''}
+              </p>
+              {!data.total && !data.charts_pending && !query && <p className="card text-muted">{t('library.noMissing')}</p>}
+              {data.total > 1 && !data.charts_pending && <GenerateMissing query={query} count={data.total} onError={setError} />}
+            </>
+          )}
           {show === 'scored' && data && !data.total && !data.pending && !query && (
             <p className="card text-muted">
               {data.score_status && data.score_status !== 'ok' ? `${t(`scoredata.${data.score_status}`, { count: 0 })}. ${t('played.setPath')}` : t('played.noScored')}
@@ -138,8 +158,8 @@ export default function LibraryView({ isAdmin }: { isAdmin: boolean }) {
           <ul className="flex flex-col gap-2" aria-label={t('library.songs')}>
             {data?.songs.map((song) => (
               <LibraryRow
-                key={song.id} song={song} scores={scores[song.id]} onShare={() => setSharing({ song })}
-                admin={isAdmin ? { writable, busy, onGenerate: () => setCharting(song), onEdit: () => setEditing(song), onDelete: () => void askDelete(song) } : undefined}
+                key={song.id} song={song} isAdmin={isAdmin} scores={scores[song.id]} onShare={() => setSharing({ song })}
+                manage={isAdmin ? { busy, onEdit: () => setEditing(song), onDelete: () => void askDelete(song) } : undefined}
               />
             ))}
           </ul>
@@ -152,7 +172,6 @@ export default function LibraryView({ isAdmin }: { isAdmin: boolean }) {
         </>
       )}
       {sharing && <ScoreCardStudio song={sharing.song} score={sharing.score} onClose={() => setSharing(undefined)} />}
-      {charting && <DownchartDialog song={charting} onClose={() => setCharting(undefined)} onChanged={() => void load()} />}
       {editing && <SongEditor songId={editing.id} title={editing.title} onClose={() => setEditing(undefined)} onSaved={() => void load()} />}
       {doomed && (
         <ConfirmDialog

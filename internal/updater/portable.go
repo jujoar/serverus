@@ -71,7 +71,7 @@ func (s *Service) Relaunch() error {
 	if back := errors.Join(os.Rename(exe, exe+newSuffix), os.Rename(exe+oldSuffix, exe)); back != nil {
 		return errors.Join(err, back)
 	}
-	_, again := s.opts.Start(exe, s.opts.Args...)
+	_, again := s.opts.Start(exe, s.restartArgs()...)
 	return errors.Join(fmt.Errorf("the new version did not start: %w", err), again)
 }
 

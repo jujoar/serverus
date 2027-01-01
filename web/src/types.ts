@@ -41,6 +41,9 @@ export interface Song {
   file_path: string
   file_hash: string
   file_size: number
+  duration_ms?: number
+  instruments: ChartInstrument[] | null // null until the chart has been read
+  needs_downchart: boolean // difficulties are missing that this node can generate
 }
 
 export interface Indexing {
@@ -125,6 +128,7 @@ export interface LibraryPage {
   page: number
   page_size: number
   total_pages: number
+  charts_pending: number // songs whose charts are still to be read
   // With the scored filter:
   pending?: number // songs still to be matched
   score_status?: ScoreStatus
@@ -140,6 +144,7 @@ export type LaunchMode = 'browser' | 'app' | 'kiosk'
 export interface LaunchSetting {
   mode: LaunchMode
   supported: boolean
+  native: boolean // its own window; otherwise Edge, Chrome or Brave
 }
 
 /** Where a search looks: enchor.us, RhythmVerse or both. */
@@ -242,6 +247,7 @@ export interface PlayHistory {
   plays: Play[]
   score_status?: ScoreStatus
   pending?: number // songs not yet matched with the score file
+  charts_pending?: number // listed songs whose charts are still to be read
 }
 
 export interface InstrumentReport {
@@ -261,6 +267,7 @@ export interface DownchartReport {
 }
 
 export interface DownchartResult {
+  song: Song // as it is now listed
   file_hash: string
   generated: { file: string; instrument: string; level: string; notes: number }[]
 }
@@ -534,4 +541,5 @@ export interface RecentScores {
   songs: RecentSong[] // newest first
   pending: number // library songs still to be matched
   unmatched: number // played charts the library does not have
+  charts_pending: number // listed songs whose charts are still to be read
 }

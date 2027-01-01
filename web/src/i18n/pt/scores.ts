@@ -75,6 +75,7 @@ export default {
   'library.view.all': 'Todas',
   'library.view.recent': 'Jogadas recentes',
   'library.view.scored': 'Com pontuação',
+  'library.view.missing': 'Faltam dificuldades',
   'played.at': 'Jogada em {time}',
   'played.newBest': 'Novo recorde',
   'played.best': 'Melhor',

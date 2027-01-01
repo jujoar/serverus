@@ -60,6 +60,7 @@ type server struct {
 	tracker      *scorewatch.Tracker // Clone Hero's scoredata.bin
 	scoreDefault func() string       // where that is unless configured
 	unhashable   sync.Map            // songs whose charts could not be read
+	unreadCharts sync.Map            // the same, of the chart survey
 }
 
 // Option adds an optional dependency to the server.

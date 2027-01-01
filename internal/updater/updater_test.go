@@ -133,3 +133,25 @@ func TestInstalledModeRunsTheSetup(t *testing.T) {
 		t.Errorf("left %v", f.leftovers())
 	}
 }
+
+// What the restart closes comes back: Restore's flags reach the new version.
+func TestRestoreFlagsReachTheNewVersion(t *testing.T) {
+	window := func() []string { return []string{"-reopen-window=kiosk"} }
+	portable := newFixture(t, newGitHub(t, "v1.3.0"), false)
+	portable.opts.Restore = window
+	portable.install(t, notBusy)
+	if err := portable.Relaunch(); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"-no-browser=true", "-kiosk=true", "-reopen-window=kiosk", "-after-update"}
+	if len(portable.started) != 1 || !slices.Equal(portable.started[0].args, want) {
+		t.Errorf("portable started = %+v", portable.started)
+	}
+
+	installed := newFixture(t, newGitHub(t, "v1.3.0"), true)
+	installed.opts.Restore = window
+	installed.install(t, notBusy)
+	if !slices.Contains(installed.started[0].args, "/SERVERUSARG=-reopen-window=kiosk") {
+		t.Errorf("setup args = %v", installed.started[0].args)
+	}
+}

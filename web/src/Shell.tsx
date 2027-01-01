@@ -10,6 +10,7 @@ import DropTarget from './components/imports/DropTarget'
 import ImportToasts from './components/imports/ImportToasts'
 import PlayerBar from './components/PlayerBar'
 import NotificationBell from './components/NotificationBell'
+import { resetGenerator } from './hooks/generate'
 import { resetImports } from './hooks/imports'
 import { stop } from './hooks/player'
 import { useFullscreen } from './hooks/useFullscreen'
@@ -59,6 +60,7 @@ export default function Shell({ user, restartRequired, onLogout }: Props) {
   // Nothing plays or uploads on after signing out, however that happened.
   useEffect(() => stop, [])
   useEffect(() => resetImports, [])
+  useEffect(() => resetGenerator, [])
 
   function showTab(name: Tab) {
     // Its controls belong to the view that started it.

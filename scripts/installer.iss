@@ -263,8 +263,9 @@ begin
   end;
 end;
 
-// Closes a --app or --kiosk window left open, which would keep its profile
-// locked. Only browser processes running on that profile are stopped.
+// Closes what still holds a window's profile locked: a browser left open by
+// --app or --kiosk, or a WebView2 process of Serverus's own window that has not
+// ended yet. Only processes running on that profile are stopped.
 procedure CloseAppWindow(Profile: String);
 var
   Code: Integer;
@@ -272,17 +273,27 @@ begin
   StringChangeEx(Profile, '''', '''''', True);
   Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
     '-NoProfile -NonInteractive -Command "$ids = @(Get-CimInstance Win32_Process | Where-Object { ' +
-    '$_.Name -in ''msedge.exe'', ''chrome.exe'', ''brave.exe'' -and $_.CommandLine -and ' +
+    '$_.Name -in ''msedge.exe'', ''chrome.exe'', ''brave.exe'', ''msedgewebview2.exe'' -and $_.CommandLine -and ' +
     '$_.CommandLine.Contains(''' + Profile + ''') } | ForEach-Object ProcessId); ' +
     'if ($ids) { Stop-Process -Id $ids -Force -ErrorAction SilentlyContinue; ' +
     'Wait-Process -Id $ids -Timeout 10 -ErrorAction SilentlyContinue }"',
     '', SW_HIDE, ewWaitUntilTerminated, Code);
 end;
 
+// The login of a window: Serverus's own, or a browser's.
+procedure RemoveProfile(Profile: String);
+begin
+  if DirExists(Profile) then
+  begin
+    CloseAppWindow(Profile);
+    DelTree(Profile, True, True, True);
+  end;
+end;
+
 // Removes only what Serverus creates, so anything else (songs included) stays.
 procedure RemoveUserData;
 var
-  Dir, Profile: String;
+  Dir: String;
 begin
   Dir := ExpandConstant('{%LOCALAPPDATA}\Serverus');
   DeleteFile(Dir + '\config.json');
@@ -290,13 +301,8 @@ begin
   DeleteFile(Dir + '\serverus.db-wal');
   DeleteFile(Dir + '\serverus.db-shm');
   DelTree(Dir + '\serverus.log*', False, True, False);
-  // The login of the --app and --kiosk windows.
-  Profile := Dir + '\browser-profile';
-  if DirExists(Profile) then
-  begin
-    CloseAppWindow(Profile);
-    DelTree(Profile, True, True, True);
-  end;
+  RemoveProfile(Dir + '\webview2');
+  RemoveProfile(Dir + '\browser-profile');
   RemoveDir(Dir);
 end;
 

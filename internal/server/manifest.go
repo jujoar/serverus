@@ -21,13 +21,19 @@ type manifestSong struct {
 	FilePath string `json:"file_path"`
 	FileHash string `json:"file_hash"`
 	FileSize int64  `json:"file_size"` // uncompressed bytes on disk, not the archive size
+	// DurationMS is the song_length, 0 if the song does not tell.
+	DurationMS int64 `json:"duration_ms,omitempty"`
+	// Instruments is null until the chart has been read.
+	Instruments []chartInstrument `json:"instruments"`
+	// NeedsDownchart: difficulties are missing that this node can generate.
+	NeedsDownchart bool `json:"needs_downchart"`
 }
 
 func listedSong(song db.Song) manifestSong {
 	return manifestSong{
 		ID: song.ID, Title: song.Title, Artist: song.Artist, Album: song.Album,
 		Genre: song.Genre, Year: song.Year, Charter: song.Charter, FileType: song.FileType,
-		FilePath: song.FilePath, FileHash: song.FileHash, FileSize: song.FileSize,
+		FilePath: song.FilePath, FileHash: song.FileHash, FileSize: song.FileSize, DurationMS: song.DurationMS,
 	}
 }
 
@@ -37,8 +43,9 @@ var pageSizes = []int{10, 20, 25}
 const defaultPageSize = 20
 
 // manifest lists the library: all of it, or with page or page_size one page. q
-// keeps the songs whose title, artist or charter contains it, and scored=1 those
-// Clone Hero has a record of.
+// keeps the songs whose title, artist or charter contains it, scored=1 those
+// Clone Hero has a record of, and missing=1 those the downcharter can add
+// difficulties to.
 func (s *server) manifest(w http.ResponseWriter, r *http.Request) {
 	gameID, root, songs, ok := s.gameSongs(w, r)
 	if !ok {
@@ -63,6 +70,15 @@ func (s *server) manifest(w http.ResponseWriter, r *http.Request) {
 			})
 		})
 	}
+	chartsPending := 0
+	if params.Get("missing") == "1" {
+		missing, pending, err := s.missingDifficulties(r.Context(), root, songs)
+		if err != nil {
+			internalError(w, err)
+			return
+		}
+		songs, chartsPending = missing, pending
+	}
 	body["total"] = len(songs)
 	if params.Has("page") || params.Has("page_size") {
 		size, err := strconv.Atoi(params.Get("page_size"))
@@ -76,10 +92,17 @@ func (s *server) manifest(w http.ResponseWriter, r *http.Request) {
 		songs = songs[min((page-1)*size, len(songs)):min(page*size, len(songs))]
 		body["page"], body["page_size"], body["total_pages"] = page, size, pages
 	}
-	out := make([]manifestSong, 0, len(songs))
-	for _, song := range songs {
-		out = append(out, listedSong(song))
+	out := make([]manifestSong, len(songs))
+	listed := make([]*manifestSong, len(songs))
+	for i, song := range songs {
+		out[i] = listedSong(song)
+		listed[i] = &out[i]
 	}
-	body["songs"] = out
+	pending, err := s.describeCharts(r.Context(), root, songs, listed)
+	if err != nil {
+		internalError(w, err)
+		return
+	}
+	body["songs"], body["charts_pending"] = out, max(chartsPending, pending)
 	writeJSON(w, http.StatusOK, body)
 }

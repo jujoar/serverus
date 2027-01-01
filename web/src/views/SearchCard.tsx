@@ -8,10 +8,9 @@ import ErrorBanner from '../components/ErrorBanner'
 import Icon from '../components/Icon'
 import AlbumArt from '../components/search/AlbumArt'
 import ChartDetails from '../components/search/ChartDetails'
-import ChartSummary from '../components/search/ChartSummary'
 import InstrumentBadges from '../components/search/InstrumentBadges'
 import ManualLink from '../components/search/ManualLink'
-import { formatDuration } from '../components/search/chart'
+import SongDetail from '../components/song/SongDetail'
 import TransferStatus from '../components/TransferStatus'
 import { isActive, jobPhase, useCancelDownload } from '../hooks/useDownloads'
 import { songKey } from '../hooks/player'
@@ -66,7 +65,6 @@ export default function SearchCard({ song, isAdmin, job, refresh, picked, onPick
   const card = useRef<HTMLLIElement>(null)
   const panel = useId()
   const meta = [
-    song.duration_ms ? formatDuration(song.duration_ms) : '',
     song.year,
     song.charter && t('song.chartedBy', { charter: song.charter }),
     song.modified_at && t('search.modified', { date: formatDay(song.modified_at) }),
@@ -131,7 +129,7 @@ export default function SearchCard({ song, isAdmin, job, refresh, picked, onPick
         </div>
         {/* Under the text when narrow, beside it when there is room. */}
         <div className="basis-full sm:basis-auto">
-          <ChartSummary instruments={song.instruments ?? []} />
+          <SongDetail instruments={song.instruments ?? []} durationMs={song.duration_ms} />
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2">

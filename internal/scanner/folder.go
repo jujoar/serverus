@@ -65,13 +65,18 @@ func describe(fsys fs.FS, c candidate) (db.Song, error) {
 		}
 		meta := readSng(fsys, c.path)
 		return db.Song{
-			Title:    firstNonEmpty(meta["name"], strings.TrimSuffix(path.Base(c.path), path.Ext(c.path))),
-			Artist:   firstNonEmpty(meta["artist"], unknownArtist),
-			Charter:  meta["charter"],
-			FileType: "sng",
-			FilePath: c.path,
-			FileSize: info.Size(),
-			ModTime:  info.ModTime().UnixNano(),
+			Title:      firstNonEmpty(meta["name"], strings.TrimSuffix(path.Base(c.path), path.Ext(c.path))),
+			Artist:     firstNonEmpty(meta["artist"], unknownArtist),
+			Album:      meta["album"],
+			Genre:      meta["genre"],
+			Year:       meta["year"],
+			Charter:    firstNonEmpty(meta["charter"], meta["frets"]),
+			FileType:   "sng",
+			FilePath:   c.path,
+			FileSize:   info.Size(),
+			ModTime:    info.ModTime().UnixNano(),
+			DurationMS: duration(meta),
+			ChartTags:  chartTags(meta),
 		}, nil
 	}
 	raw, err := fs.ReadFile(fsys, c.ini)
@@ -84,16 +89,18 @@ func describe(fsys fs.FS, c candidate) (db.Song, error) {
 		return db.Song{}, err
 	}
 	return db.Song{
-		Title:    firstNonEmpty(meta["name"], path.Base(c.path)),
-		Artist:   firstNonEmpty(meta["artist"], unknownArtist),
-		Album:    meta["album"],
-		Genre:    meta["genre"],
-		Year:     meta["year"],
-		Charter:  firstNonEmpty(meta["charter"], meta["frets"]),
-		FileType: "folder",
-		FilePath: c.path,
-		FileSize: size,
-		ModTime:  modTime,
+		Title:      firstNonEmpty(meta["name"], path.Base(c.path)),
+		Artist:     firstNonEmpty(meta["artist"], unknownArtist),
+		Album:      meta["album"],
+		Genre:      meta["genre"],
+		Year:       meta["year"],
+		Charter:    firstNonEmpty(meta["charter"], meta["frets"]),
+		FileType:   "folder",
+		FilePath:   c.path,
+		FileSize:   size,
+		ModTime:    modTime,
+		DurationMS: duration(meta),
+		ChartTags:  chartTags(meta),
 	}, nil
 }
 

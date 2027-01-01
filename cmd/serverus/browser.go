@@ -22,6 +22,9 @@ type browserEnv struct {
 	lookPath func(string) (string, error)
 	start    func(exe string, args []string) error
 	fallback func(url string) // the default browser
+	// native opens url in Serverus's own window: it fails at once without the
+	// WebView2 Runtime, and calls failed if the window cannot be made. nil: none.
+	native func(url string, fullscreen bool, failed func(error)) error
 }
 
 // findChromium looks for each browser where it installs itself, then on PATH.
@@ -43,15 +46,24 @@ func findChromium(env browserEnv) (path string, ok bool) {
 	return "", false
 }
 
-// browserProfile is the user data folder of the app and kiosk windows. It keeps
-// the login between launches.
+// browserProfile is the user data folder of a browser's app and kiosk windows.
+// It keeps the login between launches.
 func browserProfile(getenv func(string) string) string {
+	return userFolder(getenv, "browser-profile")
+}
+
+// webviewProfile is the user data folder of Serverus's own window.
+func webviewProfile(getenv func(string) string) string {
+	return userFolder(getenv, "webview2")
+}
+
+func userFolder(getenv func(string) string, name string) string {
 	if local := getenv("LOCALAPPDATA"); local != "" {
-		return filepath.Join(local, "Serverus", "browser-profile")
+		return filepath.Join(local, "Serverus", name)
 	}
-	dir, err := filepath.Abs("browser-profile") // in the data folder
+	dir, err := filepath.Abs(name) // in the data folder
 	if err != nil {
-		return "browser-profile"
+		return name
 	}
 	return dir
 }
@@ -79,12 +91,31 @@ func chromiumArgs(mode launchMode, url, profile string) []string {
 	return args
 }
 
-// newOpener returns how URLs are shown in mode. Without a Chromium browser, app
-// and kiosk modes fall back to the default browser.
+// newOpener returns how URLs are shown in mode. App and kiosk modes use the
+// window of Serverus, or an external browser where that cannot work.
 func newOpener(mode launchMode, env browserEnv) func(url string) {
 	if mode == modeBrowser {
 		return env.fallback
 	}
+	external := externalOpener(mode, env)
+	if env.native == nil {
+		return external
+	}
+	return func(url string) {
+		failed := func(err error) {
+			slog.Warn("the Serverus window is unavailable, opening an external browser instead",
+				"mode", mode, "err", err)
+			external(url)
+		}
+		if err := env.native(url, mode == modeKiosk, failed); err != nil {
+			failed(err)
+		}
+	}
+}
+
+// externalOpener shows URLs in an app or kiosk window of Edge, Chrome or Brave.
+// Without one of them, it is the default browser.
+func externalOpener(mode launchMode, env browserEnv) func(url string) {
 	return func(url string) {
 		exe, ok := findChromium(env)
 		if !ok {

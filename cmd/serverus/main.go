@@ -6,7 +6,6 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"io"
 	"log/slog"
 	"net"
 	"os"
@@ -33,6 +32,8 @@ func main() {
 	logStderr := flag.Bool("log-stderr", runtime.GOOS != "windows", "also log to stderr")
 	afterUpdate := flag.Bool(strings.TrimPrefix(updater.AfterUpdateFlag, "-"), false,
 		"set by an update: do not open another window at startup")
+	reopen := flag.String(strings.TrimPrefix(reopenFlag, "-"), "",
+		"set by an update: open the window it closed again (app or kiosk)")
 	flag.CommandLine.SetOutput(consoleWriter{})
 	flag.Parse()
 
@@ -63,11 +64,15 @@ func main() {
 	if *reset {
 		os.Exit(recoverPassword(*dbPath, *username))
 	}
-	open := launch.savedOpener(launchGiven, *configPath, opener)
-	o := options{configPath: *configPath, dbPath: *dbPath, browse: open, trayOpen: open, tray: true, note: launch.note()}
+	o := options{configPath: *configPath, dbPath: *dbPath, tray: true, note: launch.note()}
+	win, openAs := o.useWindow(launch, launchGiven)
 	// After an update the UI that asked for it is still open, and reloads itself.
 	if launch.noBrowser || *afterUpdate {
 		o.browse = nil
+	}
+	// Unless it was the window of Serverus, which closed with the old version.
+	if *reopen != "" {
+		o.browse = openAs(parseWindowMode(*reopen))
 	}
 	if *logStderr {
 		o.console = os.Stderr
@@ -75,7 +80,7 @@ func main() {
 	ctx, quit := context.WithCancel(context.Background())
 	defer quit()
 	o.ctx = ctx
-	o.updater, o.exe = newUpdater(ctx, restartArgs(flag.CommandLine), quit)
+	o.updater, o.exe = newUpdater(ctx, restartArgs(flag.CommandLine), quit, reopenArgs(win.Showing))
 	err := run(o)
 	// Now that the port and the instance lock are free.
 	if o.updater != nil {
@@ -97,19 +102,6 @@ func recoverPassword(dbPath, username string) (code int) {
 	return 0
 }
 
-// options is how run was launched.
-type options struct {
-	configPath, dbPath string
-	browse             func(string) // nil leaves the browser alone at startup
-	trayOpen           func(string) // the tray's "Open Serverus"
-	console            io.Writer    // nil logs to the file only
-	tray               bool         // show the system tray icon
-	note               string       // logged once the log is open
-	ctx                context.Context
-	updater            *updater.Service // nil if unavailable
-	exe                string
-}
-
 // run serves until interrupted or quit from the tray.
 func run(o options) (err error) {
 	cfg, err := loadConfig(o.configPath)
@@ -117,11 +109,19 @@ func run(o options) (err error) {
 		return err
 	}
 	// Checked first, so a second launch leaves the log and database alone.
-	running, release := alreadyRunning(cfg.Server.Host, cfg.Server.Port, o.browse, os.Stdout)
+	second := o.browse
+	if second != nil && o.outside != nil {
+		second = o.outside
+	}
+	running, release := alreadyRunning(cfg.Server.Host, cfg.Server.Port, second, o.handOver, os.Stdout)
 	if running {
 		return nil
 	}
 	defer release()
+	url := displayURL(cfg.Server.Host, &net.TCPAddr{Port: cfg.Server.Port})
+	if o.listen != nil { // before anything slow, so that a second launch finds it
+		defer o.listen(cfg.Server.Port, url)()
+	}
 
 	logger, logFile, err := logging.NewWithConsole(cfg.LogLevel, cfg.LogFilePath(), logging.DefaultMaxBytes, o.console)
 	if err != nil {
@@ -152,9 +152,14 @@ func run(o options) (err error) {
 				return fmt.Errorf("log path: %w", err)
 			}
 		}
-		url := displayURL(cfg.Server.Host, &net.TCPAddr{Port: cfg.Server.Port})
 		// Removed after the database has closed, which the end of the session waits for.
 		defer startTray(url, logPath, o.trayOpen, stop)()
+	}
+	if o.closeWindow != nil {
+		// At once, so that the shutdown does not wait for the window's requests;
+		// and before the tray icon goes, which the installer waits for.
+		context.AfterFunc(ctx, o.closeWindow)
+		defer o.closeWindow()
 	}
 
 	store, err := db.Open(o.dbPath)

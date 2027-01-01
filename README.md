@@ -44,7 +44,7 @@ Clone Hero is at its best with a full library and friends around, and keeping th
 | **Library** | Cover art and numbered pages of 10, 20 or 25 songs. |
 | **Library Doctor** | Admins find duplicate and broken songs, edit `song.ini`, and rename or move song folders. |
 | **5-fret downcharter** | A clean-room generator that adds missing Hard, Medium and Easy difficulties. |
-| **Living-room friendly** | TV and gamepad navigation (`Y` jumps to the player), a fullscreen button, app and fullscreen windows saved per PC or set with `--app` and `--kiosk`, a mobile web app you open with a QR code, and `serverus.local` (mDNS) access. |
+| **Living-room friendly** | TV and gamepad navigation (`Y` jumps to the player), a fullscreen button, Serverus's own app window or fullscreen, saved per PC or set with `--app` and `--kiosk`, a mobile web app you open with a QR code, and `serverus.local` (mDNS) access. |
 | **Themes and languages** | Five themes, including Light and High Contrast. Web app and installer in English, Español, 日本語, Português and Français. |
 | **Accessibility** | Keyboard and Xbox gamepad navigation by rows, visible focus, screen reader labels and reduced motion support. |
 | **Network diagnostics** | Admins see the round-trip time to each peer. |
@@ -126,20 +126,20 @@ Open **Settings** from the gear button or the account menu. Theme and language a
 
 ### TV and handheld
 
-`--kiosk` opens Serverus fullscreen and `--app` in a window without tabs or address bar, using Edge, Chrome or Brave. For a couch or handheld shortcut, point it at:
+`--kiosk` opens Serverus fullscreen and `--app` in a window of its own, without tabs or address bar. Both use the Microsoft Edge WebView2 Runtime that Windows 11 and up-to-date Windows 10 already have; without it, Serverus opens Edge, Chrome or Brave instead. For a couch or handheld shortcut, point it at:
 
 ```text
 "C:\Program Files\Serverus\Serverus.exe" --kiosk
 ```
 
-With the portable version, use the path to your `Serverus.exe`. Sign in once in that window; it remembers you. **F11** leaves fullscreen. Close the window before switching between `--app` and `--kiosk`. To skip the shortcut, choose **App window** or **Fullscreen** under **Settings** instead; command-line options take precedence.
+With the portable version, use the path to your `Serverus.exe`. Sign in once in that window; it remembers you. The fullscreen button and **F11** switch between fullscreen and a window. Closing the window leaves Serverus in the tray, and starting it again brings the window back. To skip the shortcut, choose **App window** or **Fullscreen** under **Settings** instead; command-line options take precedence.
 
 On a gamepad, **Y** jumps to the audio player and back.
 
 ### Downcharter
 
 - **Generate missing difficulties** (in Settings and in Search): **Ask**, **Always** or **Off** for new downloads.
-- **Generate Difficulties** on a song in the Library runs it for that song and shows what will be created first.
+- **Generate difficulties** appears only on songs that lack them, in the Library and in Recent, and shows what will be created first. The Library's **Missing difficulties** filter lists those songs and can generate them all.
 
 Generating changes the chart file, so existing Clone Hero high scores for that song may not carry over. Rescan songs in Clone Hero afterwards.
 
@@ -200,6 +200,7 @@ The icons, installer images, social preview and Windows version info are committ
 - **[RhythmVerse](https://rhythmverse.co):** optional live community chart source, off by default. Serverus queries it only when you search and never crawls or copies its catalog; it is not affiliated with RhythmVerse.
 - **[EMHX-downcharter-generator](https://github.com/IagoHale/EMHX-downcharter-generator)** by IagoHale: the conceptual basis for Serverus's own downcharter, a clean-room Go implementation.
 - **Public `scoredata.bin` parsers**, consulted for the layout of Clone Hero's score file: [story-hero](https://github.com/jphastings/story-hero), [DMBot](https://github.com/jpetersen5/DMBot), [d-level-tracker](https://github.com/Staycation44/d-level-tracker), [clonehero-score-exporter](https://github.com/Staycation44/clonehero-score-exporter) and [CH_HiScore](https://github.com/Dr-Goofenthol/CH_HiScore). Serverus's reader is its own Go code; none of theirs was copied.
+- **[webview/webview](https://github.com/webview/webview)** (MIT, Copyright Serge Zaitsev and Steffen André Langnes): consulted for how the WebView2 Runtime is started without Microsoft's loader DLL. Serverus's window is its own Go code; none of theirs was copied. The [Microsoft Edge WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) Runtime is used as installed on the PC and is not bundled.
 - **The Clone Hero and YARG communities:** the chart authors, spreadsheet curators and custom highway and venue creators whose work this is all about.
 
 Serverus is **credit-first**: song results name the charter, and any community catalog it adds will name each pack's creator and link to the source.

@@ -87,15 +87,14 @@ func (s *server) routes() *http.ServeMux {
 	handle("POST", "/api/notifications/{id}/read", s.RequireAuth(s.readNotification))
 	handle("POST", "/api/notifications/read-all", s.RequireAuth(s.readAllNotifications))
 
-	handle("GET", "/api/songs/{id}/downchart", s.RequireAdmin(s.inspectDownchart))
-	handle("POST", "/api/songs/{id}/downchart", s.RequireAdmin(s.generateDownchart))
-
 	const game = "/api/games/{gameId}"
 	handle("GET", game+"/manifest", s.RequireAuth(s.manifest))
 	handle("DELETE", game+"/songs/{songId}", s.RequireAdmin(s.deleteSong))
 	handle("GET", game+"/songs/{songId}/ini", s.RequireAdmin(s.getSongIni))
 	handle("PATCH", game+"/songs/{songId}/ini", s.RequireAdmin(s.patchSongIni))
 	handle("POST", game+"/songs/{songId}/move", s.RequireAdmin(s.moveSong))
+	handle("GET", game+"/songs/{songId}/downchart", s.RequireAdmin(s.inspectDownchart))
+	handle("POST", game+"/songs/{songId}/downchart", s.RequireAdmin(s.generateDownchart))
 	handle("GET", game+"/doctor", s.RequireAdmin(s.doctorScan))
 	handle("POST", game+"/doctor/delete", s.RequireAdmin(s.doctorDelete))
 	handle("GET", game+"/songs/{songId}/download", s.RequireAuth(s.download))

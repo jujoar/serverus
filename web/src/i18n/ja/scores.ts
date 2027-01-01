@@ -75,6 +75,7 @@ export default {
   'library.view.all': 'すべて',
   'library.view.recent': '最近のプレイ',
   'library.view.scored': 'スコアあり',
+  'library.view.missing': '不足している難易度',
   'played.at': 'プレイ日時：{time}',
   'played.newBest': '自己ベスト更新',
   'played.best': 'ベスト',

@@ -126,7 +126,18 @@ func (s *server) listPlays(w http.ResponseWriter, r *http.Request) {
 		}
 		out = mergePlays(out, history.plays, local)
 		addSongs(out, songs)
-		body["score_status"], body["pending"] = history.status, history.pending
+		var listed []*manifestSong
+		for _, row := range out[:min(len(out), limit)] {
+			if row.Song != nil {
+				listed = append(listed, row.Song)
+			}
+		}
+		chartsPending, err := s.describeCharts(r.Context(), s.cfg.Server.SongsDirs[gameID], songs, listed)
+		if err != nil {
+			internalError(w, err)
+			return
+		}
+		body["score_status"], body["pending"], body["charts_pending"] = history.status, history.pending, chartsPending
 	}
 	body["plays"] = out[:min(len(out), limit)]
 	writeJSON(w, http.StatusOK, body)

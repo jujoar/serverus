@@ -87,7 +87,7 @@ func (l downchartLib) notes(t *testing.T, song string) string {
 	return string(b)
 }
 
-func downchartURL(id int64) string { return fmt.Sprintf("/api/songs/%d/downchart", id) }
+func downchartURL(id int64) string { return fmt.Sprintf("/api/games/clone-hero/songs/%d/downchart", id) }
 
 type downchartReport struct {
 	Format    string `json:"format"`
@@ -147,8 +147,11 @@ func TestDownchart(t *testing.T) {
 	if rest := generate(""); len(rest.Generated) != 2 { // every level still missing
 		t.Fatalf("generated %+v", rest)
 	}
-	if done := generate(""); len(done.Generated) != 0 || done.FileHash != l.song(t, "Song").FileHash {
-		t.Fatalf("already full: %+v", done)
+	full := l.notes(t, "Song")
+	rec := send(l.h, "POST", url, l.admin, "")
+	wantStatus(t, rec, http.StatusConflict)
+	if !strings.Contains(rec.Body.String(), `"code":"downchart_complete"`) || l.notes(t, "Song") != full {
+		t.Fatalf("already full: %s", rec.Body)
 	}
 	if got := inspect().Files[0].Instruments[0]; len(got.Missing) != 0 {
 		t.Fatalf("still missing %v", got.Missing)

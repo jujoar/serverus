@@ -30,6 +30,16 @@ type Song struct {
 	UpdatedAt time.Time
 	// ModifiedAt is when the content last changed; zero on upsert means now.
 	ModifiedAt time.Time
+	// DurationMS and ChartTags are the song_length and the chart ratings of
+	// song.ini or the .sng metadata; 0 and "" if unset.
+	DurationMS int64
+	ChartTags  string // JSON of ChartTags
+}
+
+// ChartTags is what a song's metadata says of its chart.
+type ChartTags struct {
+	Intensity map[string]int `json:"intensity,omitempty"` // by instrument
+	Drums     string         `json:"drums,omitempty"`     // pro or five_lane
 }
 
 // UpsertSong inserts a new song or updates metadata, hash, and size on (game_id, file_path) conflict.
@@ -37,8 +47,8 @@ func (d *DB) UpsertSong(ctx context.Context, s Song) error {
 	const query = `
 		INSERT INTO songs (
 			game_id, title, artist, album, genre, year, charter,
-			file_type, file_path, file_hash, file_size, mod_time, modified_at
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			file_type, file_path, file_hash, file_size, mod_time, modified_at, duration_ms, chart_tags
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(game_id, file_path) DO UPDATE SET
 			title = excluded.title,
 			artist = excluded.artist,
@@ -52,13 +62,15 @@ func (d *DB) UpsertSong(ctx context.Context, s Song) error {
 			file_hash = excluded.file_hash,
 			file_size = excluded.file_size,
 			mod_time = excluded.mod_time,
+			duration_ms = excluded.duration_ms,
+			chart_tags = excluded.chart_tags,
 			old_hash = '',
 			updated_at = CURRENT_TIMESTAMP`
 
 	_, err := d.db.ExecContext(ctx, query,
 		s.GameID, s.Title, s.Artist, s.Album, s.Genre, s.Year, s.Charter,
 		s.FileType, s.FilePath, s.FileHash, s.FileSize, s.ModTime,
-		cmp.Or(formatSyncTime(s.ModifiedAt), syncNow()),
+		cmp.Or(formatSyncTime(s.ModifiedAt), syncNow()), s.DurationMS, s.ChartTags,
 	)
 	if err != nil {
 		return fmt.Errorf("upsert song %q: %w", s.FilePath, err)
@@ -85,7 +97,7 @@ func (d *DB) ListSongsByGame(ctx context.Context, gameID string) ([]Song, error)
 	rows, err := d.db.QueryContext(ctx, `
 		SELECT id, game_id, title, artist, album, genre, year, charter,
 		       file_type, file_path, file_hash, file_size, created_at, updated_at, modified_at,
-		       mod_time, old_hash
+		       mod_time, old_hash, duration_ms, chart_tags
 		FROM songs
 		WHERE game_id = ?
 		ORDER BY title, artist, file_path`, gameID)
@@ -101,7 +113,7 @@ func (d *DB) ListSongsByGame(ctx context.Context, gameID string) ([]Song, error)
 		err := rows.Scan(
 			&s.ID, &s.GameID, &s.Title, &s.Artist, &s.Album, &s.Genre, &s.Year, &s.Charter,
 			&s.FileType, &s.FilePath, &s.FileHash, &s.FileSize, &s.CreatedAt, &s.UpdatedAt, &modified,
-			&s.ModTime, &s.PrevHash,
+			&s.ModTime, &s.PrevHash, &s.DurationMS, &s.ChartTags,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("scan song: %w", err)

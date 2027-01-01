@@ -46,7 +46,7 @@ func TestMigrationsIdempotentOnReopen(t *testing.T) {
 			t.Fatal(err)
 		}
 		n, err := d.CountUsers(context.Background())
-		if err != nil || n != 1 || migrations != 12 || foreignKeys != 1 {
+		if err != nil || n != 1 || migrations != 13 || foreignKeys != 1 {
 			t.Errorf("open %d: users=%d migrations=%d foreign_keys=%d err=%v", run, n, migrations, foreignKeys, err)
 		}
 		d.Close()
