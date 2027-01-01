@@ -8,12 +8,14 @@ interface Props {
   isAdmin: boolean
   writable: boolean // difficulties can be generated on this node
   busy: boolean
+  scores?: { count: number; full_combo: boolean } // recorded by Clone Hero
+  onShare: () => void
   onGenerate: () => void
   onEdit: () => void
   onDelete: () => void
 }
 
-export default function LibraryRow({ song, isAdmin, writable, busy, onGenerate, onEdit, onDelete }: Props) {
+export default function LibraryRow({ song, isAdmin, writable, busy, scores, onShare, onGenerate, onEdit, onDelete }: Props) {
   const meta = [song.album, song.year, song.charter && t('song.chartedBy', { charter: song.charter })].filter(Boolean)
 
   return (
@@ -23,17 +25,24 @@ export default function LibraryRow({ song, isAdmin, writable, busy, onGenerate, 
         <p className="max-w-full truncate font-semibold" title={song.title}>{song.title}</p>
         <p className="max-w-full truncate text-sm">{song.artist}</p>
         {meta.length > 0 && <p className="max-w-full truncate text-xs text-muted" title={meta.join(' · ')}>{meta.join(' · ')}</p>}
-        <span className="badge mt-1">{song.file_type === 'folder' ? t('song.folder') : song.file_type}</span>
+        <span className="mt-1 flex flex-wrap gap-1">
+          <span className="badge">{song.file_type === 'folder' ? t('song.folder') : song.file_type}</span>
+          {scores && <span className="badge text-info">{t('scorecard.badge', { count: scores.count })}</span>}
+          {scores?.full_combo && <span className="badge border-accent/50 text-accent">{t('scorecard.badgeFc')}</span>}
+        </span>
       </div>
-      {isAdmin && (
-        <div className="flex basis-full flex-wrap gap-2 sm:basis-auto sm:flex-col">
+      <div className={`flex basis-full flex-wrap gap-2 sm:basis-auto ${isAdmin ? 'sm:grid sm:w-80 sm:shrink-0 sm:grid-cols-2' : 'sm:flex-col'}`}>
+        <button className="btn-secondary flex-1 px-3 text-sm" data-focusable aria-label={t('scorecard.openFor', { title: song.title })} onClick={onShare}>{t('scorecard.open')}</button>
+        {isAdmin && (
+          <>
           {writable && (
-            <button className="btn-secondary flex-1 px-3 text-sm sm:max-w-44" data-focusable aria-label={t('library.generateFor', { title: song.title })} disabled={busy} onClick={onGenerate}>{t('library.generate')}</button>
+            <button className="btn-secondary flex-1 px-3 text-sm" data-focusable aria-label={t('library.generateFor', { title: song.title })} disabled={busy} onClick={onGenerate}>{t('library.generate')}</button>
           )}
-          <button className="btn-secondary ml-auto px-3 text-sm sm:ml-0" data-focusable aria-label={t('edit.editNamed', { title: song.title })} disabled={busy} onClick={onEdit}>{t('edit.edit')}</button>
-          <button className="btn-secondary px-3 text-sm text-danger" data-focusable data-quick-delete aria-label={t('action.deleteNamed', { name: song.title })} disabled={busy} onClick={onDelete}>{t('action.delete')}</button>
-        </div>
-      )}
+          <button className="btn-secondary flex-1 px-3 text-sm" data-focusable aria-label={t('edit.editNamed', { title: song.title })} disabled={busy} onClick={onEdit}>{t('edit.edit')}</button>
+          <button className="btn-secondary flex-1 px-3 text-sm text-danger" data-focusable data-quick-delete aria-label={t('action.deleteNamed', { name: song.title })} disabled={busy} onClick={onDelete}>{t('action.delete')}</button>
+          </>
+        )}
+      </div>
     </li>
   )
 }

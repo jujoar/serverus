@@ -17,6 +17,7 @@ import (
 	"serverus/internal/downloader"
 	"serverus/internal/mesh"
 	"serverus/internal/providers"
+	"serverus/internal/scores"
 	"serverus/internal/spotify"
 	"serverus/internal/updater"
 )
@@ -51,6 +52,9 @@ type server struct {
 	spotify     *spotify.Client  // reads playlists to import
 	matchTurn   chan struct{}    // held by the one match search at a time
 	lastMatch   time.Time        // when the last one ended
+
+	scores       scores.Reader // Clone Hero's scoredata.bin
+	scoreDefault func() string // where that is unless configured
 }
 
 // Option adds an optional dependency to the server.
@@ -79,7 +83,7 @@ func WithConfigPath(path string) Option {
 func New(cfg *config.Config, store *db.DB, opts ...Option) http.Handler {
 	s := &server{cfg: cfg, store: store, logger: slog.Default(), pickFolder: nativeFolderPicker,
 		installDirs: cloneHeroInstallDirs, joins: newJoinStore(),
-		spotify: spotify.NewClient(), matchTurn: make(chan struct{}, 1)}
+		spotify: spotify.NewClient(), matchTurn: make(chan struct{}, 1), scoreDefault: scores.DefaultPath}
 	for _, opt := range opts {
 		opt(s)
 	}

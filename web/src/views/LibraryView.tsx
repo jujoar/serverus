@@ -9,10 +9,12 @@ import { useImports } from '../hooks/imports'
 import { songKey, stopItem } from '../hooks/player'
 import { PAGE_SIZES, useLibrary } from '../hooks/useLibrary'
 import { useScanStatus } from '../hooks/useScanStatus'
+import { useScoreSummaries } from '../hooks/useScoreSummaries'
 import { t } from '../i18n'
 import ConfirmDialog from './ConfirmDialog'
 import DownchartDialog from './DownchartDialog'
 import LibraryRow from './library/LibraryRow'
+import ScoreCardStudio from './scorecard/ScoreCardStudio'
 import SongEditor from './SongEditor'
 
 export default function LibraryView({ isAdmin }: { isAdmin: boolean }) {
@@ -25,6 +27,8 @@ export default function LibraryView({ isAdmin }: { isAdmin: boolean }) {
   const [rescanning, setRescanning] = useState(false)
   const [charting, setCharting] = useState<Song>()
   const [editing, setEditing] = useState<Song>()
+  const [sharing, setSharing] = useState<Song>()
+  const scores = useScoreSummaries(data?.songs)
   const [writable, setWritable] = useState(false)
 
   useEffect(() => {
@@ -116,7 +120,7 @@ export default function LibraryView({ isAdmin }: { isAdmin: boolean }) {
       )}
       <ul className="flex flex-col gap-2" aria-label={t('library.songs')}>
         {data?.songs.map((song) => (
-          <LibraryRow key={song.id} song={song} isAdmin={isAdmin} writable={writable} busy={busy} onGenerate={() => setCharting(song)} onEdit={() => setEditing(song)} onDelete={() => void askDelete(song)} />
+          <LibraryRow key={song.id} song={song} isAdmin={isAdmin} writable={writable} busy={busy} scores={scores[song.id]} onShare={() => setSharing(song)} onGenerate={() => setCharting(song)} onEdit={() => setEditing(song)} onDelete={() => void askDelete(song)} />
         ))}
       </ul>
       {data && data.total > 0 && (
@@ -125,6 +129,7 @@ export default function LibraryView({ isAdmin }: { isAdmin: boolean }) {
           <p role="status" className="text-sm text-muted">{t('library.pageInfo', { page: data.page, pages: data.total_pages, count: data.total })}</p>
         </div>
       )}
+      {sharing && <ScoreCardStudio song={sharing} onClose={() => setSharing(undefined)} />}
       {charting && <DownchartDialog song={charting} onClose={() => setCharting(undefined)} onChanged={() => void load()} />}
       {editing && <SongEditor songId={editing.id} title={editing.title} onClose={() => setEditing(undefined)} onSaved={() => void load()} />}
       {doomed && (

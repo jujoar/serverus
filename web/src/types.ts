@@ -472,3 +472,36 @@ export interface SongIni {
   reason: '' | 'sng' | 'read_only'
   fields: Record<IniField, string>
 }
+
+/** The best run Clone Hero recorded of one instrument and difficulty. */
+export interface SongScore {
+  instrument: string // an instrument.* key, or "other"
+  instrument_id: number
+  difficulty: string
+  percent: number
+  full_combo: boolean
+  speed: number // percent of the charted speed
+  stars: number // 0 to 7
+  score: number
+}
+
+/** Whether Clone Hero's score file could be read. */
+export type ScoreStatus = 'ok' | 'missing' | 'unsupported' | 'invalid' | 'unreadable'
+
+export interface SongScores {
+  status: ScoreStatus
+  plays: number // of the song, over all instruments
+  scores: SongScore[] // the highest first
+}
+
+export interface ScoreSummaries {
+  status: ScoreStatus
+  songs: Record<string, { count: number; full_combo: boolean }> // only songs with scores
+}
+
+export interface ScoreData {
+  path: string // this node's override; "" uses the default
+  default_path: string
+  status: ScoreStatus
+  songs: number
+}

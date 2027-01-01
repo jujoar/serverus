@@ -162,23 +162,17 @@
 
 `scripts/release-notes.ps1` takes the section matching the version, or else groups the commit subjects since the previous release tag (`feat`, `fix`, others; merges left out), then adds the download list and one `Full Changelog` link. It needs the full history and the tags (`fetch-depth: 0`).
 
-### v1.4 — Setlists, Launcher, YARG & Score Cards
-- **Native Clone Hero Setlists:** read and write the game's setlist format (header `EA EC 33 01`).
-- **Game Launcher & Global Hotkey (opt-in):** start Clone Hero or YARG. Admin-only, off by default and safe to expose on a LAN.
-- **Full YARG Support:** after dedicated research into YARG.
-- **Shareable Score Cards (zero-mod):** Turn Clone Hero local scores and session results into crisp, studio-styled images for Discord, WhatsApp and social media. Clone Hero score files are only ever read, never modified.
-  - **Access & Roles:** Every authenticated user, `user` and `admin` alike (not admin-only), so any player can celebrate and share a score after playing. Entry points are the Recent and Library views.
-  - **Data Ingestion (Zero-Mod Core, Mod-Ready Schema):**
-    - Read `scoredata.bin` (high score, accuracy %, stars, instrument, difficulty, modifiers) and `profiles.ini` (real player profile names), matching chart MD5 hashes against the Serverus library for song metadata and album art.
-    - Support local party sessions of 1–4 players, entered in the app, and cross-node mesh leaderboards.
-    - Keep the ingestion schema mod-ready (`POST /api/scores/ingest`) for a future companion mod's per-match telemetry: notes hit/missed, best streak, average multiplier and overstrums.
-  - **Live Preview & Custom Fields:**
-    - Preview the rendered card before generating, exporting or sharing it.
-    - Toggle what it shows: album art, title/artist/charter, player names, score, accuracy %, difficulty/instrument, stars/Full Combo badge, performance breakdown and best streak (when telemetry exists), modifiers, date/node branding.
-  - **Client-Side PNG Export (no Go dependencies):**
-    - High-resolution PNG drawn in the browser (Canvas/SVG), with one-tap **Download PNG**, **Copy Image** and mobile sharing (`navigator.share`).
-    - Aspect ratios: Stories 9:16 (`1080×1920`), Square 1:1 (`1080×1080`) and Landscape 16:9 (`1200×675`).
-    - Selectable art templates combining the Serverus and Clone Hero / Guitar Hero identity (5-fret palette, Serverus mark): *Arcade Neon Leaderboard*, *Stage Telemetry* (homage to the Clone Hero results screen), *Serverus Signature* and *Gig Ticket / Rock Poster*.
+### v1.4 — Score Cards, Setlists, YARG & Launcher
+- [x] **Phase 1: Shareable Score Cards (done, not yet released; the version stays 1.3.0 until v1.4 is wrapped up):** With the Go standard library and browser Canvas 2D only.
+  - **Score reader** (`internal/scores`): Clone Hero v1 `scoredata.bin`, version `20211009`; any other version is reported, not guessed. Read-only and never locked against the game: opened with read, write and delete sharing, only after a `stat`, and cached until the file changes. Bytes after the declared records are stale and ignored. Default path `%USERPROFILE%\AppData\LocalLow\srylain Inc_\Clone Hero\scoredata.bin`; admins can set another per node (`GET`/`PATCH /api/node/score-data`, `score_data_path` in `config.json`, not synced): a full, local path to a file of that name.
+  - **Matching:** a record's key is the MD5 of `notes.chart`/`notes.mid`, also inside `.sng`. It is computed only for the songs asked for and cached in SQLite (`012_chart_hashes.sql`), so scans are unchanged.
+  - **Endpoints** (any signed-in user): `GET /api/games/{gameId}/songs/{songId}/scores` and `GET .../scores?ids=` (1–25, for the Library's badges). Scores belong to the node and do not sync.
+  - **Score Card Studio** (`web/src/scorecard/`, `web/src/views/scorecard/`): `Score card` on every Library row. A recorded or a typed score, or no score at all (showcase); 9:16, 1:1 and 16:9; four styles taken from the theme tokens; download, copy (localhost or HTTPS only) and share.
+  - **Still to check:** against a real `scoredata.bin` and the game's own hashes, above all the instrument codes past guitar, bass and rhythm, and the hash of an `.sng`.
+- [ ] **Phase 2: YARG research (research only, before implementing):** songs folder, profiles, scores, setlists/playlists and launcher behavior.
+- [ ] **Phase 3: Native Clone Hero setlists and full YARG support:** read and write the game's setlist format (header `EA EC 33 01`); YARG as Phase 2 finds it.
+- [ ] **Phase 4: Game launcher and global hotkey (opt-in):** start Clone Hero or YARG. Admin-only, off by default and safe to expose on a LAN.
+- **Score card ideas not in Phase 1 (unscheduled):** player names from `profiles.ini`; party sessions of 1–4 players; cross-node leaderboards; a mod-ready `POST /api/scores/ingest` for per-match telemetry (notes hit and missed, streak, multiplier, overstrums); more art templates (*Arcade Neon Leaderboard*, *Stage Telemetry*, *Serverus Signature*, *Gig Ticket / Rock Poster*); score cards from the Recent view.
 
 ### v2.0 — Community Catalog & Clone Hero Customization Studio
 - **Spreadsheet-Backed Community Catalog (Zero Go Bloat):** Parse public community spreadsheets covering setlists, performance/music video packs, custom highways (static and animated), venues and fret color profiles. Extract real cell hyperlinks, pack names, notes and credits with pure Go `.xlsx`/HTML parsing, never plain CSV, which strips URLs.

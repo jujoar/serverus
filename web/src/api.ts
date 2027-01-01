@@ -5,7 +5,7 @@ import type {
   JoinRequest, JoinStatus, Notice, PendingJoin, PendingTabs, Play, RequestJoinBody, ReviewStatus, Role, ScanStatus, SearchResponse, SetupDefaults, SongRef, SongRequest,
   SyncMode, User, DownchartReport, DownchartResult, Preferences, AudioInfo, LaunchMode, LaunchSetting, LibraryPage,
   DeleteMode, UpdateStatus, BatchReply, ImportResult, Sources, SpotifyPlaylist, SpotifyMatch,
-  DoctorReport, Removal, SongIni, IniField,
+  DoctorReport, Removal, SongIni, IniField, ScoreData, ScoreSummaries, SongScores,
 } from './types'
 
 export type * from './types'
@@ -131,6 +131,12 @@ export const previewAudio = (provider: string, songId: string) =>
 // The hash makes a changed song fetch its art again.
 export const artUrl = (id: number, hash: string) => `${GAME}/songs/${id}/art?v=${hash.slice(0, 16)}`
 
+/** A song's album art as a file, for drawing; null if it has none. */
+export async function songArt(id: number, hash: string): Promise<Blob | null> {
+  const res = await fetch(artUrl(id, hash), { credentials: 'include' }).catch(() => null)
+  return res?.ok ? res.blob() : null
+}
+
 export const api = {
   configStatus: () => call<ConfigStatus>('GET', '/api/config/status'),
   createNetwork: (body: CreateNetworkBody) => call<{ join_code: string }>('POST', '/api/setup/create-network', body),
@@ -189,6 +195,10 @@ export const api = {
     call<SongIni>('PATCH', `${GAME}/songs/${id}/ini`, { fields, file_hash }),
   moveSong: (id: number, folder: string) => call<{ file_path: string }>('POST', `${GAME}/songs/${id}/move`, { folder }),
   plays: () => call<{ plays: Play[] }>('GET', `${GAME}/plays`),
+  songScores: (id: number) => call<SongScores>('GET', `${GAME}/songs/${id}/scores`),
+  scoreSummaries: (ids: string) => call<ScoreSummaries>('GET', `${GAME}/scores?ids=${ids}`),
+  scoreData: () => call<ScoreData>('GET', '/api/node/score-data'),
+  setScoreData: (path: string) => call<ScoreData>('PATCH', '/api/node/score-data', { path }),
 
   requestSong: (song: SongRef) => call<SongRequest>('POST', `${GAME}/requests`, song),
   songRequests: (status: ReviewStatus) =>

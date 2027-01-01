@@ -79,6 +79,9 @@ type Config struct {
 	DisableUpdateCheck bool `json:"disable_update_check,omitempty"`
 	// RhythmVerse offers searching rhythmverse.co, whose endpoints are unofficial.
 	RhythmVerse bool `json:"rhythmverse_search,omitempty"`
+	// ScoreDataPath is Clone Hero's scoredata.bin where it is not in the usual
+	// place; empty: the default.
+	ScoreDataPath string `json:"score_data_path,omitempty"`
 
 	LogLevel string  `json:"log_level,omitempty"` // debug, info, warn or error
 	LogFile  *string `json:"log_file,omitempty"`  // nil: default; "": no file

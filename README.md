@@ -199,6 +199,7 @@ The icons, installer images, social preview and Windows version info are committ
 - **[enchor.us](https://www.enchor.us) / Chorus Encore:** community chart search and metadata.
 - **[RhythmVerse](https://rhythmverse.co):** optional live community chart source, off by default. Serverus queries it only when you search and never crawls or copies its catalog; it is not affiliated with RhythmVerse.
 - **[EMHX-downcharter-generator](https://github.com/IagoHale/EMHX-downcharter-generator)** by IagoHale: the conceptual basis for Serverus's own downcharter, a clean-room Go implementation.
+- **Public `scoredata.bin` parsers**, consulted for the layout of Clone Hero's score file: [story-hero](https://github.com/jphastings/story-hero), [DMBot](https://github.com/jpetersen5/DMBot), [d-level-tracker](https://github.com/Staycation44/d-level-tracker), [clonehero-score-exporter](https://github.com/Staycation44/clonehero-score-exporter) and [CH_HiScore](https://github.com/Dr-Goofenthol/CH_HiScore). Serverus's reader is its own Go code; none of theirs was copied.
 - **The Clone Hero and YARG communities:** the chart authors, spreadsheet curators and custom highway and venue creators whose work this is all about.
 
 Serverus is **credit-first**: song results name the charter, and any community catalog it adds will name each pack's creator and link to the source.
