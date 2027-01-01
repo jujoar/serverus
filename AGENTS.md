@@ -1,7 +1,7 @@
 # AGENTS.md — Serverus
 
 ## Status
-**v1.5.0 complete and published** (v1.0: Phases 1–4 plus the downcharter from Phase 5; v1.1 to v1.5: see the Future Roadmap). On real hardware, only the Auto-Update from 1.3.0 to 1.5.0 on a ROG Ally has been verified so far; the real-game and other real-hardware checks are still open: see the **v1.5.0 validation checklist** below. Also pending: a manual pass with a real screen reader and a physical Xbox pad, and the "Still to check" items under v1.4.0. Planned work is in the Future Roadmap below; **v1.6.0 — Console & UX Polish** is in progress on `release/v1.6`: Phases 1 to 3 are done, and only the v1.6.0 release wrap-up (Release Checklist) is left. Releases follow the Release Checklist below, with notes taken from `CHANGELOG.md`. Build them with `scripts/build.ps1` (which also writes `dist/SHA256SUMS.txt`); icons, installer images, the social preview and Windows metadata come from `scripts/genassets`.
+**v1.6.0 complete** (v1.0: Phases 1–4 plus the downcharter from Phase 5; v1.1 to v1.6: see the Future Roadmap). On real hardware, only the Auto-Update from 1.3.0 to 1.5.0 on a ROG Ally has been verified so far; the real-game and other real-hardware checks are still open: see the **v1.5.0 validation checklist** below. Also pending: a manual pass with a real screen reader and a physical Xbox pad, and the "Still to check" items under v1.4.0. The v1.6.0 checks are the "Still to check" items under v1.6.0. Planned work is in the Future Roadmap below. Releases follow the Release Checklist below, with notes taken from `CHANGELOG.md`. Build them with `scripts/build.ps1` (which also writes `dist/SHA256SUMS.txt`); icons, installer images, the social preview and Windows metadata come from `scripts/genassets`.
 
 ## Project Vision
 **Serverus** is a self-hosted, single-binary platform (*source of truth*) to manage, request, and synchronize rhythm game song libraries across multiple devices.
@@ -255,8 +255,8 @@ Developed on `release/v1.5`. Research (2026-12-31, from upstream sources): neith
   - **Hotkey** (`internal/window/hotkey*.go`): `RegisterHotKey` on the window's thread, which works without a window or WebView2. One of five two-modifier shortcuts, applied without a restart; a taken one is reported as `hotkey_conflict`. A press shows the native window (fullscreen in that launch mode; also after `--no-browser`), or, when it is in front, minimizes it and goes back to the window it came from. Without WebView2 it only opens the browser fallback. Released by `Host.Close`.
   - **UI:** a header button with a running dot, shown only with the launcher on and a game found; below 384px it is in the account menu. `Phone / QR` moves there below 416px while the button is shown, and below 368px otherwise (v1.6). Settings → Node holds both switches, and the Clone Hero and YARG tabs the program paths (v1.6).
 
-### v1.6.0 — Console & UX Polish (in progress)
-Developed on `release/v1.6`. The version stays `1.5.0` until the final v1.6.0 wrap-up (Release Checklist); `1.5.x` is kept for hotfixes of real-world bugs only.
+### v1.6.0 — Console & UX Polish (complete, version 1.6.0)
+Developed on `release/v1.6`.
 
 #### Phase 1: Window mode apply, header and row cleanup, Downloads detail (done)
 1. Remove the fullscreen button from the app header. `F11` keeps working in the native WebView2 window.

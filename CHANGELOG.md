@@ -2,6 +2,32 @@
 
 Notable changes to Serverus. A version's section becomes its GitHub release notes, which the app also shows as plain text (first 60 lines) under Settings → About: keep each bullet on one line, without tables or code blocks.
 
+## [1.6.0] - 2027-01-01
+
+A controller bar, a reorganized Settings screen, tabs you choose and a phone Score Card Studio.
+
+**Updating:** from 1.3.0 or newer, use **Settings → About**; 1.2.0 and older need one manual install. Update every PC in your network.
+
+### Controller
+- While you use a gamepad, a bar along the bottom shows what each button does where the focus is.
+- Button icons follow your Xbox, PlayStation or Nintendo controller; **Settings → UI** can override them.
+- **Menu** opens and closes Settings from any tab, and **View** jumps to the current tab and back.
+- The D-pad now reaches rows that hold a single control.
+
+### Settings & Navigation
+- Settings has new tabs: **Clone Hero**, **YARG**, **UI**, **Node**, **Network**, **Account & Sources** and **About**.
+- **Network** moved from the main bar into Settings; a dot on the gear marks join requests and paused deletions.
+- **Quick-access tabs** lets each browser hide Library, Setlists, Search, Downloads or Recent from the main bar.
+- Admins use **Apply** to save how Serverus opens on its PC and restart it in that mode.
+- **Downloads** now shows each song with the same details as the other song lists.
+- The header's fullscreen button is gone; **F11** still works in Serverus's own window.
+
+### Score Cards
+- **Score card** is now only on **Recent** rows and only on phones, no longer on Library rows, desktops, TVs or Windows handhelds.
+- Songs with no play on **Recent** have no score card.
+- Switches choose what the card shows, and the 9:16 format is laid out for Instagram Stories.
+- YARG games with several players show each one on the card, with the band score and stars; **Recent** names them.
+
 ## [1.5.0] - 2027-01-01
 
 Synced setlists, YARG support and an optional game launcher.
