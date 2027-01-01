@@ -1,13 +1,14 @@
 package server
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"net/http"
-	"time"
 
 	"serverus/internal/db"
 	"serverus/internal/setlists"
+	"serverus/internal/yarg"
 )
 
 // WithSetlists keeps the setlists' files on this computer with manager. Without
@@ -26,16 +27,24 @@ type setlistSummary struct {
 	Count     int           `json:"count"`
 	UpdatedAt string        `json:"updated_at"` // also the version of its songs
 	File      setlists.File `json:"file"`
+	// YargFile is its YARG playlist; absent where this computer keeps none.
+	YargFile *setlists.File `json:"yarg_file,omitempty"`
 }
 
 func summarize(s db.Setlist, report setlists.Report) setlistSummary {
 	name := s.Name
 	plain(&name)
-	return setlistSummary{ID: s.ID, Name: name, Count: len(s.Items), UpdatedAt: s.UpdatedAt, File: report.Files[s.ID]}
+	out := setlistSummary{ID: s.ID, Name: name, Count: len(s.Items), UpdatedAt: s.UpdatedAt, File: report.Files[s.ID]}
+	if report.YARG.Dir != "" {
+		file := report.YARG.Files[s.ID]
+		out.YargFile = &file
+	}
+	return out
 }
 
 type setlistItemView struct {
-	MD5    string `json:"song_md5"`
+	MD5    string `json:"song_md5"` // "" for a song only YARG has named
+	SHA1   string `json:"song_sha1,omitempty"`
 	Speed  int    `json:"speed_pct"`
 	Title  string `json:"title"` // "" if no node has told
 	Artist string `json:"artist"`
@@ -50,6 +59,7 @@ type setlistView struct {
 	Pending       int  `json:"pending"`
 	ChartsPending int  `json:"charts_pending"`
 	GameRunning   bool `json:"game_running"`
+	YargRunning   bool `json:"yarg_running"`
 	Writable      bool `json:"writable"`
 }
 
@@ -81,6 +91,8 @@ func writeSetlistError(w http.ResponseWriter, err error) {
 	case errors.Is(err, setlists.ErrHeader), errors.Is(err, setlists.ErrTruncated),
 		errors.Is(err, setlists.ErrOversized), errors.Is(err, setlists.ErrEntry):
 		writeErrorCode(w, http.StatusConflict, "setlist_bad_file", err.Error())
+	case errors.Is(err, yarg.ErrPlaylist):
+		writeErrorCode(w, http.StatusConflict, "setlist_bad_playlist", yarg.ErrPlaylist.Error())
 	case errors.Is(err, setlists.ErrAction):
 		writeError(w, http.StatusBadRequest, err.Error())
 	default:
@@ -111,22 +123,39 @@ func (s *server) listSetlists(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	body := map[string]any{"setlists": out, "folder": report.Folder, "game_running": s.gameRunning(),
-		"writable": !s.readOnly() && isAdmin(r), "importable": 0}
+		"yarg_running": s.yargRunning(), "writable": !s.readOnly() && isAdmin(r), "importable": 0}
 	// Only those who can import are told of files to import.
-	if !s.readOnly() && isAdmin(r) {
-		files, err := s.setlists.Unmanaged(r.Context())
-		if err != nil {
-			s.logger.Warn("setlists folder not read", "err", err)
-		}
-		importable := 0
-		for _, f := range files {
-			if f.Valid {
-				importable++
+	canImport := !s.readOnly() && isAdmin(r)
+	if canImport {
+		body["importable"] = s.importable(r.Context(), setlists.CloneHero)
+	}
+	if report.YARG.Dir != "" {
+		ofYarg := map[string]any{"folder": report.YARG.Folder, "importable": 0, "favorites": 0}
+		if canImport {
+			favorites, err := s.setlists.Favorites(r.Context())
+			if err != nil {
+				s.logger.Warn("YARG favorites not read", "err", err)
 			}
+			ofYarg["importable"], ofYarg["favorites"] = s.importable(r.Context(), setlists.YARG), favorites
 		}
-		body["importable"] = importable
+		body["yarg"] = ofYarg
 	}
 	writeJSON(w, http.StatusOK, body)
+}
+
+// importable counts the files of a target that could be imported.
+func (s *server) importable(ctx context.Context, target string) int {
+	files, err := s.setlists.Unmanaged(ctx, target)
+	if err != nil {
+		s.logger.Warn("setlists folder not read", "target", target, "err", err)
+	}
+	n := 0
+	for _, f := range files {
+		if f.Valid {
+			n++
+		}
+	}
+	return n
 }
 
 func (s *server) getSetlist(w http.ResponseWriter, r *http.Request) {
@@ -155,14 +184,14 @@ func (s *server) writeSetlist(w http.ResponseWriter, r *http.Request, status int
 		return
 	}
 	view := setlistView{setlistSummary: summarize(list, report), Items: make([]setlistItemView, len(list.Items)),
-		GameRunning: s.gameRunning(), Writable: !s.readOnly() && isAdmin(r)}
+		GameRunning: s.gameRunning(), YargRunning: s.yargRunning(), Writable: !s.readOnly() && isAdmin(r)}
 	byHash := map[string]db.Song{}
 	if len(list.Items) > 0 {
 		wanted := map[string]bool{}
 		for _, item := range list.Items {
-			wanted[item.MD5] = true
+			wanted[cmp.Or(item.MD5, item.SHA1)] = true
 		}
-		index, pending, err := s.chartIndex(r.Context(), root, songs, wanted)
+		index, pending, err := s.hashIndex(r.Context(), root, songs, wanted)
 		if err != nil {
 			internalError(w, err)
 			return
@@ -170,16 +199,19 @@ func (s *server) writeSetlist(w http.ResponseWriter, r *http.Request, status int
 		view.Pending = pending
 		plainSongs(songs)
 		for _, song := range songs {
-			for _, hash := range index[song.ID] {
+			for _, hash := range index[song.ID].MD5s {
 				byHash[hash] = song
+			}
+			if sha1 := index[song.ID].SHA1; sha1 != "" {
+				byHash[sha1] = song
 			}
 		}
 	}
 	var listed []*manifestSong
 	for i, item := range list.Items {
-		row := setlistItemView{MD5: item.MD5, Speed: item.Speed, Title: item.Title, Artist: item.Artist}
+		row := setlistItemView{MD5: item.MD5, SHA1: item.SHA1, Speed: item.Speed, Title: item.Title, Artist: item.Artist}
 		plain(&row.Title, &row.Artist)
-		if song, found := byHash[item.MD5]; found {
+		if song, found := byHash[cmp.Or(item.MD5, item.SHA1)]; found {
 			match := listedSong(song)
 			row.Song, row.Title, row.Artist = &match, song.Title, song.Artist
 			listed = append(listed, &match)
@@ -191,46 +223,4 @@ func (s *server) writeSetlist(w http.ResponseWriter, r *http.Request, status int
 		return
 	}
 	writeJSON(w, status, view)
-}
-
-// How long one request may go on reading charts to learn the names of the songs
-// of an imported file.
-const namingBudget = 20 * time.Second
-
-// setlistNames looks the charts up in the library.
-func (s *server) setlistNames(ctx context.Context) setlists.Namer {
-	return func(md5s []string) map[string]setlists.Names {
-		out := map[string]setlists.Names{}
-		root := s.cfg.Server.SongsDirs[setlists.GameID]
-		songs, err := s.store.ListSongsByGame(ctx, setlists.GameID)
-		if err != nil {
-			s.logger.Warn("setlist songs not named", "err", err)
-			return out
-		}
-		wanted := map[string]bool{}
-		for _, hash := range md5s {
-			wanted[hash] = true
-		}
-		var index map[int64][]string
-		for deadline := time.Now().Add(namingBudget); ; {
-			found, pending, err := s.chartIndex(ctx, root, songs, wanted)
-			if err != nil {
-				s.logger.Warn("setlist songs not named", "err", err)
-				return out
-			}
-			index = found
-			if pending == 0 || ctx.Err() != nil || time.Now().After(deadline) {
-				break
-			}
-		}
-		plainSongs(songs)
-		for _, song := range songs {
-			for _, hash := range index[song.ID] {
-				if wanted[hash] {
-					out[hash] = setlists.Names{Title: song.Title, Artist: song.Artist}
-				}
-			}
-		}
-		return out
-	}
 }

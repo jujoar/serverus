@@ -42,8 +42,14 @@ func tracks(notes map[string][]byte, tags map[string]string) ([]Track, bool) {
 	if data, ok := notes["notes.chart"]; ok {
 		lyrics = readChart(songini.Decode(data), found)
 	}
-	if data, ok := notes["notes.mid"]; ok {
-		lyrics = readMidi(data, found) || lyrics
+	for _, name := range []string{"notes.mid", "notes.midi"} {
+		if data, ok := notes[name]; ok {
+			lyrics = readMidi(data, found) || lyrics
+		}
+	}
+	if _, ok := notes["notes.txt"]; ok { // UltraStar charts sung lyrics
+		found.add("vocals", "")
+		lyrics = true
 	}
 	if len(found) == 0 {
 		for key, instrument := range iniParts {

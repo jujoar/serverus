@@ -125,7 +125,8 @@ func TestNotesHashes(t *testing.T) {
 		{"Packed.sng", false, []string{sum(mid)}},
 		{"None", true, []string{}},
 	} {
-		got, err := scores.NotesHashes(filepath.Join(root, c.name), c.folder)
+		hashes, err := scores.NotesHashes(filepath.Join(root, c.name), c.folder)
+		got := hashes.MD5s
 		slices.Sort(got)
 		slices.Sort(c.want)
 		if err != nil || !slices.Equal(got, c.want) {

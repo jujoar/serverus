@@ -12,20 +12,33 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"serverus/internal/yarg"
 )
 
-// Inside the setlists folder. Its files do not end in .setlist, so that the game
-// does not list them.
+// Inside a setlists folder. Its files end in neither .setlist nor .json, so that
+// the games do not list them.
 const (
 	backupDir   = ".serverus-backup"
 	keptBackups = 5
 )
 
-// errNotFile: something else, such as a folder or a link, has the name.
-var errNotFile = errors.New("not a regular file")
+var (
+	// errNotFile: something else, such as a folder or a link, has the name.
+	errNotFile = errors.New("not a regular file")
+	// errFavorites guards YARG's favorites, whatever else goes wrong.
+	errFavorites = errors.New("favorites.json is never written")
+)
 
-// readFile returns the bytes of a setlist file, at most one more than the
-// largest that Parse takes. Links are not followed.
+// The largest file read: a playlist may be larger than any setlist.
+var maxRead = int64(max(maxFileBytes, yarg.MaxFileBytes)) + 1
+
+func join(dir, name string) string { return filepath.Join(dir, filepath.Base(name)) }
+
+func isFavorites(name string) bool { return strings.EqualFold(name, yarg.FavoritesFile) }
+
+// readFile returns the bytes of a setlist file, cut off past the largest that is
+// parsed. Links are not followed.
 func readFile(path string) ([]byte, error) {
 	info, err := os.Lstat(path)
 	if err != nil {
@@ -39,7 +52,7 @@ func readFile(path string) ([]byte, error) {
 		return nil, err
 	}
 	defer f.Close()
-	return io.ReadAll(io.LimitReader(f, int64(maxFileBytes)+1))
+	return io.ReadAll(io.LimitReader(f, maxRead))
 }
 
 func digest(data []byte) string {
@@ -48,18 +61,20 @@ func digest(data []byte) string {
 }
 
 // isSetlist reports whether data starts as a setlist of the known version does.
-// Only such a file may be replaced or moved.
 func isSetlist(data []byte) bool { return strings.HasPrefix(string(data), magic) }
 
-// writeFile puts data at path all at once. A setlist already there is copied to
-// the backups first; any other file is left as it is.
-func writeFile(path string, data []byte) error {
+// writeFile puts data at path all at once. A file of the kind readable knows is
+// copied to the backups first; any other file is left as it is.
+func writeFile(path string, data []byte, readable func([]byte) bool) error {
+	if isFavorites(filepath.Base(path)) {
+		return errFavorites
+	}
 	old, err := readFile(path)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 	case err != nil:
 		return err
-	case !isSetlist(old):
+	case !readable(old):
 		return ErrHeader
 	default:
 		if err := backUp(path, old); err != nil {
@@ -117,11 +132,14 @@ func backUp(path string, data []byte) error {
 	return nil
 }
 
-// retire takes a setlist file away, keeping it among the backups. A file that is
-// not a setlist stays.
-func retire(path string) error {
+// retire takes a file away, keeping it among the backups. One that ours does not
+// claim stays.
+func retire(path string, ours func([]byte) bool) error {
+	if isFavorites(filepath.Base(path)) {
+		return nil
+	}
 	data, err := readFile(path)
-	if errors.Is(err, fs.ErrNotExist) || errors.Is(err, errNotFile) || (err == nil && !isSetlist(data)) {
+	if errors.Is(err, fs.ErrNotExist) || errors.Is(err, errNotFile) || (err == nil && !ours(data)) {
 		return nil
 	}
 	if err == nil {
@@ -133,18 +151,21 @@ func retire(path string) error {
 	return os.Remove(path)
 }
 
-// listFiles names the .setlist files of dir, sorted.
-func listFiles(dir string) ([]string, error) {
+// listExt names the files of dir with the extension ext, sorted.
+func listExt(dir, ext string) ([]string, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return nil, err
 	}
 	var names []string
 	for _, e := range entries {
-		if e.Type().IsRegular() && strings.EqualFold(filepath.Ext(e.Name()), Ext) {
+		if e.Type().IsRegular() && strings.EqualFold(filepath.Ext(e.Name()), ext) {
 			names = append(names, e.Name())
 		}
 	}
 	slices.Sort(names)
 	return names, nil
 }
+
+// listFiles names the .setlist files of dir, sorted.
+func listFiles(dir string) ([]string, error) { return listExt(dir, Ext) }

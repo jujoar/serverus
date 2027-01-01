@@ -15,10 +15,11 @@ import SetlistSongRow, { itemTitle } from './SetlistSongRow'
 // A song may be in a setlist twice, so its place among the same ones counts too.
 function keys(items: SetlistItem[]) {
   const seen = new Map<string, number>()
-  return items.map(({ song_md5 }) => {
-    const nth = seen.get(song_md5) ?? 0
-    seen.set(song_md5, nth + 1)
-    return `${song_md5}-${nth}`
+  return items.map((item) => {
+    const hash = item.song_md5 || item.song_sha1 || ''
+    const nth = seen.get(hash) ?? 0
+    seen.set(hash, nth + 1)
+    return `${hash}-${nth}`
   })
 }
 
@@ -84,7 +85,10 @@ export default function SetlistPage({ id, onBack, onDelete }: Props) {
       </div>
       <ErrorBanner message={error} onDismiss={dismiss} />
       {data?.game_running && <GameNotice />}
-      {data && <FileNotice setlist={data} busy={busy} onResolve={(action) => void change(() => api.resolveSetlistFile(id, action))} />}
+      {data?.yarg_running && <GameNotice game="yarg" />}
+      {data && (['clone-hero', 'yarg'] as const).map((game) => (
+        <FileNotice key={game} setlist={data} game={game} busy={busy} onResolve={(action) => void change(() => api.resolveSetlistFile(id, action, game))} />
+      ))}
       <GeneratorStatus />
       {!data && !error && <p>{t('common.loading')}</p>}
       {data && <p className="eyebrow">{t('setlists.count', { count: data.items.length })}</p>}

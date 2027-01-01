@@ -25,10 +25,6 @@ type holds struct {
 	content bool // those, or loose notes or audio
 }
 
-func isNotes(name string) bool {
-	return strings.EqualFold(name, "notes.chart") || strings.EqualFold(name, "notes.mid")
-}
-
 func isSng(name string) bool { return strings.EqualFold(path.Ext(name), ".sng") }
 
 // walk adds what it finds below rel to out. A folder that only holds other songs
@@ -64,7 +60,7 @@ func walk(root, rel string, out *[]item) (holds, error) {
 			inner = append(inner, item{rel: child, sng: true})
 		case strings.EqualFold(name, "song.ini"):
 			ini = true
-		case isNotes(name) || media.IsStem(name):
+		case isGameNotes(name) || media.IsStem(name):
 			loose = true
 		}
 	}

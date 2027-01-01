@@ -109,8 +109,8 @@ func (d *DB) ExportCluster(ctx context.Context) (c Cluster, err error) {
 }
 
 // collect scans every row of query into the fields that fields points at.
-func collect[T any](ctx context.Context, d *DB, query string, fields func(*T) []any) ([]T, error) {
-	rows, err := d.db.QueryContext(ctx, query)
+func collect[T any](ctx context.Context, d *DB, query string, fields func(*T) []any, args ...any) ([]T, error) {
+	rows, err := d.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("export cluster records: %w", err)
 	}

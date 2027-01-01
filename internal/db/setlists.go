@@ -13,10 +13,11 @@ import (
 // ErrNoSetlist: there is no such setlist, or it has been deleted.
 var ErrNoSetlist = errors.New("setlist not found")
 
-// SetlistItem is one song of a setlist, in its place.
+// SetlistItem is one song of a setlist, in its place. It has an MD5, a SHA-1 or
+// both: one imported from a game may be a song no node has matched yet.
 type SetlistItem struct {
-	MD5   string `json:"song_md5"` // lower-case hex of the chart file
-	SHA1  string `json:"song_sha1,omitempty"`
+	MD5   string `json:"song_md5"`            // Clone Hero's: lower-case hex of the chart file
+	SHA1  string `json:"song_sha1,omitempty"` // YARG's: upper-case hex
 	Speed int    `json:"speed_pct"`
 	// Title and Artist stand in while the song is not installed on a node.
 	Title  string `json:"title,omitempty"`
@@ -132,9 +133,29 @@ func writeSetlist(ctx context.Context, tx *sql.Tx, s Setlist) error {
 
 // CreateSetlist adds a setlist as changed by the node nodeID.
 func (d *DB) CreateSetlist(ctx context.Context, gameID, name, nodeID string, items []SetlistItem) (Setlist, error) {
-	s := Setlist{ID: mesh.NewUUID(), GameID: gameID, Name: name, UpdatedAt: syncNow(), UpdatedBy: nodeID,
+	return d.CreateSetlistAs(ctx, "", gameID, name, nodeID, items)
+}
+
+// CreateSetlistAs is CreateSetlist with the ID an imported playlist has. A new
+// one is made instead if id is "" or taken, also by a deleted setlist.
+func (d *DB) CreateSetlistAs(ctx context.Context, id, gameID, name, nodeID string, items []SetlistItem) (Setlist, error) {
+	s := Setlist{ID: id, GameID: gameID, Name: name, UpdatedAt: syncNow(), UpdatedBy: nodeID,
 		Items: append([]SetlistItem{}, items...)}
-	err := d.inTx(ctx, "create setlist", func(tx *sql.Tx) error { return writeSetlist(ctx, tx, s) })
+	err := d.inTx(ctx, "create setlist", func(tx *sql.Tx) error {
+		if s.ID != "" {
+			var n int
+			if err := tx.QueryRowContext(ctx, `SELECT COUNT(1) FROM setlists WHERE id = ?`, s.ID).Scan(&n); err != nil {
+				return err
+			}
+			if n > 0 {
+				s.ID = ""
+			}
+		}
+		if s.ID == "" {
+			s.ID = mesh.NewUUID()
+		}
+		return writeSetlist(ctx, tx, s)
+	})
 	if err != nil {
 		return Setlist{}, err
 	}

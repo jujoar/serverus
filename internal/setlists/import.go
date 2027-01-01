@@ -3,11 +3,11 @@ package setlists
 import (
 	"context"
 	"errors"
-	"slices"
+	"strconv"
 	"strings"
-	"unicode/utf8"
 
 	"serverus/internal/db"
+	"serverus/internal/yarg"
 )
 
 var (
@@ -17,32 +17,33 @@ var (
 	ErrAction = errors.New("action must be import or overwrite")
 )
 
-// Names is how a song is shown where it is not installed.
-type Names struct{ Title, Artist string }
-
-// Namer returns the names of the charts it knows, by lower-case MD5.
-type Namer func(md5s []string) map[string]Names
-
-// Unmanaged is a .setlist file that Serverus neither wrote nor imported.
+// Unmanaged is a file that Serverus neither wrote nor imported.
 type Unmanaged struct {
 	Name  string `json:"name"`
 	Songs int    `json:"songs"`
 	Valid bool   `json:"valid"` // it can be imported
 }
 
-// Unmanaged lists the files of the folder that belong to no setlist.
-func (m *Manager) Unmanaged(ctx context.Context) ([]Unmanaged, error) {
+// Unmanaged lists the files of a target's folder that belong to no setlist.
+func (m *Manager) Unmanaged(ctx context.Context, target string) ([]Unmanaged, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return m.unmanaged(ctx, m.Dir())
+	return m.unmanaged(ctx, formatOf(target), m.dirOf(target))
 }
 
-func (m *Manager) unmanaged(ctx context.Context, dir string) ([]Unmanaged, error) {
+func (m *Manager) dirOf(target string) string {
+	if target == YARG {
+		return m.YARGDir()
+	}
+	return m.Dir()
+}
+
+func (m *Manager) unmanaged(ctx context.Context, f format, dir string) ([]Unmanaged, error) {
 	list := []Unmanaged{}
 	if dir == "" || !isDir(dir) {
 		return list, nil
 	}
-	rows, err := m.store.SetlistFiles(ctx)
+	rows, err := m.store.SetlistFiles(ctx, f.target)
 	if err != nil {
 		return nil, err
 	}
@@ -52,9 +53,14 @@ func (m *Manager) unmanaged(ctx context.Context, dir string) ([]Unmanaged, error
 			managed[strings.ToLower(row.Name)] = true
 		}
 	}
-	files, err := listFiles(dir)
+	files, err := f.list(dir)
 	if err != nil {
 		return nil, err
+	}
+	// YARG leaves out a playlist with the ID of its favorites.
+	var favoritesID string
+	if p, ok := favorites(dir); ok && f.target == YARG {
+		favoritesID = p.ID
 	}
 	for _, name := range files {
 		if managed[strings.ToLower(name)] {
@@ -62,13 +68,48 @@ func (m *Manager) unmanaged(ctx context.Context, dir string) ([]Unmanaged, error
 		}
 		file := Unmanaged{Name: name}
 		if data, err := readFile(join(dir, name)); err == nil {
-			if entries, err := Parse(data); err == nil {
-				file.Songs, file.Valid = len(entries), true
+			if favoritesID != "" && f.is(data, favoritesID) {
+				continue
+			}
+			if in, err := f.read(name, data); err == nil {
+				file.Songs, file.Valid = len(in.items), true
 			}
 		}
 		list = append(list, file)
 	}
 	return list, nil
+}
+
+// favorites reads YARG's favorites of the playlists folder dir.
+func favorites(dir string) (yarg.Playlist, bool) {
+	data, err := readFile(join(dir, yarg.FavoritesFile))
+	if err != nil {
+		return yarg.Playlist{}, false
+	}
+	p, err := yarg.Parse(data)
+	return p, err == nil
+}
+
+// The name a copy of YARG's favorites is given.
+const favoritesName = "YARG Favorites"
+
+// Favorites counts the songs of YARG's favorites, 0 if a setlist has just those.
+func (m *Manager) Favorites(ctx context.Context) (int, error) {
+	p, ok := favorites(m.YARGDir())
+	if !ok || m.YARGDir() == "" || len(p.SongHashes) == 0 {
+		return 0, nil
+	}
+	lists, err := m.store.ListSetlists(ctx, false)
+	if err != nil {
+		return 0, err
+	}
+	want := strings.Join(p.SongHashes, ",")
+	for _, s := range lists {
+		if strings.Join(playlistOf(s).SongHashes, ",") == want {
+			return 0, nil
+		}
+	}
+	return len(p.SongHashes), nil
 }
 
 // Imported is what Import did.
@@ -77,143 +118,94 @@ type Imported struct {
 	Skipped  []string `json:"skipped"` // files that are not setlists
 }
 
-// Import takes the unmanaged setlist files into the store, as changed by nodeID.
-// The files stay as they are.
-func (m *Manager) Import(ctx context.Context, nodeID string, names Namer) (Imported, error) {
+// ImportOptions say what Import takes.
+type ImportOptions struct {
+	Target    string // Clone Hero unless YARG
+	Favorites bool   // also copy YARG's favorites, which stay as they are
+}
+
+// Import takes the unmanaged files of a target into the store, as changed by
+// nodeID.
+func (m *Manager) Import(ctx context.Context, nodeID string, lookup Lookup, opt ImportOptions) (Imported, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	done := Imported{Skipped: []string{}}
+	f := formatOf(opt.Target)
 	// First, so that a synced setlist takes the file that already holds it.
 	report, err := m.apply(ctx)
 	if err != nil {
 		return done, err
 	}
-	files, err := m.unmanaged(ctx, report.Dir)
+	dir := report.Dir
+	if f.target == YARG {
+		dir = report.YARG.Dir
+	}
+	files, err := m.unmanaged(ctx, f, dir)
 	if err != nil {
 		return done, err
 	}
 	for _, file := range files {
-		data, err := readFile(join(report.Dir, file.Name))
-		var entries []Entry
+		data, err := readFile(join(dir, file.Name))
+		var in incoming
 		if err == nil {
-			entries, err = Parse(data)
+			in, err = f.read(file.Name, data)
 		}
 		if err != nil {
 			done.Skipped = append(done.Skipped, file.Name)
 			continue
 		}
-		s, err := m.store.CreateSetlist(ctx, GameID, nameOf(file.Name), nodeID, items(entries, nil, names))
+		// A playlist keeps its ID where that is free, and so stays the same file.
+		s, err := m.store.CreateSetlistAs(ctx, in.id, GameID, in.name, nodeID, fill(ctx, in.items, nil, lookup))
 		if err != nil {
 			return done, err
 		}
-		err = m.store.SetSetlistFile(ctx, db.SetlistFile{SetlistID: s.ID, Dir: report.Dir, Name: file.Name,
-			Digest: digest(data), Revision: s.Revision()})
+		err = m.store.SetSetlistFile(ctx, db.SetlistFile{SetlistID: s.ID, Target: f.target, Dir: dir,
+			Name: file.Name, Digest: digest(data), Revision: s.Revision()})
 		if err != nil {
 			return done, err
 		}
 		done.Imported++
 	}
+	if opt.Favorites && f.target == YARG {
+		copied, err := m.importFavorites(ctx, nodeID, lookup)
+		if err != nil {
+			return done, err
+		}
+		done.Imported += copied
+	}
 	_, err = m.apply(ctx)
 	return done, err
 }
 
-// nameOf is the name of the setlist in the file.
-func nameOf(file string) string {
-	stem := file[:len(file)-len(Ext)]
-	stem = strings.ToValidUTF8(stem, "_")
-	for utf8.RuneCountInString(stem) > MaxNameRunes {
-		_, size := utf8.DecodeLastRuneInString(stem)
-		stem = stem[:len(stem)-size]
+// importFavorites copies YARG's favorites into a setlist of its own, which gets
+// a playlist of its own. favorites.json is not touched.
+func (m *Manager) importFavorites(ctx context.Context, nodeID string, lookup Lookup) (int, error) {
+	if n, err := m.Favorites(ctx); err != nil || n == 0 {
+		return 0, err
 	}
-	if name, ok := CleanName(stem); ok {
-		return name
+	p, ok := favorites(m.YARGDir())
+	if !ok {
+		return 0, nil
 	}
-	return "Setlist"
-}
-
-// items turns the songs of a file into a setlist's, keeping what old says of
-// them and asking names about the rest.
-func items(entries []Entry, old []db.SetlistItem, names Namer) []db.SetlistItem {
-	known := map[string]db.SetlistItem{}
-	for _, item := range old {
-		known[item.MD5] = item
-	}
-	var unknown []string
-	for _, e := range entries {
-		if known[e.MD5].Title == "" {
-			unknown = append(unknown, e.MD5)
-		}
-	}
-	var found map[string]Names
-	if len(unknown) > 0 && names != nil {
-		found = names(slices.Compact(slices.Sorted(slices.Values(unknown))))
-	}
-	out := make([]db.SetlistItem, len(entries))
-	for i, e := range entries {
-		item := known[e.MD5]
-		item.MD5, item.Speed = e.MD5, e.Speed
-		if item.Title == "" {
-			item.Title, item.Artist = found[e.MD5].Title, found[e.MD5].Artist
-		}
-		out[i] = item
-	}
-	return out
-}
-
-// Resolve settles a file changed outside Serverus: "import" takes the file's
-// songs into the setlist, "overwrite" writes the setlist over the file.
-func (m *Manager) Resolve(ctx context.Context, id, action, nodeID string, names Namer) error {
-	if action != "import" && action != "overwrite" {
-		return ErrAction
-	}
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	s, err := m.store.GetSetlist(ctx, id)
+	lists, err := m.store.ListSetlists(ctx, false)
 	if err != nil {
-		return err
+		return 0, err
 	}
-	rows, err := m.store.SetlistFiles(ctx)
+	taken := map[string]bool{}
+	for _, s := range lists {
+		taken[strings.ToLower(s.Name)] = true
+	}
+	name := favoritesName
+	for n := 2; taken[strings.ToLower(name)]; n++ {
+		name = favoritesName + " " + strconv.Itoa(n)
+	}
+	var items []db.SetlistItem
+	for _, hash := range p.SongHashes {
+		items = append(items, db.SetlistItem{SHA1: hash})
+	}
+	_, err = m.store.CreateSetlist(ctx, GameID, name, nodeID, fill(ctx, items, nil, lookup))
 	if err != nil {
-		return err
+		return 0, err
 	}
-	row, dir := rows[id], m.Dir()
-	if row.Dir != dir || row.Name == "" {
-		return ErrNoFile
-	}
-	data, err := readFile(join(dir, row.Name))
-	if err != nil {
-		return ErrNoFile
-	}
-	if !isSetlist(data) {
-		return ErrHeader
-	}
-	if action == "import" {
-		entries, err := Parse(data)
-		if err != nil {
-			return err
-		}
-		// Looked up before the change: names may read the store, which has one
-		// connection, and the change holds it.
-		next := items(entries, s.Items, names)
-		s, err = m.store.ChangeSetlist(ctx, id, nodeID, func(s *db.Setlist) error {
-			s.Items = next
-			return nil
-		})
-		if err != nil {
-			return err
-		}
-	} else {
-		if data, err = Encode(entriesOf(s)); err != nil {
-			return err
-		}
-		if err := writeFile(join(dir, row.Name), data); err != nil {
-			return err
-		}
-	}
-	row.Digest, row.Revision = digest(data), s.Revision()
-	if err := m.store.SetSetlistFile(ctx, row); err != nil {
-		return err
-	}
-	_, err = m.apply(ctx)
-	return err
+	return 1, nil
 }

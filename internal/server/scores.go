@@ -3,14 +3,12 @@ package server
 import (
 	"cmp"
 	"context"
-	"io/fs"
 	"net/http"
 	"slices"
 	"strconv"
 	"strings"
 
 	"serverus/internal/db"
-	"serverus/internal/media"
 	"serverus/internal/scores"
 )
 
@@ -33,29 +31,6 @@ func (s *server) readScores(gameID string) (scores.File, scores.Status) {
 	return s.tracker.Read(s.scorePath())
 }
 
-// chartHashes returns the MD5s of a song's notes files, reading them only if
-// the catalog has none for what is on disk. A song that cannot be read has none.
-func (s *server) chartHashes(ctx context.Context, root string, song db.Song) ([]string, error) {
-	hashes, found, err := s.store.ChartHashes(ctx, song)
-	if err != nil || found {
-		return hashes, err
-	}
-	full, info, err := resolve(root, song.FilePath)
-	if err == nil && info.IsDir() != (song.FileType == "folder") {
-		err = fs.ErrNotExist
-	}
-	if err == nil {
-		release := media.Shared() // so that a deletion waits for the read
-		hashes, err = scores.NotesHashes(full, info.IsDir())
-		release()
-	}
-	if err != nil {
-		s.logger.Debug("chart not hashed", "file_path", song.FilePath, "err", err)
-		return nil, nil
-	}
-	return hashes, s.store.SetChartHashes(ctx, song, hashes)
-}
-
 type songRecord struct {
 	Plays  int            `json:"plays"`
 	Scores []scores.Score `json:"scores"` // the highest first
@@ -67,7 +42,7 @@ func (s *server) record(ctx context.Context, root string, song db.Song, file sco
 	if err != nil {
 		return out, err
 	}
-	for _, hash := range hashes {
+	for _, hash := range hashes.MD5s {
 		out.Plays += file[hash].Plays
 		out.Scores = append(out.Scores, file[hash].Scores...)
 	}

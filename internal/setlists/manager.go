@@ -11,15 +11,21 @@ import (
 	"serverus/internal/db"
 )
 
-// GameID is the game whose setlist files are kept.
+// GameID is the game whose setlists are kept.
 const GameID = "clone-hero"
 
-// Folder says whether setlist files can be kept on this computer.
+// The games whose files the setlists are written as.
+const (
+	CloneHero = "clone-hero"
+	YARG      = "yarg"
+)
+
+// Folder says whether setlist files can be kept in a folder of this computer.
 type Folder string
 
 const (
 	FolderOK         Folder = "ok"
-	FolderMissing    Folder = "missing" // as where Clone Hero has never run
+	FolderMissing    Folder = "missing" // as where the game has never run
 	FolderUnwritable Folder = "unwritable"
 )
 
@@ -40,22 +46,31 @@ type File struct {
 	State State  `json:"state"`
 }
 
-// Report is what Apply found.
-type Report struct {
+// FolderReport is what Apply found in the folder of one game.
+type FolderReport struct {
 	Dir    string
 	Folder Folder
 	Files  map[string]File // by setlist ID
 }
 
-// Manager writes the stored setlists to this computer's folder.
+// Report is what Apply found: Clone Hero's folder, and YARG's.
+type Report struct {
+	FolderReport
+	YARG FolderReport // Dir is "" where this computer has none
+}
+
+// Manager writes the stored setlists to this computer's folders.
 type Manager struct {
 	store  *db.DB
 	logger *slog.Logger
-	// chosen is the folder set for this node, and standard the usual one.
+	// chosen is Clone Hero's folder set for this node, and standard the usual one.
 	chosen, standard func() string
-	mirror           func() bool // a read-only node follows its peers
+	yarg             func() string // YARG's playlists folder
+	mirror           func() bool   // a read-only node follows its peers
 
-	mu sync.Mutex // one change to the folder at a time
+	mu     sync.Mutex // one change to the folders at a time
+	lookup Lookup     // the library; nil until SetLibrary
+	nodeID string
 }
 
 // NewManager returns a Manager of the folder that chosen names at each use, or
@@ -64,17 +79,26 @@ func NewManager(store *db.DB, logger *slog.Logger, chosen, standard func() strin
 	if logger == nil {
 		logger = slog.Default()
 	}
-	return &Manager{store: store, logger: logger, chosen: chosen, standard: standard, mirror: mirror}
+	return &Manager{store: store, logger: logger, chosen: chosen, standard: standard, mirror: mirror,
+		yarg: func() string { return "" }}
 }
 
-// Dir is the folder in use.
+// SetYARG also keeps the setlists as playlists in the folder dir names at each
+// use, none while that is "". It is to be called before the Manager is used.
+func (m *Manager) SetYARG(dir func() string) { m.yarg = dir }
+
+// Dir is Clone Hero's folder in use.
 func (m *Manager) Dir() string { return cmp.Or(m.chosen(), m.standard()) }
 
-// DefaultDir is the folder used unless one is set.
+// DefaultDir is Clone Hero's folder used unless one is set.
 func (m *Manager) DefaultDir() string { return m.standard() }
+
+// YARGDir is YARG's playlists folder in use, or "".
+func (m *Manager) YARGDir() string { return m.yarg() }
 
 // Apply brings the files in step with the store.
 func (m *Manager) Apply(ctx context.Context) (Report, error) {
+	m.heal(ctx)
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.apply(ctx)
@@ -87,13 +111,21 @@ func (m *Manager) Refresh(ctx context.Context) {
 	}
 }
 
-func (m *Manager) apply(ctx context.Context) (Report, error) {
-	report := Report{Dir: m.Dir(), Files: map[string]File{}}
+func (m *Manager) apply(ctx context.Context) (report Report, err error) {
 	lists, err := m.store.ListSetlists(ctx, true)
 	if err != nil {
 		return report, err
 	}
-	rows, err := m.store.SetlistFiles(ctx)
+	if report.FolderReport, err = m.applyFolder(ctx, cloneHeroFormat, m.Dir(), lists); err != nil {
+		return report, err
+	}
+	report.YARG, err = m.applyFolder(ctx, yargFormat, m.YARGDir(), lists)
+	return report, err
+}
+
+func (m *Manager) applyFolder(ctx context.Context, f format, dir string, lists []db.Setlist) (FolderReport, error) {
+	report := FolderReport{Dir: dir, Files: map[string]File{}}
+	rows, err := m.store.SetlistFiles(ctx, f.target)
 	if err != nil {
 		return report, err
 	}
@@ -104,8 +136,8 @@ func (m *Manager) apply(ctx context.Context) (Report, error) {
 		}
 	}
 	// A folder is only made once there is something to put in it.
-	report.Folder = ready(report.Dir, len(live) > 0)
-	if report.Folder != FolderOK || !isDir(report.Dir) {
+	report.Folder = ready(dir, len(live) > 0)
+	if report.Folder != FolderOK || !isDir(dir) {
 		for _, s := range live {
 			report.Files[s.ID] = File{State: StatePending}
 		}
@@ -119,26 +151,29 @@ func (m *Manager) apply(ctx context.Context) (Report, error) {
 		if !ok || s.DeletedAt == "" {
 			continue
 		}
-		if row.Dir == report.Dir {
-			if err := retire(join(report.Dir, row.Name)); err != nil {
+		if row.Dir == dir {
+			ours := func(data []byte) bool {
+				return f.readable(data) && (f.is(data, s.ID) || digest(data) == row.Digest)
+			}
+			if err := retire(join(dir, row.Name), ours); err != nil {
 				m.logger.Warn("setlist file not removed", "file", row.Name, "err", err)
 				claimed[strings.ToLower(row.Name)] = s.ID
 				continue // tried again next time
 			}
 		}
-		if err := m.store.ForgetSetlistFile(ctx, s.ID); err != nil {
+		if err := m.store.ForgetSetlistFile(ctx, s.ID, f.target); err != nil {
 			return report, err
 		}
 	}
 	for _, s := range live {
-		if row, ok := rows[s.ID]; ok && row.Dir == report.Dir {
+		if row, ok := rows[s.ID]; ok && row.Dir == dir {
 			claimed[strings.ToLower(row.Name)] = s.ID
 		}
 	}
 	// Those with a file keep it before the others look for a name.
 	slices.SortStableFunc(live, func(a, b db.Setlist) int {
 		has := func(s db.Setlist) int {
-			if rows[s.ID].Dir == report.Dir {
+			if rows[s.ID].Dir == dir {
 				return 0
 			}
 			return 1
@@ -147,10 +182,10 @@ func (m *Manager) apply(ctx context.Context) (Report, error) {
 	})
 	for _, s := range live {
 		row := rows[s.ID]
-		if row.Dir != report.Dir {
+		if row.Dir != dir {
 			row = db.SetlistFile{} // noted for another folder
 		}
-		report.Files[s.ID] = m.applyOne(ctx, report.Dir, s, row, claimed)
+		report.Files[s.ID] = m.applyOne(ctx, f, dir, s, row, claimed)
 	}
 	return report, nil
 }

@@ -16,30 +16,60 @@ func isAdmin(r *http.Request) bool {
 	return user.Role == db.RoleAdmin
 }
 
-// importSetlists takes the folder's own setlist files into Serverus.
+// setlistTarget is the game a request names, Clone Hero if none, writing the
+// error response for any other.
+func setlistTarget(w http.ResponseWriter, name string) (string, bool) {
+	switch name {
+	case "", setlists.CloneHero:
+		return setlists.CloneHero, true
+	case setlists.YARG:
+		return name, true
+	}
+	writeError(w, http.StatusBadRequest, "unknown target")
+	return "", false
+}
+
+// importSetlists takes a game's own setlist files into Serverus.
 func (s *server) importSetlists(w http.ResponseWriter, r *http.Request, _ string) {
 	if !requireJSON(w, r) {
 		return
 	}
-	done, err := s.setlists.Import(r.Context(), s.cfg.NodeID, s.setlistNames(r.Context()))
-	if err != nil {
-		internalError(w, err)
-		return
-	}
-	s.logger.Info("setlists imported", "count", done.Imported, "skipped", len(done.Skipped))
-	writeJSON(w, http.StatusOK, done)
-}
-
-// resolveSetlistFile settles a file that was changed in Clone Hero.
-func (s *server) resolveSetlistFile(w http.ResponseWriter, r *http.Request, _ string) {
 	var req struct {
-		Action string `json:"action"`
+		Source    string `json:"source"`
+		Favorites bool   `json:"favorites"`
 	}
 	if !readJSON(w, r, &req) {
 		return
 	}
+	target, ok := setlistTarget(w, req.Source)
+	if !ok {
+		return
+	}
+	done, err := s.setlists.Import(r.Context(), s.cfg.NodeID, s.setlistNames(),
+		setlists.ImportOptions{Target: target, Favorites: req.Favorites})
+	if err != nil {
+		internalError(w, err)
+		return
+	}
+	s.logger.Info("setlists imported", "from", target, "count", done.Imported, "skipped", len(done.Skipped))
+	writeJSON(w, http.StatusOK, done)
+}
+
+// resolveSetlistFile settles a file that was changed in a game.
+func (s *server) resolveSetlistFile(w http.ResponseWriter, r *http.Request, _ string) {
+	var req struct {
+		Action string `json:"action"`
+		Target string `json:"target"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	target, ok := setlistTarget(w, req.Target)
+	if !ok {
+		return
+	}
 	id := r.PathValue("setlistId")
-	if err := s.setlists.Resolve(r.Context(), id, req.Action, s.cfg.NodeID, s.setlistNames(r.Context())); err != nil {
+	if err := s.setlists.Resolve(r.Context(), id, req.Action, target, s.cfg.NodeID, s.setlistNames()); err != nil {
 		writeSetlistError(w, err)
 		return
 	}

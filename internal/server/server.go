@@ -22,6 +22,7 @@ import (
 	"serverus/internal/setlists"
 	"serverus/internal/spotify"
 	"serverus/internal/updater"
+	"serverus/internal/yarg"
 )
 
 // A variable so that tests never read the scores of whoever runs them.
@@ -68,6 +69,8 @@ type server struct {
 
 	setlists    *setlists.Manager // the setlist files of this computer
 	gameRunning func() bool       // whether Clone Hero is running here
+	yargRunning func() bool       // the same of YARG
+	yargBase    func() string     // where YARG keeps its data
 }
 
 // Option adds an optional dependency to the server.
@@ -102,7 +105,7 @@ func New(cfg *config.Config, store *db.DB, opts ...Option) http.Handler {
 	s := &server{cfg: cfg, store: store, logger: slog.Default(), pickFolder: nativeFolderPicker,
 		installDirs: cloneHeroInstallDirs, joins: newJoinStore(),
 		spotify: spotify.NewClient(), matchTurn: make(chan struct{}, 1), scoreDefault: defaultScorePath,
-		gameRunning: setlists.GameRunning}
+		gameRunning: setlists.GameRunning, yargRunning: setlists.YargRunning, yargBase: yarg.Base}
 	for _, opt := range opts {
 		opt(s)
 	}
@@ -113,6 +116,8 @@ func New(cfg *config.Config, store *db.DB, opts ...Option) http.Handler {
 		none := func() string { return "" }
 		s.setlists = setlists.NewManager(store, s.logger, none, none, s.readOnly)
 	}
+	// So that setlists keep naming their songs as charts are hashed and rewritten.
+	s.setlists.SetLibrary(s.setlistCharts, cfg.NodeID)
 	// So that peers get this machine's scores without anyone opening Recent.
 	s.tracker.AfterCheck(s.publishInBackground)
 	return logRequests(s.logger, recoverPanics(s.logger, s.routes()))

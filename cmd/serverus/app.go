@@ -18,6 +18,7 @@ import (
 	"serverus/internal/setlists"
 	"serverus/internal/syncer"
 	"serverus/internal/updater"
+	"serverus/internal/yarg"
 	"serverus/web"
 )
 
@@ -90,6 +91,10 @@ func (a *app) runNode(ctx context.Context, cfg *config.Config) (reload bool, err
 		// files without anyone opening the app.
 		lists = setlists.NewManager(a.store, a.logger, func() string { return cfg.Live().SetlistsDir },
 			setlists.DefaultDir, func() bool { return cfg.Live().SyncMode == config.SyncReadOnly })
+		lists.SetYARG(func() string {
+			live := cfg.Live()
+			return yarg.PlaylistsDir(yarg.Base(), live.YargPlaylistsDir, live.YargChannel)
+		})
 		if cfg.Server.SongsDirs[setlists.GameID] != "" {
 			lists.Refresh(nodeCtx)
 			sy.SetAfterSync(lists.Refresh)

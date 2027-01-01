@@ -1,16 +1,14 @@
 package server
 
 import (
+	"cmp"
 	"context"
 	"errors"
-	"io/fs"
 	"net/http"
 	"slices"
 	"strings"
 
 	"serverus/internal/db"
-	"serverus/internal/media"
-	"serverus/internal/scores"
 	"serverus/internal/setlists"
 )
 
@@ -128,24 +126,31 @@ func (s *server) addSetlistSong(w http.ResponseWriter, r *http.Request, _ string
 		return
 	}
 	song := songs[i]
-	hash, all, err := s.setlistHash(r.Context(), root, song)
+	hashes, err := s.chartHashes(r.Context(), root, song)
 	if err != nil {
 		internalError(w, err)
 		return
 	}
-	if hash == "" {
+	added := db.SetlistItem{SHA1: hashes.SHA1, Speed: setlists.NormalSpeed}
+	if len(hashes.MD5s) > 0 {
+		added.MD5 = hashes.MD5s[0] // that of notes.mid where there is one
+	}
+	if added.MD5 == "" && added.SHA1 == "" {
 		writeErrorCode(w, http.StatusConflict, "setlist_unhashable", "this song has no chart file that can be read")
 		return
 	}
 	plain(&song.Title, &song.Artist)
+	added.Title, added.Artist = song.Title, song.Artist
 	list, err := s.store.ChangeSetlist(r.Context(), r.PathValue("setlistId"), s.cfg.NodeID, func(l *db.Setlist) error {
-		if slices.ContainsFunc(l.Items, func(item db.SetlistItem) bool { return slices.Contains(all, item.MD5) }) {
+		if slices.ContainsFunc(l.Items, func(item db.SetlistItem) bool {
+			return slices.Contains(hashes.MD5s, item.MD5) || added.SHA1 != "" && item.SHA1 == added.SHA1
+		}) {
 			return errSetlistHasSong
 		}
 		if len(l.Items) >= setlists.MaxEntries {
 			return errSetlistFull
 		}
-		l.Items = append(l.Items, db.SetlistItem{MD5: hash, Speed: setlists.NormalSpeed, Title: song.Title, Artist: song.Artist})
+		l.Items = append(l.Items, added)
 		return nil
 	})
 	if err != nil {
@@ -155,30 +160,6 @@ func (s *server) addSetlistSong(w http.ResponseWriter, r *http.Request, _ string
 	s.writeSetlist(w, r, http.StatusOK, list.ID)
 }
 
-// setlistHash returns the hash a setlist names the song by, and every hash that
-// means the same song.
-func (s *server) setlistHash(ctx context.Context, root string, song db.Song) (string, []string, error) {
-	all, err := s.chartHashes(ctx, root, song)
-	if err != nil || len(all) == 0 {
-		return "", nil, err
-	}
-	full, info, err := resolve(root, song.FilePath)
-	if err == nil && info.IsDir() != (song.FileType == "folder") {
-		err = fs.ErrNotExist
-	}
-	hash := ""
-	if err == nil {
-		release := media.Shared()
-		hash, err = scores.SetlistHash(full, info.IsDir())
-		release()
-	}
-	if err != nil {
-		s.logger.Debug("chart not hashed", "file_path", song.FilePath, "err", err)
-		return "", nil, nil
-	}
-	return hash, all, nil
-}
-
 // setSetlistItems reorders, removes and sets speeds: items are those to keep, in
 // order. version is the updated_at they were read at.
 func (s *server) setSetlistItems(w http.ResponseWriter, r *http.Request, _ string) {
@@ -186,6 +167,7 @@ func (s *server) setSetlistItems(w http.ResponseWriter, r *http.Request, _ strin
 		Version string `json:"version"`
 		Items   []struct {
 			MD5   string `json:"song_md5"`
+			SHA1  string `json:"song_sha1"`
 			Speed int    `json:"speed_pct"`
 		} `json:"items"`
 	}
@@ -204,15 +186,17 @@ func (s *server) setSetlistItems(w http.ResponseWriter, r *http.Request, _ strin
 		// Each song there can be kept once, so nothing new comes in this way.
 		left := map[string][]db.SetlistItem{}
 		for _, item := range l.Items {
-			left[item.MD5] = append(left[item.MD5], item)
+			key := cmp.Or(item.MD5, item.SHA1)
+			left[key] = append(left[key], item)
 		}
 		items := make([]db.SetlistItem, len(req.Items))
 		for i, want := range req.Items {
-			found := left[want.MD5]
+			key := cmp.Or(want.MD5, want.SHA1)
+			found := left[key]
 			if len(found) == 0 || want.Speed < setlists.MinSpeed || want.Speed > setlists.MaxSpeed {
 				return errSetlistItems
 			}
-			items[i], left[want.MD5] = found[0], found[1:]
+			items[i], left[key] = found[0], found[1:]
 			items[i].Speed = want.Speed
 		}
 		l.Items = items

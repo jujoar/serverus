@@ -548,28 +548,40 @@ export interface RecentScores {
   charts_pending: number // listed songs whose charts are still to be read
 }
 
-/** How a setlist's .setlist file stands on the Serverus PC. */
+/** How a setlist's file stands on the Serverus PC. */
 export type SetlistFileState = 'synced' | 'changed' | 'unreadable' | 'error' | 'pending'
 export type SetlistsFolderStatus = 'ok' | 'missing' | 'unwritable'
+/** The games a setlist is written for. */
+export type SetlistTarget = 'clone-hero' | 'yarg'
+
+export interface SetlistFile {
+  name: string
+  state: SetlistFileState
+}
 
 export interface SetlistSummary {
   id: string
   name: string
   count: number
   updated_at: string // also the version of its songs
-  file: { name: string; state: SetlistFileState }
+  file: SetlistFile
+  yarg_file?: SetlistFile // absent where the PC keeps no YARG playlists
 }
 
 export interface Setlists {
   setlists: SetlistSummary[]
   folder: SetlistsFolderStatus
   game_running: boolean // Clone Hero, on the Serverus PC
+  yarg_running: boolean
   writable: boolean
   importable: number // setlist files there that Serverus does not have
+  // Absent where the PC has no YARG playlists folder.
+  yarg?: { folder: SetlistsFolderStatus; importable: number; favorites: number }
 }
 
 export interface SetlistItem {
-  song_md5: string
+  song_md5: string // '' for a song only YARG has named
+  song_sha1?: string
   speed_pct: number
   title: string // '' if no node has told
   artist: string
@@ -581,6 +593,7 @@ export interface Setlist extends SetlistSummary {
   pending: number // library songs still to be matched
   charts_pending: number
   game_running: boolean
+  yarg_running: boolean
   writable: boolean
 }
 
@@ -593,4 +606,15 @@ export interface SetlistsFolder {
   path: string // the override; '' uses the default
   default_path: string
   status: SetlistsFolderStatus
+}
+
+export type YargChannel = '' | 'release' | 'nightly' // '' takes the first found
+
+export interface YargSettings {
+  path: string // the override; '' uses the detected folder
+  channel: YargChannel
+  active_path: string // where playlists go; '' for nowhere
+  status: SetlistsFolderStatus
+  running: boolean
+  installs: { channel: Exclude<YargChannel, ''>; data_path: string; song_folders: string[] }[]
 }

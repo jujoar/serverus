@@ -95,7 +95,7 @@ export default function SetlistSongRow({ item, id, position, count, matching, bu
           {!song && (
             <>
               <p className={`badge ${matching ? '' : 'border-warning/50 text-warning'}`}>{t(matching ? 'setlists.matching' : 'setlists.notHere')}</p>
-              {!item.title && <p className="font-mono text-xs break-all text-muted">{item.song_md5}</p>}
+              {!item.title && <p className="font-mono text-xs break-all text-muted">{item.song_md5 || item.song_sha1}</p>}
             </>
           )}
         </div>

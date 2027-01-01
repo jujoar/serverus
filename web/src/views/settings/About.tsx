@@ -7,6 +7,7 @@ import DeleteMode from './DeleteMode'
 import ScoreData from './ScoreData'
 import SetlistsFolder from './SetlistsFolder'
 import Updates from './Updates'
+import Yarg from './Yarg'
 
 export default function About({ user, updates }: { user: User; updates: UpdateState }) {
   const node = useNodeInfo()
@@ -35,6 +36,7 @@ export default function About({ user, updates }: { user: User; updates: UpdateSt
           <DeleteMode />
           <ScoreData />
           <SetlistsFolder />
+          <Yarg />
         </>
       )}
     </>

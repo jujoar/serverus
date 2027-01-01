@@ -15,6 +15,7 @@ import (
 	"serverus/internal/db"
 	"serverus/internal/scanner"
 	"serverus/internal/setlists"
+	"serverus/internal/yarg"
 )
 
 const (
@@ -24,15 +25,19 @@ const (
 
 type setlistTest struct {
 	scoreTest
-	cfg     *config.Config
-	dir     string // the setlists folder
-	running *bool
+	cfg         *config.Config
+	dir         string // the setlists folder
+	running     *bool
+	yargBase    string // has no channel until a test makes one
+	yargRunning *bool
 }
 
 // listSetup is a library of two songs and a setlists folder of its own.
 func listSetup(t *testing.T) setlistTest {
 	t.Helper()
-	s := setlistTest{dir: filepath.Join(t.TempDir(), setlists.FolderName), running: new(bool)}
+	s := setlistTest{dir: filepath.Join(t.TempDir(), setlists.FolderName), running: new(bool),
+		yargBase: t.TempDir(), yargRunning: new(bool)}
+	base, yargRunning := s.yargBase, s.yargRunning
 	s.root, s.configDir = t.TempDir(), t.TempDir()
 	write(t, filepath.Join(s.root, "Loose", "song.ini"), "name=<color=#f00>Loose</color>\nartist=Band")
 	write(t, filepath.Join(s.root, "Loose", "notes.chart"), looseChart)
@@ -58,7 +63,13 @@ func listSetup(t *testing.T) setlistTest {
 	}
 	manager := setlists.NewManager(store, nil, func() string { return s.cfg.Live().SetlistsDir },
 		func() string { return s.dir }, func() bool { return s.cfg.Live().SyncMode == config.SyncReadOnly })
+	manager.SetYARG(func() string {
+		live := s.cfg.Live()
+		return yarg.PlaylistsDir(base, live.YargPlaylistsDir, live.YargChannel)
+	})
 	s.h = New(s.cfg, store, WithConfigPath(configPath), WithSetlists(manager), func(srv *server) {
+		srv.yargBase = func() string { return base }
+		srv.yargRunning = func() bool { return *yargRunning }
 		srv.gameRunning = func() bool { return *s.running }
 	})
 	_, s.admin = newSession(t, store, "boss", db.RoleAdmin, time.Hour)

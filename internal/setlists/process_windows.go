@@ -27,3 +27,7 @@ func processRunning(name string) bool {
 	}
 	return false
 }
+
+// YargRunning reports whether YARG is running on this computer. It loads its
+// playlists only as it starts.
+func YargRunning() bool { return processRunning("YARG.exe") }

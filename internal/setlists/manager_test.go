@@ -255,7 +255,7 @@ func TestOtherFilesAreNeverOverwritten(t *testing.T) {
 	if state := f.apply().Files[rock.ID].State; state != StateUnreadable {
 		t.Errorf("state %q", state)
 	}
-	if err := f.m.Resolve(ctx, rock.ID, "overwrite", "node-a", nil); !errors.Is(err, ErrHeader) {
+	if err := f.m.Resolve(ctx, rock.ID, "overwrite", CloneHero, "node-a", nil); !errors.Is(err, ErrHeader) {
 		t.Errorf("overwrite: %v", err)
 	}
 	if err := f.store.DeleteSetlist(ctx, rock.ID, "node-a"); err != nil {
@@ -293,15 +293,15 @@ func TestChangedInTheGame(t *testing.T) {
 	}
 
 	// The server's Namer reads the library from the same database.
-	names := func([]string) map[string]Names {
+	names := func(context.Context, []string) (map[string]Chart, bool) {
 		wait, cancel := context.WithTimeout(ctx, 2*time.Second)
 		defer cancel()
 		if _, err := f.store.ListSetlists(wait, false); err != nil {
 			t.Errorf("the store cannot be read while names are looked up: %v", err)
 		}
-		return map[string]Names{hashB: {"Song B", "Band"}}
+		return map[string]Chart{hashB: {MD5: hashB, Title: "Song B", Artist: "Band"}}, true
 	}
-	if err := f.m.Resolve(ctx, s.ID, "import", "node-a", names); err != nil {
+	if err := f.m.Resolve(ctx, s.ID, "import", CloneHero, "node-a", names); err != nil {
 		t.Fatal(err)
 	}
 	got, _ := f.store.GetSetlist(ctx, s.ID)
@@ -313,7 +313,7 @@ func TestChangedInTheGame(t *testing.T) {
 	}
 
 	f.put("Rock.setlist", encoded(t))
-	if err := f.m.Resolve(ctx, s.ID, "overwrite", "node-a", nil); err != nil {
+	if err := f.m.Resolve(ctx, s.ID, "overwrite", CloneHero, "node-a", nil); err != nil {
 		t.Fatal(err)
 	}
 	if got := f.read("Rock.setlist"); len(got) != 2 {
@@ -362,11 +362,13 @@ func TestImport(t *testing.T) {
 	f.put("Broken.setlist", []byte("nope"))
 	f.put("notes.txt", []byte("not a setlist"))
 
-	files, err := f.m.Unmanaged(ctx)
+	files, err := f.m.Unmanaged(ctx, CloneHero)
 	if err != nil || len(files) != 2 || files[0].Valid || !files[1].Valid || files[1].Songs != 2 {
 		t.Fatalf("%+v %v", files, err)
 	}
-	done, err := f.m.Import(ctx, "node-a", func([]string) map[string]Names { return map[string]Names{hashA: {"A", "Band"}} })
+	done, err := f.m.Import(ctx, "node-a", func(context.Context, []string) (map[string]Chart, bool) {
+		return map[string]Chart{hashA: {MD5: hashA, Title: "A", Artist: "Band"}}, true
+	}, ImportOptions{})
 	if err != nil || done.Imported != 1 || !slices.Equal(done.Skipped, []string{"Broken.setlist"}) {
 		t.Fatalf("%+v %v", done, err)
 	}
@@ -378,7 +380,7 @@ func TestImport(t *testing.T) {
 	if got, _ := os.ReadFile(filepath.Join(f.dir, "Mine.setlist")); !bytes.Equal(got, mine) || len(f.backups()) != 0 {
 		t.Error("importing changed the file")
 	}
-	if again, err := f.m.Import(ctx, "node-a", nil); err != nil || again.Imported != 0 {
+	if again, err := f.m.Import(ctx, "node-a", nil, ImportOptions{}); err != nil || again.Imported != 0 {
 		t.Errorf("imported twice: %+v %v", again, err)
 	}
 }

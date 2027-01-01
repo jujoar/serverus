@@ -6,7 +6,7 @@ import type {
   Song, SyncMode, User, DownchartReport, DownchartResult, Preferences, AudioInfo, LaunchMode, LaunchSetting, LibraryPage,
   DeleteMode, UpdateStatus, BatchReply, ImportResult, Sources, SpotifyPlaylist, SpotifyMatch,
   DoctorReport, Removal, SongIni, IniField, ScoreData, ScoreSummaries, SongScores, RecentScores,
-  Setlist, Setlists, SetlistImport, SetlistsFolder,
+  Setlist, Setlists, SetlistImport, SetlistsFolder, SetlistTarget, YargChannel, YargSettings,
 } from './types'
 
 export type * from './types'
@@ -212,13 +212,16 @@ export const api = {
   deleteSetlist: (id: string) => call<{ id: string }>('DELETE', `${GAME}/setlists/${encodeURIComponent(id)}`),
   addToSetlist: (id: string, song_id: number) => call<Setlist>('POST', `${GAME}/setlists/${encodeURIComponent(id)}/songs`, { song_id }),
   // The songs to keep, in order; version is the updated_at they were read at.
-  setSetlistItems: (id: string, version: string, items: { song_md5: string; speed_pct: number }[]) =>
+  setSetlistItems: (id: string, version: string, items: { song_md5: string; song_sha1?: string; speed_pct: number }[]) =>
     call<Setlist>('PUT', `${GAME}/setlists/${encodeURIComponent(id)}/items`, { version, items }),
-  resolveSetlistFile: (id: string, action: 'import' | 'overwrite') =>
-    call<Setlist>('POST', `${GAME}/setlists/${encodeURIComponent(id)}/file`, { action }),
-  importSetlists: () => call<SetlistImport>('POST', `${GAME}/setlist-import`, {}),
+  resolveSetlistFile: (id: string, action: 'import' | 'overwrite', target: SetlistTarget = 'clone-hero') =>
+    call<Setlist>('POST', `${GAME}/setlists/${encodeURIComponent(id)}/file`, { action, target }),
+  importSetlists: (source: SetlistTarget = 'clone-hero', favorites = false) =>
+    call<SetlistImport>('POST', `${GAME}/setlist-import`, { source, favorites }),
   setlistsFolder: () => call<SetlistsFolder>('GET', '/api/node/setlists-folder'),
   setSetlistsFolder: (path: string) => call<SetlistsFolder>('PATCH', '/api/node/setlists-folder', { path }),
+  yarg: () => call<YargSettings>('GET', '/api/node/yarg'),
+  setYarg: (patch: { path?: string; channel?: YargChannel }) => call<YargSettings>('PATCH', '/api/node/yarg', patch),
 
   requestSong: (song: SongRef) => call<SongRequest>('POST', `${GAME}/requests`, song),
   songRequests: (status: ReviewStatus) =>
