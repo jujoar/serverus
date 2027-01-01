@@ -29,6 +29,8 @@ const PATHS = {
   refresh: 'M19 12a7 7 0 1 1-2-5M19 3v5h-5',
   warning: 'M12 4l9 16H3zM12 10v4M12 17v.5',
   Library: 'M5 4v16M10 4v16M15 5l4 14',
+  Setlists: 'M4 6h16M4 11h10M4 16h6M20 11v7M20 18a2 2 0 1 1-2-2h2',
+  up: 'M6 15l6-6 6 6',
   Search: 'M11 5a6 6 0 1 1 0 12 6 6 0 0 1 0-12M16 16l4 4',
   Downloads: 'M12 4v11M7 11l5 5 5-5M5 20h14',
   Recent: 'M12 4a8 8 0 1 1 0 16 8 8 0 0 1 0-16M12 8v4l3 2',

@@ -15,6 +15,7 @@ import (
 	"serverus/internal/providers"
 	"serverus/internal/scorewatch"
 	"serverus/internal/server"
+	"serverus/internal/setlists"
 	"serverus/internal/syncer"
 	"serverus/internal/updater"
 	"serverus/web"
@@ -78,12 +79,21 @@ func (a *app) runNode(ctx context.Context, cfg *config.Config) (reload bool, err
 	}
 
 	var worker *downloader.Worker
+	var lists *setlists.Manager
 	if cfg.Mode.IsActiveNode() {
 		worker = downloader.New(a.store, a.registry, cfg.Server.SongsDirs)
 		worker.Logger = a.logger
 		worker.Writable = func() bool { return cfg.Live().SyncMode != config.SyncReadOnly }
 		defer startWorker(nodeCtx, worker)()
 		defer startLocalPlay(nodeCtx, a.store, cfg.Server.LocalPlay, cfg.NodeID)()
+		// Written at startup and after each sync, so that a mirror gets its
+		// files without anyone opening the app.
+		lists = setlists.NewManager(a.store, a.logger, func() string { return cfg.Live().SetlistsDir },
+			setlists.DefaultDir, func() bool { return cfg.Live().SyncMode == config.SyncReadOnly })
+		if cfg.Server.SongsDirs[setlists.GameID] != "" {
+			lists.Refresh(nodeCtx)
+			sy.SetAfterSync(lists.Refresh)
+		}
 		defer startSync(nodeCtx, sy, scanned)()
 		if a.updater != nil {
 			go a.updater.Run(nodeCtx, func() bool { return !cfg.Live().DisableUpdateCheck })
@@ -101,7 +111,7 @@ func (a *app) runNode(ctx context.Context, cfg *config.Config) (reload bool, err
 		server.WithConfigPath(a.configPath), server.WithSyncer(sy),
 		server.WithDiscovery(lan), server.WithReload(requestReload),
 		server.WithAccess(port, port80), server.WithUI(web.Dist()), server.WithUpdater(a.updater),
-		server.WithScoreTracker(tracker)))
+		server.WithScoreTracker(tracker), server.WithSetlists(lists)))
 	return reloading.Load() && ctx.Err() == nil, err
 }
 

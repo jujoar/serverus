@@ -22,18 +22,48 @@ func isNotes(name string) bool {
 // NotesHashes returns the lower-case hex MD5 of each notes file of a song folder
 // or .sng at path. A .sng laid out unexpectedly has none.
 func NotesHashes(path string, isFolder bool) ([]string, error) {
-	if isFolder {
-		return folderHashes(path)
+	notes, err := readNotes(path, isFolder)
+	if err != nil {
+		return nil, err
 	}
-	return sngHashes(path)
+	hashes := make([]string, len(notes))
+	for i, n := range notes {
+		hashes[i] = n.md5
+	}
+	return hashes, nil
 }
 
-func folderHashes(dir string) ([]string, error) {
+// SetlistHash is the one MD5 a setlist names the song at path by: that of
+// notes.mid where there is one, else of notes.chart; "" if it has neither.
+func SetlistHash(path string, isFolder bool) (string, error) {
+	notes, err := readNotes(path, isFolder)
+	if err != nil {
+		return "", err
+	}
+	best := ""
+	for _, n := range notes {
+		if best == "" || strings.EqualFold(n.name, "notes.mid") {
+			best = n.md5
+		}
+	}
+	return best, nil
+}
+
+type notesFile struct{ name, md5 string }
+
+func readNotes(path string, isFolder bool) ([]notesFile, error) {
+	if isFolder {
+		return folderNotes(path)
+	}
+	return sngNotes(path)
+}
+
+func folderNotes(dir string) ([]notesFile, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return nil, err
 	}
-	hashes := []string{}
+	notes := []notesFile{}
 	for _, e := range entries {
 		// A link could lead out of the song.
 		if !e.Type().IsRegular() || !isNotes(e.Name()) {
@@ -48,12 +78,12 @@ func folderHashes(dir string) ([]string, error) {
 		if err != nil {
 			return nil, err
 		}
-		hashes = append(hashes, sum)
+		notes = append(notes, notesFile{e.Name(), sum})
 	}
-	return hashes, nil
+	return notes, nil
 }
 
-func sngHashes(path string) ([]string, error) {
+func sngNotes(path string) ([]notesFile, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
@@ -67,7 +97,7 @@ func sngHashes(path string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	hashes := []string{}
+	notes := []notesFile{}
 	for _, entry := range pkg.Entries {
 		if !isNotes(entry.Name) {
 			continue
@@ -76,9 +106,9 @@ func sngHashes(path string) ([]string, error) {
 		if err != nil {
 			return nil, err
 		}
-		hashes = append(hashes, sum)
+		notes = append(notes, notesFile{entry.Name, sum})
 	}
-	return hashes, nil
+	return notes, nil
 }
 
 func hash(r io.Reader) (string, error) {

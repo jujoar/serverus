@@ -19,6 +19,7 @@ import (
 	"serverus/internal/providers"
 	"serverus/internal/scores"
 	"serverus/internal/scorewatch"
+	"serverus/internal/setlists"
 	"serverus/internal/spotify"
 	"serverus/internal/updater"
 )
@@ -64,6 +65,9 @@ type server struct {
 
 	publishMu sync.Mutex   // held while score plays go into the history
 	published publishState // guarded by publishMu
+
+	setlists    *setlists.Manager // the setlist files of this computer
+	gameRunning func() bool       // whether Clone Hero is running here
 }
 
 // Option adds an optional dependency to the server.
@@ -97,12 +101,17 @@ func WithScoreTracker(tracker *scorewatch.Tracker) Option {
 func New(cfg *config.Config, store *db.DB, opts ...Option) http.Handler {
 	s := &server{cfg: cfg, store: store, logger: slog.Default(), pickFolder: nativeFolderPicker,
 		installDirs: cloneHeroInstallDirs, joins: newJoinStore(),
-		spotify: spotify.NewClient(), matchTurn: make(chan struct{}, 1), scoreDefault: defaultScorePath}
+		spotify: spotify.NewClient(), matchTurn: make(chan struct{}, 1), scoreDefault: defaultScorePath,
+		gameRunning: setlists.GameRunning}
 	for _, opt := range opts {
 		opt(s)
 	}
 	if s.tracker == nil {
 		s.tracker = scorewatch.New(store)
+	}
+	if s.setlists == nil { // no folder, so no file is touched
+		none := func() string { return "" }
+		s.setlists = setlists.NewManager(store, s.logger, none, none, s.readOnly)
 	}
 	// So that peers get this machine's scores without anyone opening Recent.
 	s.tracker.AfterCheck(s.publishInBackground)

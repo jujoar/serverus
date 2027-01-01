@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { api, errorText, type User } from './api'
+import { api, errorText, type Song, type User } from './api'
 import AccountMenu from './components/AccountMenu'
 import Brand from './components/Brand'
 import BulkDeleteBanner from './components/BulkDeleteBanner'
@@ -10,6 +10,7 @@ import DropTarget from './components/imports/DropTarget'
 import ImportToasts from './components/imports/ImportToasts'
 import PlayerBar from './components/PlayerBar'
 import NotificationBell from './components/NotificationBell'
+import { AddToSetlist } from './hooks/addToSetlist'
 import { resetGenerator } from './hooks/generate'
 import { resetImports } from './hooks/imports'
 import { stop } from './hooks/player'
@@ -25,9 +26,11 @@ import LibraryView from './views/LibraryView'
 import NetworkView from './views/NetworkView'
 import RecentView from './views/RecentView'
 import SearchView from './views/SearchView'
+import AddToSetlistDialog from './views/setlists/AddToSetlistDialog'
 import SettingsView from './views/SettingsView'
+import SetlistsView from './views/SetlistsView'
 
-const TABS = ['Library', 'Search', 'Downloads', 'Recent', 'Network', 'Admin'] as const
+const TABS = ['Library', 'Setlists', 'Search', 'Downloads', 'Recent', 'Network', 'Admin'] as const
 type Tab = (typeof TABS)[number]
 
 interface Props {
@@ -47,6 +50,12 @@ export default function Shell({ user, restartRequired, onLogout }: Props) {
   const scrolled = useRef(0)
   const fullscreen = useFullscreen()
   const isAdmin = user.role === 'admin'
+  // Admins add songs to setlists wherever songs are listed, except on a mirror.
+  const [writable, setWritable] = useState(false)
+  const [adding, setAdding] = useState<Song>()
+  useEffect(() => {
+    if (isAdmin) api.configStatus().then((s) => setWritable(!s.read_only), () => {})
+  }, [isAdmin, tab])
   const inbox = useNotifications()
   const pending: Partial<Record<Tab, number>> = { Network: inbox.pendingTabs.network, Admin: inbox.pendingTabs.admin }
 
@@ -134,7 +143,7 @@ export default function Shell({ user, restartRequired, onLogout }: Props) {
         {tabs.map((name) => (
           <button
             key={name}
-            className="relative flex min-h-14 min-w-0 flex-1 cursor-pointer flex-col items-center justify-center gap-1 rounded-md text-[0.625rem] font-semibold text-secondary [--cutout:var(--bg-canvas)] hover:bg-surface hover:text-fg aria-[current=page]:bg-surface-hover aria-[current=page]:text-fg aria-[current=page]:shadow-[inset_0_-3px_0_var(--accent-primary)] aria-[current=page]:[--cutout:var(--bg-elevated)] sm:min-h-12 sm:text-sm"
+            className="relative flex min-h-14 min-w-0 flex-auto cursor-pointer flex-col items-center justify-center gap-1 rounded-md text-[0.625rem] font-semibold text-secondary [--cutout:var(--bg-canvas)] hover:bg-surface hover:text-fg aria-[current=page]:bg-surface-hover aria-[current=page]:text-fg aria-[current=page]:shadow-[inset_0_-3px_0_var(--accent-primary)] aria-[current=page]:[--cutout:var(--bg-elevated)] sm:min-h-12 sm:flex-1 sm:text-sm"
             data-focusable
             // Marked apart from aria-current, so that LB/RB also work from Settings.
             data-tab={tab === name ? 'current' : ''}
@@ -159,6 +168,7 @@ export default function Shell({ user, restartRequired, onLogout }: Props) {
       {isAdmin && <ImportToasts />}
       <DropTarget active={isAdmin && !settings && (tab === 'Library' || tab === 'Downloads')} />
 
+      <AddToSetlist.Provider value={isAdmin && writable ? setAdding : null}>
       <main id="content" tabIndex={-1} className="flex flex-col gap-3 p-4 pb-28 sm:pb-4">
         {restartRequired && <RestartBanner />}
         <ErrorBanner message={error} onDismiss={() => setError('')} />
@@ -166,6 +176,7 @@ export default function Shell({ user, restartRequired, onLogout }: Props) {
         {settings && <SettingsView user={user} updates={updates} onBack={closeSettings} onSignOut={() => void logout()} />}
         <div hidden={settings} className="flex flex-col gap-3">
           {tab === 'Library' && <LibraryView isAdmin={isAdmin} />}
+          {tab === 'Setlists' && <SetlistsView />}
           {/* stays mounted so that results survive a tab switch */}
           <div hidden={tab !== 'Search'}>
             <SearchView isAdmin={isAdmin} visible={tab === 'Search' && !settings} />
@@ -178,6 +189,8 @@ export default function Shell({ user, restartRequired, onLogout }: Props) {
           )}
         </div>
       </main>
+      </AddToSetlist.Provider>
+      {adding && <AddToSetlistDialog song={adding} onClose={() => setAdding(undefined)} />}
     </div>
   )
 }

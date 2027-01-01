@@ -547,3 +547,50 @@ export interface RecentScores {
   unmatched: number // played charts the library does not have
   charts_pending: number // listed songs whose charts are still to be read
 }
+
+/** How a setlist's .setlist file stands on the Serverus PC. */
+export type SetlistFileState = 'synced' | 'changed' | 'unreadable' | 'error' | 'pending'
+export type SetlistsFolderStatus = 'ok' | 'missing' | 'unwritable'
+
+export interface SetlistSummary {
+  id: string
+  name: string
+  count: number
+  updated_at: string // also the version of its songs
+  file: { name: string; state: SetlistFileState }
+}
+
+export interface Setlists {
+  setlists: SetlistSummary[]
+  folder: SetlistsFolderStatus
+  game_running: boolean // Clone Hero, on the Serverus PC
+  writable: boolean
+  importable: number // setlist files there that Serverus does not have
+}
+
+export interface SetlistItem {
+  song_md5: string
+  speed_pct: number
+  title: string // '' if no node has told
+  artist: string
+  song?: Song // absent while not installed here
+}
+
+export interface Setlist extends SetlistSummary {
+  items: SetlistItem[]
+  pending: number // library songs still to be matched
+  charts_pending: number
+  game_running: boolean
+  writable: boolean
+}
+
+export interface SetlistImport {
+  imported: number
+  skipped: string[] // files that are not setlists
+}
+
+export interface SetlistsFolder {
+  path: string // the override; '' uses the default
+  default_path: string
+  status: SetlistsFolderStatus
+}

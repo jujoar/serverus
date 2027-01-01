@@ -6,6 +6,7 @@ import type {
   Song, SyncMode, User, DownchartReport, DownchartResult, Preferences, AudioInfo, LaunchMode, LaunchSetting, LibraryPage,
   DeleteMode, UpdateStatus, BatchReply, ImportResult, Sources, SpotifyPlaylist, SpotifyMatch,
   DoctorReport, Removal, SongIni, IniField, ScoreData, ScoreSummaries, SongScores, RecentScores,
+  Setlist, Setlists, SetlistImport, SetlistsFolder,
 } from './types'
 
 export type * from './types'
@@ -203,6 +204,21 @@ export const api = {
   recentScores: () => call<RecentScores>('GET', `${GAME}/scores/recent`),
   scoreData: () => call<ScoreData>('GET', '/api/node/score-data'),
   setScoreData: (path: string) => call<ScoreData>('PATCH', '/api/node/score-data', { path }),
+
+  setlists: () => call<Setlists>('GET', `${GAME}/setlists`),
+  setlist: (id: string) => call<Setlist>('GET', `${GAME}/setlists/${encodeURIComponent(id)}`),
+  createSetlist: (name: string) => call<Setlist>('POST', `${GAME}/setlists`, { name }),
+  renameSetlist: (id: string, name: string) => call<Setlist>('PATCH', `${GAME}/setlists/${encodeURIComponent(id)}`, { name }),
+  deleteSetlist: (id: string) => call<{ id: string }>('DELETE', `${GAME}/setlists/${encodeURIComponent(id)}`),
+  addToSetlist: (id: string, song_id: number) => call<Setlist>('POST', `${GAME}/setlists/${encodeURIComponent(id)}/songs`, { song_id }),
+  // The songs to keep, in order; version is the updated_at they were read at.
+  setSetlistItems: (id: string, version: string, items: { song_md5: string; speed_pct: number }[]) =>
+    call<Setlist>('PUT', `${GAME}/setlists/${encodeURIComponent(id)}/items`, { version, items }),
+  resolveSetlistFile: (id: string, action: 'import' | 'overwrite') =>
+    call<Setlist>('POST', `${GAME}/setlists/${encodeURIComponent(id)}/file`, { action }),
+  importSetlists: () => call<SetlistImport>('POST', `${GAME}/setlist-import`, {}),
+  setlistsFolder: () => call<SetlistsFolder>('GET', '/api/node/setlists-folder'),
+  setSetlistsFolder: (path: string) => call<SetlistsFolder>('PATCH', '/api/node/setlists-folder', { path }),
 
   requestSong: (song: SongRef) => call<SongRequest>('POST', `${GAME}/requests`, song),
   songRequests: (status: ReviewStatus) =>

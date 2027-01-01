@@ -77,6 +77,8 @@ func (s *server) routes() *http.ServeMux {
 	handle("PATCH", "/api/node/sources", s.RequireAdmin(s.setSources))
 	handle("GET", "/api/node/score-data", s.RequireAdmin(s.getScoreData))
 	handle("PATCH", "/api/node/score-data", s.RequireAdmin(s.setScoreData))
+	handle("GET", "/api/node/setlists-folder", s.RequireAdmin(s.getSetlistsFolder))
+	handle("PATCH", "/api/node/setlists-folder", s.RequireAdmin(s.setSetlistsFolder))
 	handle("GET", "/api/node/version", s.RequireAuth(s.nodeVersion))
 	handle("GET", "/api/node/update", s.RequireAdmin(s.withUpdater(s.getUpdate)))
 	handle("PATCH", "/api/node/update", s.RequireAdmin(s.withUpdater(s.setAutoUpdateCheck)))
@@ -123,6 +125,16 @@ func (s *server) routes() *http.ServeMux {
 	handle("POST", game+"/requests/{requestId}/deny", s.RequireAdmin(s.denyRequest))
 	handle("POST", game+"/requests/{requestId}/revoke", s.RequireAdmin(s.revokeRequest))
 	handle("GET", game+"/plays", s.RequireAuth(s.listPlays))
+	handle("GET", game+"/setlists", s.RequireAuth(s.listSetlists))
+	handle("POST", game+"/setlists", s.setlistEdit(s.createSetlist))
+	handle("GET", game+"/setlists/{setlistId}", s.RequireAuth(s.getSetlist))
+	handle("PATCH", game+"/setlists/{setlistId}", s.setlistEdit(s.renameSetlist))
+	handle("DELETE", game+"/setlists/{setlistId}", s.setlistEdit(s.deleteSetlist))
+	handle("POST", game+"/setlists/{setlistId}/songs", s.setlistEdit(s.addSetlistSong))
+	handle("PUT", game+"/setlists/{setlistId}/items", s.setlistEdit(s.setSetlistItems))
+	handle("POST", game+"/setlists/{setlistId}/file", s.setlistEdit(s.resolveSetlistFile))
+	// Not below setlists/, where it would clash with a setlist's ID.
+	handle("POST", game+"/setlist-import", s.setlistEdit(s.importSetlists))
 	handle("POST", game+"/plays", s.RequireAuth(s.recordPlay))
 
 	for path, methods := range allowed {

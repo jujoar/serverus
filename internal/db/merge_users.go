@@ -37,6 +37,9 @@ func (d *DB) MergeCluster(ctx context.Context, c Cluster, tombstones []Tombstone
 	if err := mergeRecords(ctx, tx, c, users); err != nil {
 		return err
 	}
+	if err := mergeSetlists(ctx, tx, c.Setlists); err != nil {
+		return err
+	}
 	return tx.Commit()
 }
 

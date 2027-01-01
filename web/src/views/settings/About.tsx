@@ -5,6 +5,7 @@ import { useVersion } from '../../hooks/useVersion'
 import { t, tValue } from '../../i18n'
 import DeleteMode from './DeleteMode'
 import ScoreData from './ScoreData'
+import SetlistsFolder from './SetlistsFolder'
 import Updates from './Updates'
 
 export default function About({ user, updates }: { user: User; updates: UpdateState }) {
@@ -33,6 +34,7 @@ export default function About({ user, updates }: { user: User; updates: UpdateSt
           <Updates updates={updates} />
           <DeleteMode />
           <ScoreData />
+          <SetlistsFolder />
         </>
       )}
     </>

@@ -1,7 +1,7 @@
 # AGENTS.md — Serverus
 
 ## Status
-**v1.4.0 complete** (v1.0: Phases 1–4 plus the downcharter from Phase 5; v1.1 to v1.4: see the Future Roadmap), pending a manual pass with a real screen reader and a physical Xbox pad, and the "Still to check" items under v1.4.0. **v1.5.0** is next. Planned work is in the Future Roadmap below. Releases follow the Release Checklist below, with notes taken from `CHANGELOG.md`. Build them with `scripts/build.ps1` (which also writes `dist/SHA256SUMS.txt`); icons, installer images, the social preview and Windows metadata come from `scripts/genassets`.
+**v1.4.0 complete** (v1.0: Phases 1–4 plus the downcharter from Phase 5; v1.1 to v1.4: see the Future Roadmap), pending a manual pass with a real screen reader and a physical Xbox pad, and the "Still to check" items under v1.4.0. **v1.5.0** is in progress on `release/v1.5` (Phase 2A done). Planned work is in the Future Roadmap below. Releases follow the Release Checklist below, with notes taken from `CHANGELOG.md`. Build them with `scripts/build.ps1` (which also writes `dist/SHA256SUMS.txt`); icons, installer images, the social preview and Windows metadata come from `scripts/genassets`.
 
 ## Project Vision
 **Serverus** is a self-hosted, single-binary platform (*source of truth*) to manage, request, and synchronize rhythm game song libraries across multiple devices.
@@ -204,10 +204,19 @@ A published tag is never moved or reused: a bad release is fixed by a newer vers
   - **Still to check:** two real PCs with real score files, and a physical Xbox pad.
 - **Score card ideas not in Phase 1 (unscheduled):** player names from `profiles.ini`; party sessions of 1–4 players; cross-node leaderboards; a mod-ready `POST /api/scores/ingest` for per-match telemetry (notes hit and missed, streak, multiplier, overstrums); more art templates (*Arcade Neon Leaderboard*, *Stage Telemetry*, *Serverus Signature*, *Gig Ticket / Rock Poster*).
 
-### v1.5.0 — YARG, Setlists & Launcher (next minor release)
-- [ ] **Phase 1: YARG research (research only, before implementing):** songs folder, profiles, scores, setlists/playlists and launcher behavior.
-- [ ] **Phase 2: Native Clone Hero setlists and full YARG support:** read and write the game's setlist format (header `EA EC 33 01`); YARG as Phase 1 finds it.
-- [ ] **Phase 3: Game launcher and global hotkey (opt-in):** start Clone Hero or YARG. Admin-only, off by default and safe to expose on a LAN.
+### v1.5.0 — Setlists, YARG & Launcher (next minor release)
+Developed on `release/v1.5`; the app version stays 1.4.0 until the final wrap-up. Research (2026-12-31, from upstream sources): neither game was installed, so the Clone Hero and YARG facts behind these phases are still to be checked against real installs.
+
+- [x] **Phase 2A: Synced setlists and native Clone Hero `.setlist` files (done):** With the Go standard library only; written from the format alone.
+  - **Format** (`internal/setlists`): `EA EC 33 01` (little-endian 20180202), `uint32` count, then per song `0x20`, 32 upper-case hex MD5 of the chart file and a `uint16` speed percent (5–5000). No trailer. Anything else is refused with a typed error.
+  - **Store** (`016_setlists.sql`): `setlists` (UUID, `name`, `updated_at`, `updated_by`, `deleted_at` tombstone) and `setlist_items` (`position`, `song_md5`, `song_sha1` reserved for YARG, `speed_pct`, `title` and `artist` for a song not installed here). `setlist_files` is per node and never synced.
+  - **Sync:** a whole setlist travels in `Cluster.setlists`; the newest `updated_at` wins, ties by `updated_by`. v1.4 peers ignore the field and do not relay it. A `read_only` mirror takes setlists and never gives its own.
+  - **Files:** `Documents\Clone Hero\Setlists` (or the OneDrive one, if Clone Hero's folder is there), or a per-node `setlists_dir` (a local folder named `Setlists`). Written atomically, with the previous file kept in `.serverus-backup\`; deleting a setlist moves its file there. A file with another header, or one Serverus neither wrote nor imported, is never overwritten. One changed in Clone Hero is left alone until an admin imports it or overwrites it (a mirror replaces it when the setlist next changes). A managed file deleted by hand is written again.
+  - **UI:** Setlists tab with the canonical `SongDetail`, speed, move up and down, and remove; `Add to setlist` on Library and Recent rows; a notice while `Clone Hero.exe` runs on the Serverus PC.
+  - **Still to check:** against a real Clone Hero: whether it hashes `notes.mid` or `notes.chart` when a folder has both (Serverus writes `notes.mid`'s), whether it reloads setlists without a restart, and portable installs.
+- [ ] **Phase 2B: YARG playlists and chart changes:** YARG detection and playlists (`playlists/*.json`, `favorites.json`), Library Doctor support for `notes.midi` and `notes.txt`, and new chart hashes put into setlists and playlists after **Generate difficulties** (until then such a setlist entry shows as not installed).
+- [ ] **Phase 2C: YARG scores:** `scores.db`, copied before reading, into Recent and Score Cards.
+- [ ] **Phase 3: Game launcher and global hotkey (opt-in):** start Clone Hero or YARG, with a Win32 global hotkey. Admin-only, off by default and safe to expose on a LAN.
 
 ### v2.0 — Community Catalog & Clone Hero Customization Studio
 - **Spreadsheet-Backed Community Catalog (Zero Go Bloat):** Parse public community spreadsheets covering setlists, performance/music video packs, custom highways (static and animated), venues and fret color profiles. Extract real cell hyperlinks, pack names, notes and credits with pure Go `.xlsx`/HTML parsing, never plain CSV, which strips URLs.

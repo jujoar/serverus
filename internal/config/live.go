@@ -16,6 +16,7 @@ type Live struct {
 	DisableUpdateCheck bool
 	RhythmVerse        bool
 	ScoreDataPath      string
+	SetlistsDir        string
 	Peers              []string
 }
 
@@ -28,7 +29,8 @@ func (cfg *Config) Live() Live {
 	defer liveMu.RUnlock()
 	return Live{NodeName: cfg.NodeName, SyncMode: cfg.EffectiveSyncMode(), LaunchMode: cfg.LaunchMode,
 		DeleteMode: cfg.DeleteMode, DisableUpdateCheck: cfg.DisableUpdateCheck,
-		RhythmVerse: cfg.RhythmVerse, ScoreDataPath: cfg.ScoreDataPath, Peers: slices.Clone(cfg.Peers)}
+		RhythmVerse: cfg.RhythmVerse, ScoreDataPath: cfg.ScoreDataPath, SetlistsDir: cfg.SetlistsDir,
+		Peers: slices.Clone(cfg.Peers)}
 }
 
 // SetLive replaces the changeable settings of a running node.
@@ -37,5 +39,5 @@ func (cfg *Config) SetLive(l Live) {
 	defer liveMu.Unlock()
 	cfg.NodeName, cfg.SyncMode, cfg.LaunchMode, cfg.Peers = l.NodeName, l.SyncMode, l.LaunchMode, slices.Clone(l.Peers)
 	cfg.DeleteMode, cfg.DisableUpdateCheck = l.DeleteMode, l.DisableUpdateCheck
-	cfg.RhythmVerse, cfg.ScoreDataPath = l.RhythmVerse, l.ScoreDataPath
+	cfg.RhythmVerse, cfg.ScoreDataPath, cfg.SetlistsDir = l.RhythmVerse, l.ScoreDataPath, l.SetlistsDir
 }

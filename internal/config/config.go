@@ -82,6 +82,9 @@ type Config struct {
 	// ScoreDataPath is Clone Hero's scoredata.bin where it is not in the usual
 	// place; empty: the default.
 	ScoreDataPath string `json:"score_data_path,omitempty"`
+	// SetlistsDir is Clone Hero's setlists folder where it is not in the usual
+	// place; empty: the default.
+	SetlistsDir string `json:"setlists_dir,omitempty"`
 
 	LogLevel string  `json:"log_level,omitempty"` // debug, info, warn or error
 	LogFile  *string `json:"log_file,omitempty"`  // nil: default; "": no file

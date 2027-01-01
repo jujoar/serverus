@@ -51,6 +51,8 @@ type Cluster struct {
 	Accounts      []ClusterAccount      `json:"account_requests"`
 	Plays         []ClusterPlay         `json:"play_history"`
 	Notifications []ClusterNotification `json:"notifications"`
+	// Since v1.5, with their tombstones; older nodes ignore them and send none.
+	Setlists []Setlist `json:"setlists,omitempty"`
 }
 
 // ExportCluster reads the records to send to peers.
@@ -99,6 +101,10 @@ func (d *DB) ExportCluster(ctx context.Context) (c Cluster, err error) {
 		return []any{&n.SyncID, &n.TargetRole, &n.TargetUser, &n.Kind, &n.Title, &n.Body, &n.LinkTab,
 			&n.ReadAt, &n.CreatedAt, &n.RefID}
 	})
+	if err != nil {
+		return c, err
+	}
+	c.Setlists, err = d.ListSetlists(ctx, true)
 	return c, err
 }
 
