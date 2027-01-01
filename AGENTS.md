@@ -1,7 +1,7 @@
 # AGENTS.md — Serverus
 
 ## Status
-**v1.4.0 complete** (v1.0: Phases 1–4 plus the downcharter from Phase 5; v1.1 to v1.4: see the Future Roadmap), pending a manual pass with a real screen reader and a physical Xbox pad, and the "Still to check" items under v1.4.0. **v1.5.0** is in progress on `release/v1.5` (Phases 2A, 2B, 2C and 3 done; only the release wrap-up is left). Planned work is in the Future Roadmap below. Releases follow the Release Checklist below, with notes taken from `CHANGELOG.md`. Build them with `scripts/build.ps1` (which also writes `dist/SHA256SUMS.txt`); icons, installer images, the social preview and Windows metadata come from `scripts/genassets`.
+**v1.5.0 complete** (v1.0: Phases 1–4 plus the downcharter from Phase 5; v1.1 to v1.5: see the Future Roadmap). Its real-game and real-hardware checks have **not** been run: see the **v1.5.0 validation checklist** below. Also pending: a manual pass with a real screen reader and a physical Xbox pad, and the "Still to check" items under v1.4.0. Planned work is in the Future Roadmap below. Releases follow the Release Checklist below, with notes taken from `CHANGELOG.md`. Build them with `scripts/build.ps1` (which also writes `dist/SHA256SUMS.txt`); icons, installer images, the social preview and Windows metadata come from `scripts/genassets`.
 
 ## Project Vision
 **Serverus** is a self-hosted, single-binary platform (*source of truth*) to manage, request, and synchronize rhythm game song libraries across multiple devices.
@@ -66,10 +66,14 @@
    - Never hardcode secrets or machine-specific paths.
    - Update the Roadmap section in this file whenever a phase is completed.
 9. **Credits Maintenance:**
-   - Whenever a new community source, spreadsheet catalog or MIT reference project is integrated, update the **Credits & Inspirations** section of `README.md` in the same release, plus `NOTICE`/`LICENSE` if its license requires it.
+   - Whenever a new community source, spreadsheet catalog or MIT reference project is integrated, update the **Credits & Acknowledgments** section of `README.md` and the in-app list (`web/src/views/settings/credits.ts`) in the same release, plus `NOTICE`/`LICENSE` if its license requires it.
 10. **Canonical Song Details:**
    - All song-list views (Search, Library, Recent, and future views like Setlists or YARG) MUST use the canonical song detail component (`web/src/components/song/SongDetail.tsx`), showing instrument intensities, `E/M/H/X` difficulties and duration, beside metadata with Clone Hero rich text stripped. Do not build a second variant.
    - "Generate difficulties" (`GenerateButton`) is rendered only for an admin and only when the server says `needs_downchart`; never a disabled placeholder. The browser never decides eligibility itself.
+
+11. **In-App References Stay In The App:**
+   - In-app modals and views (such as Credits & Inspirations) MUST use clean, self-contained text references instead of external links or external browser launches (no external `<a href>`, `target="_blank"` or `window.open`), so that users are never pulled out of the app or the native WebView2 window.
+   - Two links predate this rule and are not precedents for new ones: a manual download's page on search results (`ManualLink.tsx`) and the release page in Settings → About (`Updates.tsx`).
 
 ---
 
@@ -171,7 +175,7 @@ A published tag is never moved or reused: a bad release is fixed by a newer vers
 ### Release Checklist
 1. **Changelog:** add a `## [x.y.z] - date` section to `CHANGELOG.md`. It becomes the GitHub release notes and the in-app "What's New", which shows plain text and only the first 60 lines: one line per bullet, no tables or code blocks.
 2. **Version:** bump `scripts/genassets/main.go` (both forms, then `go run ./scripts/genassets`), `scripts/build.ps1`, `scripts/installer.iss`, `web/package.json` (and its lock file), `internal/version/version.go` (the version the app reports and compares; its test checks that the others agree) and `README.md`.
-3. **Credits** (Rule 9) in `README.md`.
+3. **Credits** (Rule 9) in `README.md` and in the app.
 4. **Verify:** `check:i18n`, type check, web build, `go vet`, `go test` and `scripts/build.ps1 -Installer`. Preview the notes with `scripts/release-notes.ps1 -Version x.y.z -OutFile <file>`.
 5. **Release:** merge to `main`, and push the `vx.y.z` tag. That publishes the release with no further review, and installed copies are offered it.
 
@@ -204,8 +208,17 @@ A published tag is never moved or reused: a bad release is fixed by a newer vers
   - **Still to check:** two real PCs with real score files, and a physical Xbox pad.
 - **Score card ideas not in Phase 1 (unscheduled):** player names from `profiles.ini`; party sessions of 1–4 players; cross-node leaderboards; a mod-ready `POST /api/scores/ingest` for per-match telemetry (notes hit and missed, streak, multiplier, overstrums); more art templates (*Arcade Neon Leaderboard*, *Stage Telemetry*, *Serverus Signature*, *Gig Ticket / Rock Poster*).
 
-### v1.5.0 — Setlists, YARG & Launcher (next minor release)
-Developed on `release/v1.5`; the app version stays 1.4.0 until the final wrap-up. Research (2026-12-31, from upstream sources): neither game was installed, so the Clone Hero and YARG facts behind these phases are still to be checked against real installs.
+### v1.5.0 — Setlists, YARG & Launcher (complete, version 1.5.0)
+Developed on `release/v1.5`. Research (2026-12-31, from upstream sources): neither game was installed, so the Clone Hero and YARG facts behind these phases come from those sources and from tests against made-up files.
+
+**v1.5.0 validation checklist (still open: none of this has been checked against a real game or device):**
+- [ ] **Clone Hero setlists:** whether it hashes `notes.mid` or `notes.chart` when a folder has both (Serverus writes `notes.mid`'s), whether it reloads setlists without a restart, and portable installs.
+- [ ] **YARG playlists** (stable and nightly): that it loads them, that the hashes match its own (also for `.sng`), and what it does with a playlist changed while it runs.
+- [ ] **YARG scores** (stable and nightly): the column names and types (above all `Players.Id` and `Percent`), the instrument codes (above all 14 and 23) and the star values.
+- [ ] **Launcher:** a real Clone Hero and a real YARC Launcher install (the settings field names and profile IDs above all), and bringing a running game forward.
+- [ ] **Global hotkey:** pressed on a real keyboard over a game in exclusive fullscreen.
+- [ ] **Multi-device:** two real PCs with real score files and setlists.
+- [ ] **Gamepad:** a physical Xbox pad on the Setlists tab, YARG settings and the launcher.
 
 - [x] **Phase 2A: Synced setlists and native Clone Hero `.setlist` files (done):** With the Go standard library only; written from the format alone.
   - **Format** (`internal/setlists`): `EA EC 33 01` (little-endian 20180202), `uint32` count, then per song `0x20`, 32 upper-case hex MD5 of the chart file and a `uint16` speed percent (5–5000). No trailer. Anything else is refused with a typed error.
@@ -213,7 +226,6 @@ Developed on `release/v1.5`; the app version stays 1.4.0 until the final wrap-up
   - **Sync:** a whole setlist travels in `Cluster.setlists`; the newest `updated_at` wins, ties by `updated_by`. v1.4 peers ignore the field and do not relay it. A `read_only` mirror takes setlists and never gives its own.
   - **Files:** `Documents\Clone Hero\Setlists` (or the OneDrive one, if Clone Hero's folder is there), or a per-node `setlists_dir` (a local folder named `Setlists`). Written atomically, with the previous file kept in `.serverus-backup\`; deleting a setlist moves its file there. A file with another header, or one Serverus neither wrote nor imported, is never overwritten. One changed in Clone Hero is left alone until an admin imports it or overwrites it (a mirror replaces it when the setlist next changes). A managed file deleted by hand is written again.
   - **UI:** Setlists tab with the canonical `SongDetail`, speed, move up and down, and remove; `Add to setlist` on Library and Recent rows; a notice while `Clone Hero.exe` runs on the Serverus PC.
-  - **Still to check:** against a real Clone Hero: whether it hashes `notes.mid` or `notes.chart` when a folder has both (Serverus writes `notes.mid`'s), whether it reloads setlists without a restart, and portable installs.
 - [x] **Phase 2B: YARG playlists and chart changes (done):** With the Go standard library only; written from facts about YARG's files, with no YARG or YARG.Core code or assets.
   - **Hashes** (`internal/scores/notes.go`): MD5 (Clone Hero) and SHA-1 (YARG, 40 upper-case hex) come from one read of the chart, of the unmasked bytes inside `.sng`, in the order `notes.mid`, `notes.midi`, `notes.chart`. Cached in `chart_hashes` (`017_yarg.sql`; older rows are read again when asked for). `setlist_items` carry `song_md5`, `song_sha1` or both; a blank one is filled in once the song is known, without a new revision.
   - **After Generate difficulties** (`internal/server/downchart_setlists.go`): the hashes are read before and after the rewrite, setlist entries are moved to the new ones with a newer `updated_at`, local files are rewritten and peers take the change. `chart_swaps` (per node, not synced) does the same for an old hash that arrives later.
@@ -222,14 +234,12 @@ Developed on `release/v1.5`; the app version stays 1.4.0 until the final wrap-up
   - **`favorites.json`:** Serverus never writes, renames or removes it, whether YARG runs or not. An admin may opt in to importing a copy of it.
   - **UI:** per-game status badges and file notices on Setlists, `Import from YARG`, a notice while `YARG.exe` runs, and a YARG section in Settings.
   - **Library Doctor:** `notes.midi` and `notes.txt` (UltraStar, with a `#BPM:` line) count as charts. Upstream YARG reads `notes.txt` only in a folder **without** `song.ini`, so a folder that has both passes the Doctor but may not load in YARG.
-  - **Still to check:** against a real YARG (stable and nightly): that it loads these playlists, that the hashes match its own (also for `.sng`), and what it does with a playlist changed while it runs; and a physical Xbox pad.
 - [x] **Phase 2C: YARG scores (done):** With the Go standard library and the existing SQLite driver only; written from facts about YARG's database, with no YARG or YARG.Core code or assets.
   - **Reader** (`internal/yarg/scoresdb.go`, `scorequery.go`): `scores\scores.db` of the active channel, or a per-node `yarg_scores_path` (`GET`/`PATCH /api/node/yarg-scores`, admin, not synced): a full, local path to a file of that name. **YARG's own file is never opened by SQLite:** YARG waits only 0.1 s on a lock, so it is copied to a temporary file (with sharing that never blocks the game), and the copy is opened immutable and deleted at once. Nothing is read while `scores.db-journal` exists, and a copy whose source changed meanwhile is discarded (`busy`: the last good read stays). Read when its size or time changes, every 7 s and when scores or Recent are opened. A journal left by a crashed YARG pauses reads until YARG opens the database again.
   - **Data:** columns are read by name, optional ones have fallbacks, and a `GameRecords` row without `PlayerScores` is picked up later. Replays are skipped. Songs are matched by `song_sha1`; an unmatched one keeps YARG's title, artist and charter. `Date` is .NET ticks in local time.
   - **Sync:** `play_history.source_game` (`018_source_game.sql`, default `clone_hero`). A play's `sync_id` is `yarg-` plus a hash of its record and player, so it is published once, and it still identifies the game after a relay through a v1.4 node, which drops `source_game`. v1.4 nodes show these plays without a game label. The Phase 2C retention and `read_only` rules of v1.4 apply.
   - **Scores:** the scores endpoints and Library filters return both games, each run tagged `source_game`. `stars` stays 0–5, with `star_tier` (`gold`, `silver`, `brutal`) beside it; difficulties add `beginner` and `expert_plus`.
   - **UI:** a game badge on Recent rows and in the Score Card Studio run picker, the game on the card itself, and a YARG scores card in Settings → About.
-  - **Still to check:** against a real YARG (stable and nightly): the column names and types (above all `Players.Id` and `Percent`), the instrument codes (above all 14 and 23) and the star values; two real PCs; and a physical Xbox pad.
 - [x] **Phase 3: Game launcher and global hotkey (opt-in, done):** With the Go standard library only; written from facts about the YARC Launcher's settings, with no YARC code or assets. Both are per node (`launcher_enabled`, `clone_hero_exe`, `yarg_exe`, `hotkey_enabled`, `hotkey` in `config.json`, not synced), off by default and admin-only.
   - **API** (admins): `GET /api/launcher/status`, `PATCH /api/launcher/settings` and `POST /api/launcher/launch`. A launch takes only `{"game": "clone_hero" | "yarg"}`, as JSON; unknown fields are refused, and it answers `403` while the launcher is off.
   - **What runs** (`internal/launcher`): the admin's path or else the detected one, started directly, with no shell and no request arguments, detached so that quitting or updating Serverus leaves the game running. It must be an existing local file named `Clone Hero.exe` or `YARG.exe`, and **never one inside a songs folder or the Recycle Bin**: downloads, imports and sync write there, so a chart could otherwise plant a program that a remote admin then runs.
@@ -237,7 +247,6 @@ Developed on `release/v1.5`; the app version stays 1.4.0 until the final wrap-up
   - **One instance:** a running game is not started again; its window is brought forward if Windows allows it (`internal/process`).
   - **Hotkey** (`internal/window/hotkey*.go`): `RegisterHotKey` on the window's thread, which works without a window or WebView2. One of five two-modifier shortcuts, applied without a restart; a taken one is reported as `hotkey_conflict`. A press shows the native window (fullscreen in that launch mode; also after `--no-browser`), or, when it is in front, minimizes it and goes back to the window it came from. Without WebView2 it only opens the browser fallback. Released by `Host.Close`.
   - **UI:** a header button with a running dot, shown only with the launcher on and a game found; below 384px it is in the account menu, and below 448px `Phone / QR` moves there while the button is shown. Settings → Node & About holds both settings.
-  - **Still to check:** against a real Clone Hero and a real YARC Launcher install (the settings field names and profile IDs above all); the hotkey pressed on a real keyboard over a game in exclusive fullscreen; bringing a running game forward; and a physical Xbox pad.
 
 ### v2.0 — Community Catalog & Clone Hero Customization Studio
 - **Spreadsheet-Backed Community Catalog (Zero Go Bloat):** Parse public community spreadsheets covering setlists, performance/music video packs, custom highways (static and animated), venues and fret color profiles. Extract real cell hyperlinks, pack names, notes and credits with pure Go `.xlsx`/HTML parsing, never plain CSV, which strips URLs.

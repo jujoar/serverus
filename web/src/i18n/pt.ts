@@ -1,5 +1,6 @@
 import type { Dictionary } from './en'
 import common from './pt/common'
+import credits from './pt/credits'
 import doctor from './pt/doctor'
 import launcher from './pt/launcher'
 import library from './pt/library'
@@ -12,5 +13,5 @@ import shell from './pt/shell'
 import sources from './pt/sources'
 import transfer from './pt/transfer'
 
-const pt: Dictionary = { ...common, ...shell, ...library, ...manage, ...setup, ...maintenance, ...transfer, ...sources, ...doctor, ...scores, ...setlists, ...launcher }
+const pt: Dictionary = { ...common, ...shell, ...library, ...manage, ...setup, ...maintenance, ...transfer, ...sources, ...doctor, ...scores, ...setlists, ...launcher, ...credits }
 export default pt

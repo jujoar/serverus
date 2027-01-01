@@ -2,6 +2,34 @@
 
 Notable changes to Serverus. A version's section becomes its GitHub release notes, which the app also shows as plain text (first 60 lines) under Settings → About: keep each bullet on one line, without tables or code blocks.
 
+## [1.5.0] - 2027-01-01
+
+Synced setlists, YARG support and an optional game launcher.
+
+**Updating:** from 1.3.0 or 1.4.0, use **Settings → About**; 1.2.0 and older need one manual install. Update every PC in your network.
+
+### Synced Setlists (Clone Hero & YARG)
+- A new **Setlists** tab lists each setlist's songs with their details; admins create, rename, reorder and delete.
+- Admins use **Add to setlist** on Library and Recent rows, and set each song's speed from 5% to 5000%.
+- Setlists sync between your PCs; read-only mirrors receive them but cannot edit them.
+- They are written as Clone Hero `.setlist` files (`EA EC 33 01`) and YARG `playlists\*.json`, which have no speed.
+- Files are backed up first; Serverus never overwrites one it did not write or import.
+- Admins can import setlists and playlists made in the games; `favorites.json` is only copied, never changed.
+- **Generate difficulties** now updates the song's MD5 and SHA-1 hashes in setlists and playlists.
+
+### YARG Support
+- YARG Stable and Nightly are detected automatically; **Settings** can choose the channel and folders.
+- YARG scores show on **Recent** across devices and under **Scored** and **Recently played** in the Library.
+- Score cards take YARG runs, with **Beginner**, **Expert+** and Gold, Silver or Brutal stars.
+- Only a temporary copy of `scores.db` is read, never while `scores.db-journal` exists; the live file is not locked.
+- **Library Doctor** now recognizes `notes.midi` and `notes.txt` charts.
+
+### Game Launcher & Global Hotkey
+- Optional, off by default, for admins and set per PC: start Clone Hero or YARG on the Serverus PC from the header.
+- Games are detected, or choose a local `Clone Hero.exe` or `YARG.exe`; ones in songs folders or the Recycle Bin are refused.
+- A running game is not started twice, and YARG gets `-download-location` from the YARC Launcher's settings.
+- A global hotkey, changeable without a restart, shows or minimizes Serverus's own window.
+
 ## [1.4.0] - 2026-12-31
 
 A native app window, shareable score cards, play history across your devices and richer song details.

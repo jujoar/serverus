@@ -1,5 +1,6 @@
 import type { Dictionary } from './en'
 import common from './ja/common'
+import credits from './ja/credits'
 import doctor from './ja/doctor'
 import launcher from './ja/launcher'
 import library from './ja/library'
@@ -12,5 +13,5 @@ import shell from './ja/shell'
 import sources from './ja/sources'
 import transfer from './ja/transfer'
 
-const ja: Dictionary = { ...common, ...shell, ...library, ...manage, ...setup, ...maintenance, ...transfer, ...sources, ...doctor, ...scores, ...setlists, ...launcher }
+const ja: Dictionary = { ...common, ...shell, ...library, ...manage, ...setup, ...maintenance, ...transfer, ...sources, ...doctor, ...scores, ...setlists, ...launcher, ...credits }
 export default ja
