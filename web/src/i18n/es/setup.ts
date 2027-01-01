@@ -60,7 +60,7 @@ const es: Record<keyof typeof en, string> = {
   'connectStep.adminOptional': 'Cuenta de admin (opcional): solo si ahora no hay ningún otro equipo en línea.',
   'connectStep.linkNote': 'Se enlaza con la red en la primera sincronización, donde manda la contraseña de la red.',
 
-  'joinCodeStep.hint': 'Otros dispositivos lo necesitan para unirse a esta red. Cualquiera que lo tenga puede unirse, así que no lo compartas en público. Los admins pueden verlo de nuevo en la pestaña Red.',
+  'joinCodeStep.hint': 'Otros dispositivos lo necesitan para unirse a esta red. Cualquiera que lo tenga puede unirse, así que no lo compartas en público. Los admins pueden verlo de nuevo en Configuración → Red.',
   'joinCodeStep.hidden': 'Código de unión oculto',
 
   'folder.label': 'Carpeta de canciones de Clone Hero',

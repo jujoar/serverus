@@ -33,7 +33,6 @@ const PATHS = {
   Search: 'M11 5a6 6 0 1 1 0 12 6 6 0 0 1 0-12M16 16l4 4',
   Downloads: 'M12 4v11M7 11l5 5 5-5M5 20h14',
   Recent: 'M12 4a8 8 0 1 1 0 16 8 8 0 0 1 0-16M12 8v4l3 2',
-  Network: 'M12 4v6M12 10l-6 7M12 10l6 7M12 4h.01M6 18h.01M18 18h.01',
   Admin: 'M12 3l8 3v5c0 5-4 8-8 10-4-2-8-5-8-10V6z',
 }
 

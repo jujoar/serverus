@@ -1,34 +1,58 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import type { User } from '../api'
 import Icon from '../components/Icon'
 import Segmented from '../components/Segmented'
 import { arrowKeys } from '../hooks/arrowKeys'
 import { useEscape } from '../hooks/useEscape'
-import type { Launcher } from '../hooks/useLauncher'
+import type { Launcher as LauncherState } from '../hooks/useLauncher'
 import { t } from '../i18n'
 import type { Updates } from '../hooks/useUpdate'
 import About from './settings/About'
 import Account from './settings/Account'
 import Appearance from './settings/Appearance'
+import DeleteMode from './settings/DeleteMode'
 import Difficulties from './settings/Difficulties'
+import GameProgram from './settings/GameProgram'
+import LaunchMode from './settings/LaunchMode'
+import Launcher from './settings/Launcher'
+import NodeIdentity from './settings/NodeIdentity'
+import ScoreData from './settings/ScoreData'
+import SetlistsFolder from './settings/SetlistsFolder'
 import Sources from './settings/Sources'
+import Yarg from './settings/Yarg'
 
-const SECTIONS = ['appearance', 'account', 'difficulties', 'sources', 'about'] as const
-type Section = (typeof SECTIONS)[number]
+const SECTIONS = ['clonehero', 'yarg', 'ui', 'node', 'network', 'account', 'about'] as const
+export type Section = (typeof SECTIONS)[number]
+// About this PC's games and settings, which only admins may read or change.
+const ADMIN_ONLY: readonly Section[] = ['clonehero', 'yarg', 'node']
 
 interface Props {
   user: User
   updates: Updates
-  launcher: Launcher
+  launcher: LauncherState
+  section?: Section // the first one if not set
+  onSection: (section: Section) => void
+  network: ReactNode
+  networkPending: number // what waits for a decision there
   onBack: () => void
   onSignOut: () => void
 }
 
-export default function SettingsView({ user, updates, launcher, onBack, onSignOut }: Props) {
-  const [section, setSection] = useState<Section>('appearance')
+export default function SettingsView({ user, updates, launcher, section, onSection, network, networkPending, onBack, onSignOut }: Props) {
   const nav = useRef<HTMLDivElement>(null)
-  // Only admins queue downloads and choose sources.
-  const sections = SECTIONS.filter((id) => user.role === 'admin' || (id !== 'difficulties' && id !== 'sources')).map((id) => [id, t(`settings.${id}`)] as const)
+  const isAdmin = user.role === 'admin'
+  const sections = SECTIONS.filter((id) => isAdmin || !ADMIN_ONLY.includes(id))
+  const current = section && sections.includes(section) ? section : sections[0]
+  const labels: Record<Section, string> = {
+    clonehero: t('game.clone_hero'),
+    yarg: t('game.yarg'),
+    ui: t('settings.ui'),
+    node: t('settings.node'),
+    network: t('settings.network'),
+    // Only admins queue downloads and choose sources.
+    account: t(isAdmin ? 'settings.accountSources' : 'settings.account'),
+    about: t('settings.about'),
+  }
   useEscape(onBack)
 
   // Keyboard and gamepad start at the section list.
@@ -44,15 +68,46 @@ export default function SettingsView({ user, updates, launcher, onBack, onSignOu
         <h2 id="settings-title" className="text-xl font-bold">{t('settings.title')}</h2>
       </div>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
-        <div ref={nav} className="sm:w-44 sm:shrink-0" onKeyDown={arrowKeys}>
-          <Segmented label={t('settings.sections')} options={sections} value={section} onChange={setSection} className="grid-cols-2 sm:grid-cols-1" alerts={{ about: updates.status?.available ? 1 : 0 }} />
+        <div ref={nav} className="sm:w-44 sm:shrink-0" onKeyDown={arrowKeys} data-sections>
+          <Segmented label={t('settings.sections')} options={sections.map((id) => [id, labels[id]] as const)} value={current} onChange={onSection} className="grid-cols-2 break-words sm:grid-cols-1" alerts={{ network: networkPending, about: updates.status?.available ? 1 : 0 }} />
         </div>
-        <div className="flex min-w-0 flex-1 flex-col gap-3">
-          {section === 'appearance' && <Appearance isAdmin={user.role === 'admin'} />}
-          {section === 'account' && <Account user={user} onSignOut={onSignOut} />}
-          {section === 'difficulties' && <Difficulties />}
-          {section === 'sources' && <Sources />}
-          {section === 'about' && <About user={user} updates={updates} launcher={launcher} />}
+        <div className="flex min-w-0 flex-1 flex-col gap-3" data-section={current}>
+          {current === 'clonehero' && (
+            <>
+              <SetlistsFolder />
+              <ScoreData game="clone_hero" />
+              <GameProgram game="clone_hero" launcher={launcher} />
+            </>
+          )}
+          {current === 'yarg' && (
+            <>
+              <Yarg />
+              <ScoreData game="yarg" />
+              <GameProgram game="yarg" launcher={launcher} />
+            </>
+          )}
+          {current === 'ui' && <Appearance />}
+          {current === 'node' && (
+            <>
+              <NodeIdentity />
+              <LaunchMode />
+              <Launcher launcher={launcher} />
+              <DeleteMode />
+            </>
+          )}
+          {current === 'network' && network}
+          {current === 'account' && (
+            <>
+              <Account user={user} onSignOut={onSignOut} />
+              {isAdmin && (
+                <>
+                  <Difficulties />
+                  <Sources />
+                </>
+              )}
+            </>
+          )}
+          {current === 'about' && <About user={user} updates={updates} />}
         </div>
       </div>
     </section>

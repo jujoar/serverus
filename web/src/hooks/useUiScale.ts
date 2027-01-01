@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useSyncExternalStore } from 'react'
 
 export type UiScale = 'auto' | 'desktop' | 'tv'
 
 const KEY = 'serverus.uiScale'
+const listeners = new Set<() => void>()
 
 function stored(): UiScale {
   const value = localStorage.getItem(KEY)
@@ -15,14 +16,15 @@ export function applyUiScale(scale: UiScale = stored()) {
   else document.documentElement.dataset.uiScale = scale
 }
 
-export function useUiScale() {
-  const [scale, setScale] = useState(stored)
-
-  function choose(next: UiScale) {
-    localStorage.setItem(KEY, next)
-    applyUiScale(next)
-    setScale(next)
-  }
-
-  return [scale, choose] as const
+function choose(next: UiScale) {
+  localStorage.setItem(KEY, next)
+  applyUiScale(next)
+  listeners.forEach((notify) => notify())
 }
+
+function subscribe(notify: () => void) {
+  listeners.add(notify)
+  return () => void listeners.delete(notify)
+}
+
+export const useUiScale = () => [useSyncExternalStore(subscribe, stored), choose] as const

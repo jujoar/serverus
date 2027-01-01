@@ -44,7 +44,7 @@ Clone Hero is at its best with a full library and friends around, and keeping th
 | **Library** | Cover art and numbered pages of 10, 20 or 25 songs, with **Recently played**, **Scored** and **Missing difficulties** filters. |
 | **Setlists** | Admins build setlists with a speed per song; they sync between PCs and are written as Clone Hero `.setlist` files and YARG playlists, with backups. |
 | **YARG** | Finds Stable and Nightly, writes their playlists and shows their scores. |
-| **Score cards** | Turn a Clone Hero or YARG score into a 9:16, 1:1 or 16:9 PNG. `scoredata.bin` and `scores.db` are only read, and a score can also be typed or left out. |
+| **Score cards** | On a phone, turn a Clone Hero or YARG score from **Recent** into a 9:16 (Instagram Stories), 1:1 or 16:9 PNG. `scoredata.bin` and `scores.db` are only read, and a score can also be typed or left out. |
 | **Recent plays** | What was played on every device, over the last 24 hours or all history, with each song's actions. |
 | **Library Doctor** | Admins find duplicate and broken songs (`notes.chart`, `notes.mid`, `notes.midi` and `notes.txt` charts), edit `song.ini`, and rename or move song folders. |
 | **5-fret downcharter** | A clean-room generator that adds missing Hard, Medium and Easy difficulties. |
@@ -149,7 +149,7 @@ Each PC writes them for the games it has: Clone Hero `.setlist` files in `Docume
 
 ### Launching games
 
-Admins switch the launcher on per PC under **Settings → Node & About**. A button in the header then starts Clone Hero or YARG on that PC, even when clicked from a phone. Serverus runs only a local `Clone Hero.exe` or `YARG.exe` from outside the songs folders and the Recycle Bin. The same card can set a global hotkey that shows or minimizes Serverus's window, which needs the WebView2 Runtime.
+Admins switch the launcher on per PC under **Settings → Node**. A button in the header then starts Clone Hero or YARG on that PC, even when clicked from a phone. Serverus runs only a local `Clone Hero.exe` or `YARG.exe` from outside the songs folders and the Recycle Bin. The same tab can set a global hotkey that shows or minimizes Serverus's window, which needs the WebView2 Runtime.
 
 ### Downcharter
 
@@ -210,7 +210,7 @@ The icons, installer images, social preview and Windows version info are committ
 
 ## Credits & Acknowledgments
 
-Serverus shows the same list, as plain text, under **Settings → Node & About → Credits**.
+Serverus shows the same list, as plain text, under **Settings → About → Credits**.
 
 ### Core Open-Source Stack & Dependencies
 

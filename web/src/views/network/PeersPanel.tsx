@@ -33,7 +33,7 @@ export default function PeersPanel({ info, syncing, refresh }: { info: MeshInfo;
   return (
     <div className="card flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="mr-auto text-lg font-semibold">{t('peers.title')}</h2>
+        <h3 className="mr-auto text-lg font-semibold">{t('peers.title')}</h3>
         {info.peers.length > 0 && (
           <button type="button" className="btn-secondary text-sm" data-focusable aria-disabled={latency.measuring || undefined} onClick={() => void latency.measure()}>
             <Icon name="refresh" className={`size-4 ${latency.measuring ? 'animate-spin' : ''}`} />
@@ -55,7 +55,7 @@ export default function PeersPanel({ info, syncing, refresh }: { info: MeshInfo;
           </li>
         ))}
       </ul>
-      {discovered.length > 0 && <h3 className="eyebrow">{t('peers.found')}</h3>}
+      {discovered.length > 0 && <h4 className="eyebrow">{t('peers.found')}</h4>}
       {discovered.map((n) => (
         <div key={n.node_id} className="flex flex-wrap items-center gap-2 rounded-md border border-line bg-page p-3">
           <span className="mr-auto min-w-0 break-all">{n.node_name} · {n.url}</span>

@@ -23,6 +23,8 @@ export default {
   'launcher.useDetected': 'Usar detectado',
   'launcher.useDetectedFor': 'Usar detectado para {game}',
   'launcher.saved': 'Configurações do lançador salvas.',
+  'launcher.program': 'Programa do jogo',
+  'launcher.offHint': 'O lançador de jogos está desativado. Ative-o em Configurações → Nó.',
 
   'hotkey.title': 'Atalho global',
   'hotkey.combo': 'Combinação de teclas',

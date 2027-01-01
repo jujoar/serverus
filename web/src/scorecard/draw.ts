@@ -1,92 +1,77 @@
 import { t } from '../i18n'
 import { albumCover, backdrop, frets } from './backdrop'
-import { hasResult, SIZES, type Aspect, type CardData } from './card'
-import { clip, font, wrap } from './canvas'
+import { coverBlock, heightOf, label, playerBlocks, songBlock, stack, type Block, type Column } from './blocks'
+import { SIZES, type Aspect, type CardData } from './card'
 import type { Palette } from './palette'
-import { stats } from './stats'
+import { bandBlocks, bandLine, cardsBlock } from './players'
 
-interface Column {
-  x: number // its center, or its left edge
-  width: number
-  centered: boolean
-}
+const GAP = 28
 
-/** Title, artist, album and charter from y down; returns where they end. */
-function song(ctx: CanvasRenderingContext2D, d: CardData, p: Palette, column: Column, y: number, size: number, lines: number) {
-  ctx.textAlign = column.centered ? 'center' : 'left'
-  ctx.textBaseline = 'top'
-  ctx.font = font(size, 800)
-  ctx.fillStyle = p.text
-  for (const line of wrap(ctx, d.title, column.width, lines)) {
-    ctx.fillText(line, column.x, y)
-    y += size * 1.18
+// What Instagram lays over a story covers about this much of its top and bottom.
+const STORY = { top: 250, bottom: 1670 }
+
+function results(ctx: CanvasRenderingContext2D, d: CardData, p: Palette, column: Column): Block[] {
+  if (d.players.length > 1) {
+    const cards = cardsBlock(ctx, d.players, p, column, 2)
+    return d.band ? [bandLine(ctx, d.band, p, column), cards] : [cards]
   }
-  const details: [string, number, number, string][] = [
-    [d.artist, size * 0.66, 600, p.accent],
-    [d.album, size * 0.5, 400, p.secondary],
-    [d.charter && t('song.chartedBy', { charter: d.charter }), size * 0.46, 400, p.secondary],
-  ]
-  y += size * 0.12
-  for (const [text, height, weight, color] of details) {
-    if (!text) continue
-    ctx.font = font(height, weight)
-    ctx.fillStyle = color
-    ctx.fillText(clip(ctx, text, column.width), column.x, y)
-    y += height * 1.45
-  }
-  return y
-}
-
-function label(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, color: string, align: CanvasTextAlign, width: number) {
-  ctx.font = font(size, 700)
-  ctx.fillStyle = color
-  ctx.textAlign = align
-  ctx.textBaseline = 'middle'
-  ctx.fillText(clip(ctx, text, width), x, y)
+  const band = d.band ? bandBlocks(ctx, d.band, p, column) : []
+  return d.players.length ? [...playerBlocks(ctx, d.players[0], p, column), ...band] : band
 }
 
 /** Draws the card on a canvas of the format's size. */
 export function drawCard(ctx: CanvasRenderingContext2D, d: CardData, art: ImageBitmap | null, aspect: Aspect, p: Palette) {
   const { width: w, height: h } = SIZES[aspect]
+  const several = d.players.length > 1
   ctx.save()
-  backdrop(ctx, art, p, w, h)
-  const kind = t(hasResult(d) ? 'scorecard.cardTitle' : 'scorecard.showcase')
-  // A recorded run says which game it was in, in words and with no logo.
-  const eyebrow = [kind, d.game && t(`game.${d.game}`)].filter(Boolean).join(' · ').toLocaleUpperCase()
-  // The player and the mark share the bottom line, or each has it to itself.
-  const foot = h - 54
-  // With no result to show, the song moves down to the middle.
-  const drop = hasResult(d) ? 0 : { '9:16': 200, '1:1': 150, '16:9': 170 }[aspect]
+  backdrop(ctx, d.cover ? art : null, p, w, h)
+  const kind = t(d.showcase ? 'scorecard.showcase' : 'scorecard.cardTitle').toLocaleUpperCase()
+  // The game is named in words, with no logo.
+  const foot = d.branding ? [d.game && t(`game.${d.game}`), 'Serverus'].filter(Boolean).join(' · ') : ''
 
   if (aspect === '9:16') {
-    frets(ctx, p, w / 2, 70, 260)
-    label(ctx, eyebrow, w / 2, 130, 32, p.secondary, 'center', 900)
-    albumCover(ctx, art, p, 190, 180 + drop, 700)
     const column = { x: w / 2, width: 920, centered: true }
-    const end = song(ctx, d, p, column, 930 + drop, 68, 2)
-    stats(ctx, d, p, column.x, end + 40, column.width, true, 1)
-    if (d.player) label(ctx, d.player, w / 2, h - 124, 46, p.text, 'center', 900)
-    if (d.watermark) label(ctx, 'Serverus', w / 2, foot, 30, p.muted, 'center', 400)
-  } else {
-    const square = aspect === '1:1'
-    if (square) {
-      frets(ctx, p, w / 2, 40, 200)
-      label(ctx, eyebrow, w / 2, 88, 26, p.secondary, 'center', 900)
-      albumCover(ctx, art, p, 70, 130 + drop, 390)
-      song(ctx, d, p, { x: 500, width: 510, centered: false }, 150 + drop, 52, 3)
-      stats(ctx, d, p, w / 2, 562 + drop, 940, true, 0.9)
+    frets(ctx, p, column.x, STORY.top, 260)
+    label(ctx, kind, column.x, STORY.top + 60, 34, p.secondary, 'center', column.width)
+    const top = STORY.top + 110
+    const bottom = foot ? STORY.bottom - 70 : STORY.bottom
+    const rest = [songBlock(ctx, d, p, column, 68, 2), ...results(ctx, d, p, column)]
+    // The cover takes the room the rest leaves, within reason.
+    const size = Math.max(several ? 220 : 300, Math.min(700, bottom - top - heightOf(rest, GAP) - GAP))
+    stack(ctx, d.cover ? [coverBlock(ctx, art, p, column, size), ...rest] : rest, column, top, bottom, GAP)
+    if (foot) label(ctx, foot, column.x, STORY.bottom - 25, 32, p.muted, 'center', column.width)
+  } else if (aspect === '1:1') {
+    const column = { x: w / 2, width: 940, centered: true }
+    frets(ctx, p, column.x, 40, 200)
+    label(ctx, kind, column.x, 88, 26, p.secondary, 'center', 900)
+    const top = 130
+    const bottom = foot ? 995 : 1045
+    const below = results(ctx, d, p, column)
+    if (d.cover) {
+      // The song beside the cover: at the top, or in the middle with no result.
+      const size = several ? 280 : 390
+      const y = below.length ? top : (top + bottom - size) / 2
+      albumCover(ctx, art, p, 70, y, size)
+      const beside = { x: 70 + size + 40, width: 900 - size, centered: false }
+      stack(ctx, [songBlock(ctx, d, p, beside, 52, 3)], beside, y, y + size, 0)
+      if (below.length) stack(ctx, below, column, y + size + 25, bottom, GAP)
     } else {
+      stack(ctx, [songBlock(ctx, d, p, column, 60, 2), ...below], column, top, bottom, GAP)
+    }
+    if (foot) label(ctx, foot, column.x, 1032, 28, p.muted, 'center', column.width)
+  } else {
+    const column = d.cover ? { x: 940, width: 880, centered: false } : { x: w / 2, width: 1400, centered: true }
+    const bottom = foot ? 985 : 1040
+    if (d.cover) {
       albumCover(ctx, art, p, 100, 150, 760)
       frets(ctx, p, 1040, 96, 200)
-      label(ctx, eyebrow, 1170, 100, 28, p.secondary, 'left', 640)
-      const column = { x: 940, width: 880, centered: false }
-      const end = song(ctx, d, p, column, 160 + drop, 72, 2)
-      stats(ctx, d, p, column.x, end + 36, column.width, false, 0.95)
+      label(ctx, kind, 1170, 100, 28, p.secondary, 'left', 640)
+    } else {
+      frets(ctx, p, column.x, 60, 200)
+      label(ctx, kind, column.x, 112, 28, p.secondary, 'center', 900)
     }
-    const left = square ? 70 : 100
-    const right = square ? w - 70 : w - 100
-    if (d.player) label(ctx, d.player, left, foot, 36, p.text, 'left', square ? 700 : 760)
-    if (d.watermark) label(ctx, 'Serverus', right, foot, 28, p.muted, 'right', 300)
+    stack(ctx, [songBlock(ctx, d, p, column, 72, 2), ...results(ctx, d, p, column)], column, 150, bottom, GAP)
+    if (foot) label(ctx, foot, d.cover ? w - 100 : column.x, 1030, 28, p.muted, d.cover ? 'right' : 'center', column.width)
   }
   ctx.restore()
 }

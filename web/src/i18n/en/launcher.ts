@@ -24,6 +24,8 @@ export default {
   'launcher.useDetected': 'Use detected',
   'launcher.useDetectedFor': 'Use detected {game}',
   'launcher.saved': 'Launcher settings saved.',
+  'launcher.program': 'Game program',
+  'launcher.offHint': 'The game launcher is off. Turn it on under Settings → Node.',
 
   'hotkey.title': 'Global shortcut',
   'hotkey.combo': 'Key combination',

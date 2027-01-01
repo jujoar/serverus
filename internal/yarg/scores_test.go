@@ -63,6 +63,7 @@ func TestReadsBothLayouts(t *testing.T) {
 				yargtest.Score{Player: "e", Instrument: 1, Difficulty: 4, Points: 7, Replay: true, Percent: 1},
 			)
 			record.Speed = 1.25
+			record.BandScore, record.BandStars = 9650, 7
 			yargtest.Add(path, record)
 			var reader ScoreReader
 			history, status := reader.Read(path)
@@ -73,6 +74,10 @@ func TestReadsBothLayouts(t *testing.T) {
 				t.Error("an unchanged file was read again")
 			}
 			got := map[string]scores.Score{}
+			match := history.Plays[0].Run.Match // one game, so one for all
+			if match == "" {
+				t.Error("no match key")
+			}
 			for _, p := range history.Plays {
 				if p.SHA1 != chartA || p.Title != "Name" || p.Artist != "Artist" || p.Charter != "Charter" ||
 					!p.PlayedAt.Equal(at) || !p.NewBest {
@@ -81,12 +86,13 @@ func TestReadsBothLayouts(t *testing.T) {
 				got[p.PlayerID] = p.Run
 			}
 			for player, want := range map[string]scores.Score{
-				"a": {Instrument: "guitar", InstrumentID: 0, Difficulty: "expert_plus", Score: 9000, Stars: 5, StarTier: "gold", Percent: 100, FullCombo: true},
-				"b": {Instrument: "vocals", InstrumentID: 42, Difficulty: "beginner", Score: 100, Stars: 5, StarTier: "silver", Percent: 33},
+				"a": {Instrument: "guitar", InstrumentID: 0, Difficulty: "expert_plus", Score: 9000, Stars: 5, StarTier: "gold", Percent: 100, FullCombo: true, NotesHit: 200},
+				"b": {Instrument: "vocals", InstrumentID: 42, Difficulty: "beginner", Score: 100, Stars: 5, StarTier: "silver", Percent: 33, NotesHit: 1, NotesMissed: 2},
 				"c": {Instrument: "drumsPro", InstrumentID: 21, Difficulty: "hard", Score: 500, Stars: 5, StarTier: "brutal", Percent: 99},
 				"d": {Instrument: "other", InstrumentID: 99, Difficulty: "easy", Score: 50, Stars: 3, Percent: 50},
 			} {
 				want.SourceGame, want.Speed, want.Player = scores.YARG, 125, "Player "+player
+				want.BandScore, want.BandStars, want.BandStarTier, want.Match = 9650, 5, "silver", match
 				if got[player] != want {
 					t.Errorf("player %s: %+v, want %+v", player, got[player], want)
 				}

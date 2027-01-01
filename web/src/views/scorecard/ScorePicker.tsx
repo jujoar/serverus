@@ -7,7 +7,7 @@ import CustomScore from './CustomScore'
 
 /** Which score the card shows: one a game recorded, or a typed one. */
 export default function ScorePicker({ card }: { card: ScoreCard }) {
-  const { found, scores, fromFile } = card
+  const { found, scores, fromFile, lineup } = card
   if (!found) return <p role="status" className="text-muted">{t('scorecard.loading')}</p>
   // Where YARG was read too, neither game has a score of the song.
   const reason = found.yarg_status === 'ok' && (found.status === 'ok' || found.status === 'missing') ? 'either' : found.status === 'ok' ? 'song' : found.status
@@ -29,10 +29,11 @@ export default function ScorePicker({ card }: { card: ScoreCard }) {
             {scores.map((s, i) => (
               <li key={`${s.source_game}-${s.instrument_id}-${s.difficulty}-${i}`}>
                 <button type="button" className="btn-toggle w-full text-sm" data-focusable aria-pressed={card.picked === i} onClick={() => card.setPicked(i)}>
-                  {(games.size > 1 || s.player) && (
+                  {(games.size > 1 || s.player || (i === 0 && lineup)) && (
                     <span className="mb-1 flex flex-wrap items-center gap-2">
                       {games.size > 1 && <span className="badge">{t(`game.${s.source_game ?? 'clone_hero'}`)}</span>}
                       {s.player && <span className="break-all text-muted">{s.player}</span>}
+                      {i === 0 && lineup && <span className="badge text-info">{t('scorecard.lineup', { count: lineup.length })}</span>}
                     </span>
                   )}
                   <span className="block">{describeScore(s)}</span>

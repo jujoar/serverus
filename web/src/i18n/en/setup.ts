@@ -59,7 +59,7 @@ export default {
   'connectStep.adminOptional': 'Admin account (optional): only needed if no peer is online right now.',
   'connectStep.linkNote': "It links with the network on first sync, where the network's password wins.",
 
-  'joinCodeStep.hint': 'Other devices need it to join this network. Anyone who has it can join, so keep it private. Admins can see it again in the Network tab.',
+  'joinCodeStep.hint': 'Other devices need it to join this network. Anyone who has it can join, so keep it private. Admins can see it again under Settings → Network.',
   'joinCodeStep.hidden': 'Join Code hidden',
 
   'folder.label': 'Clone Hero songs folder',

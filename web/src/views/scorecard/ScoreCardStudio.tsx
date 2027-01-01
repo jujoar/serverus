@@ -11,9 +11,9 @@ import ExportButtons from './ExportButtons'
 import ScorePicker from './ScorePicker'
 
 /** Makes a shareable picture of a score on a song. */
-export default function ScoreCardStudio({ song, score, onClose }: { song: Song; score?: SongScore; onClose: () => void }) {
+export default function ScoreCardStudio({ song, score, players, onClose }: { song: Song; score?: SongScore; players?: SongScore[]; onClose: () => void }) {
   const ref = useModal()
-  const card = useScoreCard(song, score)
+  const card = useScoreCard(song, score, players)
   const { canvas, file } = useCardImage(card.data, card.art, card.prefs.aspect, card.prefs.style)
 
   return (

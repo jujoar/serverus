@@ -5,6 +5,7 @@ import Segmented from '../components/Segmented'
 import GeneratorStatus from '../components/song/GeneratorStatus'
 import { arrowKeys } from '../hooks/arrowKeys'
 import { songKey, stopItem } from '../hooks/player'
+import { usePhone } from '../hooks/usePhone'
 import { usePlayHistory } from '../hooks/usePlayHistory'
 import { useAction } from '../hooks/usePolled'
 import { useStoredFlag } from '../hooks/useStoredFlag'
@@ -26,7 +27,8 @@ export default function RecentView({ isAdmin }: { isAdmin: boolean }) {
   const [notice, setNotice] = useState<{ text: () => string }>()
   const [doomed, setDoomed] = useState<Doomed>()
   const [editing, setEditing] = useState<Song>()
-  const [sharing, setSharing] = useState<{ song: Song; score?: SongScore }>()
+  const [sharing, setSharing] = useState<{ song: Song; score?: SongScore; players?: SongScore[] }>()
+  const phone = usePhone()
 
   function chooseDevice(key: string) {
     setDevice(key)
@@ -82,7 +84,7 @@ export default function RecentView({ isAdmin }: { isAdmin: boolean }) {
         {data?.plays.map((play, i) => (
           <RecentRow
             key={play.id} play={play} showGame={showGame} last={i === 0} isAdmin={isAdmin} busy={busy}
-            onShare={(song) => setSharing({ song, score: play.score })}
+            onShare={phone ? (song) => setSharing({ song, score: play.score, players: play.players }) : undefined}
             onEdit={setEditing}
             onDelete={(song) => void askDelete(song).then(setDoomed)}
           />
@@ -91,7 +93,7 @@ export default function RecentView({ isAdmin }: { isAdmin: boolean }) {
       {data && data.total > data.plays.length && (
         <button type="button" className="btn-secondary self-center" data-focusable onClick={() => setLimit(limit + STEP)}>{t('search.loadMore')}</button>
       )}
-      {sharing && <ScoreCardStudio song={sharing.song} score={sharing.score} onClose={() => setSharing(undefined)} />}
+      {sharing && <ScoreCardStudio {...sharing} onClose={() => setSharing(undefined)} />}
       {editing && <SongEditor songId={editing.id} title={editing.title} onClose={() => setEditing(undefined)} onSaved={refresh} />}
       {doomed && <DeleteSongDialog doomed={doomed} busy={busy} onCancel={() => setDoomed(undefined)} onConfirm={() => void remove(doomed)} />}
     </section>

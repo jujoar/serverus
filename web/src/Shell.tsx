@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { api, errorText, type Song, type User } from './api'
 import AccountMenu from './components/AccountMenu'
 import Brand from './components/Brand'
@@ -18,10 +18,11 @@ import { stop } from './hooks/player'
 import { launchable, useLauncher } from './hooks/useLauncher'
 import { useMeshStatus } from './hooks/useMeshStatus'
 import { useNotifications } from './hooks/useNotifications'
+import { useShellNav, type Tab } from './hooks/useShellNav'
 import { useUpdate } from './hooks/useUpdate'
 import { t } from './i18n'
 import RestartBanner from './RestartBanner'
-import AdminView, { type AdminSection } from './views/AdminView'
+import AdminView from './views/AdminView'
 import DownloadsView from './views/DownloadsView'
 import LibraryView from './views/LibraryView'
 import NetworkView from './views/NetworkView'
@@ -31,9 +32,6 @@ import AddToSetlistDialog from './views/setlists/AddToSetlistDialog'
 import SettingsView from './views/SettingsView'
 import SetlistsView from './views/SetlistsView'
 
-const TABS = ['Library', 'Setlists', 'Search', 'Downloads', 'Recent', 'Network', 'Admin'] as const
-type Tab = (typeof TABS)[number]
-
 interface Props {
   user: User
   restartRequired?: boolean
@@ -41,72 +39,40 @@ interface Props {
 }
 
 export default function Shell({ user, restartRequired, onLogout }: Props) {
-  const [tab, setTab] = useState<Tab>('Library')
-  const [adminSection, setAdminSection] = useState<AdminSection>('songs')
   const [error, setError] = useState('')
   const [connecting, setConnecting] = useState(false)
-  // Settings covers the current tab, which stays mounted to go back to.
-  const [settings, setSettings] = useState(false)
-  const gear = useRef<HTMLButtonElement>(null)
-  const scrolled = useRef(0)
   const isAdmin = user.role === 'admin'
   // Admins add songs to setlists wherever songs are listed, except on a mirror.
   const [writable, setWritable] = useState(false)
   const [adding, setAdding] = useState<Song>()
+  const inbox = useNotifications()
+  const pending: Partial<Record<Tab, number>> = { Admin: inbox.pendingTabs.admin }
+  // Network has no tab of its own: the gear and its section say what waits there.
+  const networkPending = inbox.pendingTabs.network
+
+  const {
+    tabs, current, showTab, openLink, listing,
+    settings, section, setSection, openSettings, closeSettings, gear,
+    adminSection, setAdminSection,
+  } = useShellNav(isAdmin, networkPending)
   useEffect(() => {
     if (isAdmin) api.configStatus().then((s) => setWritable(!s.read_only), () => {})
-  }, [isAdmin, tab])
-  const inbox = useNotifications()
-  const pending: Partial<Record<Tab, number>> = { Network: inbox.pendingTabs.network, Admin: inbox.pendingTabs.admin }
+  }, [isAdmin, current, settings])
 
-  const tabs = TABS.filter((name) => isAdmin || name !== 'Admin')
   // Admins need it on every tab, for the bulk delete brake.
-  const mesh = useMeshStatus(isAdmin || tab === 'Network')
+  const mesh = useMeshStatus(isAdmin || (settings && section === 'network'))
   const updates = useUpdate(isAdmin)
   const launcher = useLauncher(isAdmin)
   const [launching, setLaunching] = useState(false)
   const games = launchable(launcher.data)
   const updateReady = !!updates.status?.available
-  const settingsLabel = t(updateReady ? 'header.settingsUpdate' : 'header.settings')
+  const settingsName = t(updateReady ? 'header.settingsUpdate' : 'header.settings')
+  const settingsLabel = networkPending > 0 ? `${settingsName}. ${t('common.actionNeeded')}` : settingsName
 
   // Nothing plays or uploads on after signing out, however that happened.
   useEffect(() => stop, [])
   useEffect(() => resetImports, [])
   useEffect(() => resetGenerator, [])
-
-  function showTab(name: Tab) {
-    // Its controls belong to the view that started it.
-    if (name !== tab || settings) stop()
-    setTab(name)
-    setSettings(false)
-  }
-
-  function openSettings() {
-    if (!settings) {
-      scrolled.current = window.scrollY
-      stop()
-    }
-    setSettings(true)
-    window.scrollTo(0, 0)
-  }
-
-  function closeSettings() {
-    setSettings(false)
-    // Once the tab is visible again.
-    requestAnimationFrame(() => {
-      gear.current?.focus({ preventScroll: true })
-      window.scrollTo(0, scrolled.current)
-    })
-  }
-
-  // linkTab is a tab name, optionally with an Admin sub-tab: "admin:access".
-  function openLink(linkTab: string) {
-    const [name, section] = linkTab.split(':')
-    const target = tabs.find((t) => t.toLowerCase() === name)
-    if (!target) return
-    showTab(target)
-    if (section === 'songs' || section === 'access') setAdminSection(section)
-  }
 
   async function logout() {
     try {
@@ -129,11 +95,15 @@ export default function Shell({ user, restartRequired, onLogout }: Props) {
         </button>
         <NotificationBell inbox={inbox} onNavigate={openLink} />
         <LaunchControl launcher={launcher} open={launching} onOpen={() => setLaunching(true)} onClose={() => setLaunching(false)} />
-        <button ref={gear} type="button" className="icon-btn aria-[current=page]:border-accent aria-[current=page]:text-accent aria-[current=page]:shadow-[inset_0_-3px_0_var(--accent-primary)]" data-focusable aria-label={settingsLabel} title={settingsLabel} aria-current={settings ? 'page' : undefined} onClick={openSettings}>
+        <button ref={gear} type="button" className="icon-btn aria-[current=page]:border-accent aria-[current=page]:text-accent aria-[current=page]:shadow-[inset_0_-3px_0_var(--accent-primary)]" data-focusable aria-label={settingsLabel} title={settingsLabel} aria-current={settings ? 'page' : undefined} data-settings onClick={() => openSettings()}>
           <Icon name="settings" />
-          {updateReady && <span data-update-dot className="absolute top-1.5 right-1.5 size-2 rounded-full bg-accent" aria-hidden />}
+          {networkPending > 0 ? (
+            <span data-network-dot className="alert-dot" aria-hidden />
+          ) : (
+            updateReady && <span data-update-dot className="absolute top-1.5 right-1.5 size-2 rounded-full bg-accent" aria-hidden />
+          )}
         </button>
-        <AccountMenu user={user} onPhone={() => setConnecting(true)} onGames={games.length ? () => setLaunching(true) : undefined} gameRunning={games.some((g) => g.running)} onSettings={openSettings} onSignOut={() => void logout()} />
+        <AccountMenu user={user} onPhone={() => setConnecting(true)} onGames={games.length ? () => setLaunching(true) : undefined} gameRunning={games.some((g) => g.running)} onSettings={() => openSettings()} onSignOut={() => void logout()} />
       </header>
       {connecting && <ConnectModal onClose={() => setConnecting(false)} />}
 
@@ -144,11 +114,11 @@ export default function Shell({ user, restartRequired, onLogout }: Props) {
             className="relative flex min-h-14 min-w-0 flex-auto cursor-pointer flex-col items-center justify-center gap-1 rounded-md text-[0.625rem] font-semibold text-secondary [--cutout:var(--bg-canvas)] hover:bg-surface hover:text-fg aria-[current=page]:bg-surface-hover aria-[current=page]:text-fg aria-[current=page]:shadow-[inset_0_-3px_0_var(--accent-primary)] aria-[current=page]:[--cutout:var(--bg-elevated)] sm:min-h-12 sm:flex-1 sm:text-sm"
             data-focusable
             // Marked apart from aria-current, so that LB/RB also work from Settings.
-            data-tab={tab === name ? 'current' : ''}
-            aria-current={!settings && tab === name ? 'page' : undefined}
+            data-tab={current === name ? 'current' : ''}
+            aria-current={!settings && current === name ? 'page' : undefined}
             onClick={() => showTab(name)}
           >
-            <Icon name={name} className={`size-5 ${!settings && tab === name ? 'text-accent' : ''}`} />
+            <Icon name={name} className={`size-5 ${!settings && current === name ? 'text-accent' : ''}`} />
             {/* breaks anywhere rather than spilling over its neighbor */}
             <span className="max-w-full text-center leading-tight break-words">{t(`tabs.${name}`)}</span>
             {(pending[name] ?? 0) > 0 && (
@@ -164,25 +134,32 @@ export default function Shell({ user, restartRequired, onLogout }: Props) {
       {/* Before the content, so that Tab reaches it without crossing the page. */}
       <PlayerBar />
       {isAdmin && <ImportToasts />}
-      <DropTarget active={isAdmin && !settings && (tab === 'Library' || tab === 'Downloads')} />
+      <DropTarget active={isAdmin && !settings && (current === 'Library' || current === 'Downloads')} />
 
       <AddToSetlist.Provider value={isAdmin && writable ? setAdding : null}>
       <main id="content" tabIndex={-1} className="flex flex-col gap-3 p-4 pb-28 sm:pb-4">
         {restartRequired && <RestartBanner />}
         <ErrorBanner message={error} onDismiss={() => setError('')} />
         {isAdmin && <BulkDeleteBanner batches={mesh.data?.pending_bulk_deletes ?? []} refresh={mesh.refresh} />}
-        {settings && <SettingsView user={user} updates={updates} launcher={launcher} onBack={closeSettings} onSignOut={() => void logout()} />}
+        {settings && (
+          <SettingsView
+            user={user} updates={updates} launcher={launcher} section={section} onSection={setSection} networkPending={networkPending}
+            network={<NetworkView isAdmin={isAdmin} status={mesh.data} statusError={mesh.error} refreshStatus={mesh.refresh} pendingJoins={networkPending} refreshInbox={inbox.refresh} />}
+            onBack={closeSettings} onSignOut={() => void logout()}
+          />
+        )}
         <div hidden={settings} className="flex flex-col gap-3">
-          {tab === 'Library' && <LibraryView isAdmin={isAdmin} />}
-          {tab === 'Setlists' && <SetlistsView />}
+          {current === 'Library' && <LibraryView key={listing} isAdmin={isAdmin} />}
+          {current === 'Setlists' && <SetlistsView key={listing} />}
           {/* stays mounted so that results survive a tab switch */}
-          <div hidden={tab !== 'Search'}>
-            <SearchView isAdmin={isAdmin} visible={tab === 'Search' && !settings} />
-          </div>
-          {tab === 'Downloads' && <DownloadsView isAdmin={isAdmin} />}
-          {tab === 'Recent' && <RecentView isAdmin={isAdmin} />}
-          {tab === 'Network' && <NetworkView isAdmin={isAdmin} status={mesh.data} statusError={mesh.error} refreshStatus={mesh.refresh} pendingJoins={inbox.pendingTabs.network} refreshInbox={inbox.refresh} />}
-          {tab === 'Admin' && isAdmin && (
+          {tabs.includes('Search') && (
+            <div hidden={current !== 'Search'}>
+              <SearchView isAdmin={isAdmin} visible={current === 'Search' && !settings} />
+            </div>
+          )}
+          {current === 'Downloads' && <DownloadsView isAdmin={isAdmin} />}
+          {current === 'Recent' && <RecentView isAdmin={isAdmin} />}
+          {current === 'Admin' && isAdmin && (
             <AdminView user={user} section={adminSection} onSection={setAdminSection} adminSongsPending={inbox.pendingTabs.admin_songs} adminAccessPending={inbox.pendingTabs.admin_access} refreshInbox={inbox.refresh} />
           )}
         </div>

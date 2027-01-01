@@ -28,6 +28,8 @@ func (r row) run() scores.Score {
 		SourceGame: scores.YARG, Instrument: "other", InstrumentID: int(r.instrument), Score: int(r.score),
 		FullCombo: r.fc, Speed: speed(r.speed), Stars: int(max(min(r.stars, 5), 0)), StarTier: starTiers[r.stars],
 		Percent: r.accuracy(), Player: r.player,
+		NotesHit: count(r.hit), NotesMissed: count(r.missed),
+		BandScore: count(r.bandScore), BandStars: int(max(min(r.bandStars, 5), 0)), BandStarTier: starTiers[r.bandStars],
 	}
 	if name, ok := instruments[r.instrument]; ok {
 		out.Instrument = name
@@ -37,6 +39,9 @@ func (r row) run() scores.Score {
 	}
 	return out
 }
+
+// count keeps a stored number within what a chart or a score can reach.
+func count(n int64) int { return int(max(min(n, math.MaxInt32), 0)) }
 
 // accuracy is the share of notes hit, 0 to 100, rounded down so that only a run
 // with none missed reads 100. YARG stores a fraction; older rows have none.

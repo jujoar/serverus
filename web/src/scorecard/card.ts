@@ -14,28 +14,47 @@ export const SIZES: Record<Aspect, { width: number; height: number }> = {
 export const CARD_STYLES = ['studio-teal', 'midnight-stage', 'obsidian-amber', 'light'] as const
 export type CardStyle = (typeof CARD_STYLES)[number]
 
+export type StarTier = SongScore['star_tier']
+
+/** One run; whatever is not to be shown is left out. */
 export interface Stats {
   instrument: string // an instrument.* key, "other" or "" to leave it out
   difficulty: string
   score?: number
   percent?: number
   stars?: number
+  starTier?: StarTier
   speed?: number
   fullCombo: boolean
-  game?: SongScore['source_game'] // of a recorded run; absent for a typed one
-  starTier?: SongScore['star_tier']
+  notesHit?: number // with notesMissed, or neither
+  notesMissed?: number
 }
 
-export interface CardData extends Stats {
+export interface Player extends Stats {
+  name: string // "" leaves it out
+}
+
+export interface Band {
+  score?: number
+  stars?: number
+  starTier?: StarTier
+}
+
+export interface CardData {
   title: string
   artist: string
-  album: string
+  album: string // "" leaves it out
   charter: string // "" leaves it out
-  player: string
-  watermark: boolean
+  cover: boolean
+  /** One is drawn large, several as a stack of smaller cards. */
+  players: Player[]
+  band?: Band // of several players together
+  game?: SongScore['source_game'] // of a recorded run; absent for a typed one
+  showcase: boolean // there is no result: the card shows the song
+  branding: boolean // the game and Serverus at the foot
 }
 
-/** Whether there is anything to boast of, or the card only shows the song. */
+/** Whether there is anything to boast of. */
 export const hasResult = (d: Stats) => d.score !== undefined || d.percent !== undefined || d.stars !== undefined || d.fullCombo
 
 // Characters Windows, macOS or Android refuse in a file name.

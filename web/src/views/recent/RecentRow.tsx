@@ -12,7 +12,7 @@ interface Props {
   showGame: boolean
   isAdmin: boolean
   busy: boolean
-  onShare: (song: Song) => void
+  onShare?: (song: Song) => void // the score card, offered on a phone alone
   onEdit: (song: Song) => void
   onDelete: (song: Song) => void
 }
@@ -38,6 +38,8 @@ export default function RecentRow({ play, showGame, last, isAdmin, busy, onShare
                 {t(`game.${play.source_game}`)}
               </span>
             )}
+            {/* The rows of a game of several differ by who played. */}
+            {play.players && play.score?.player && <span className="font-semibold">{play.score.player} · </span>}
             {play.device_name} · {formatDate(play.played_at)}
           </p>
         </div>
@@ -47,7 +49,7 @@ export default function RecentRow({ play, showGame, last, isAdmin, busy, onShare
         {play.score && <PlayedScore score={play.score} newBest={play.new_best} />}
         {song ? (
           <SongActions
-            song={song} isAdmin={isAdmin} onShare={() => onShare(song)}
+            song={song} isAdmin={isAdmin} onShare={onShare && (() => onShare(song))}
             manage={isAdmin ? { busy, onEdit: () => onEdit(song), onDelete: () => onDelete(song) } : undefined}
           />
         ) : (

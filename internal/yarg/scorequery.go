@@ -141,12 +141,14 @@ func (r row) play(zone *time.Location) (Play, bool) {
 	if len(r.checksum) != 20 || r.ticks <= unixTicks || r.score < 0 || r.score > math.MaxInt32 {
 		return Play{}, false
 	}
+	run := r.run()
+	run.Match = matchKey(r.record, r.ticks, r.checksum)
 	return Play{
 		RecordID: r.record, Ticks: r.ticks, PlayedAt: ticksToTime(r.ticks, zone),
 		SHA1:  strings.ToUpper(hex.EncodeToString(r.checksum)),
 		Title: r.title, Artist: r.artist, Charter: r.charter,
 		PlayerID: r.playerID, BandScore: int(r.bandScore), BandStars: int(r.bandStars),
-		Run: r.run(),
+		Run: run,
 	}, true
 }
 

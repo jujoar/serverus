@@ -22,6 +22,14 @@ export function clip(ctx: CanvasRenderingContext2D, text: string, width: number)
   return `${chars.join('').trimEnd()}…`
 }
 
+/** Sets the font at size, smaller if text does not fit width, and returns it, cut if it still does not. */
+export function fit(ctx: CanvasRenderingContext2D, text: string, width: number, size: number, weight: number) {
+  ctx.font = font(size, weight)
+  const wide = ctx.measureText(text).width
+  if (wide > width) ctx.font = font(Math.max(Math.floor((size * width) / wide), Math.round(size * 0.65)), weight)
+  return clip(ctx, text, width)
+}
+
 /** text on at most max lines. A word wider than a line, as in Japanese, breaks anywhere. */
 export function wrap(ctx: CanvasRenderingContext2D, text: string, width: number, max: number) {
   const lines: string[] = []

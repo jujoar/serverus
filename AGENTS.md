@@ -1,7 +1,7 @@
 # AGENTS.md — Serverus
 
 ## Status
-**v1.5.0 complete and published** (v1.0: Phases 1–4 plus the downcharter from Phase 5; v1.1 to v1.5: see the Future Roadmap). On real hardware, only the Auto-Update from 1.3.0 to 1.5.0 on a ROG Ally has been verified so far; the real-game and other real-hardware checks are still open: see the **v1.5.0 validation checklist** below. Also pending: a manual pass with a real screen reader and a physical Xbox pad, and the "Still to check" items under v1.4.0. Planned work is in the Future Roadmap below; **v1.6.0 — Console & UX Polish** is in progress on `release/v1.6`. Releases follow the Release Checklist below, with notes taken from `CHANGELOG.md`. Build them with `scripts/build.ps1` (which also writes `dist/SHA256SUMS.txt`); icons, installer images, the social preview and Windows metadata come from `scripts/genassets`.
+**v1.5.0 complete and published** (v1.0: Phases 1–4 plus the downcharter from Phase 5; v1.1 to v1.5: see the Future Roadmap). On real hardware, only the Auto-Update from 1.3.0 to 1.5.0 on a ROG Ally has been verified so far; the real-game and other real-hardware checks are still open: see the **v1.5.0 validation checklist** below. Also pending: a manual pass with a real screen reader and a physical Xbox pad, and the "Still to check" items under v1.4.0. Planned work is in the Future Roadmap below; **v1.6.0 — Console & UX Polish** is in progress on `release/v1.6`: Phases 1 and 2 are done, and only Phase 3 is left before the wrap-up. Releases follow the Release Checklist below, with notes taken from `CHANGELOG.md`. Build them with `scripts/build.ps1` (which also writes `dist/SHA256SUMS.txt`); icons, installer images, the social preview and Windows metadata come from `scripts/genassets`.
 
 ## Project Vision
 **Serverus** is a self-hosted, single-binary platform (*source of truth*) to manage, request, and synchronize rhythm game song libraries across multiple devices.
@@ -76,6 +76,11 @@
    - The web UI has no external links or external browser launches anywhere (no external `<a href>`, `target="_blank"` or `window.open`), so that users are never pulled out of the app or the native WebView2 window.
    - Show a reference as static text. Where the user needs the address, add a **Copy link** button (`CopyButton` with `address`, which shows the address to select by hand if the clipboard is refused).
 
+12. **Score Card Is Phone-Only:**
+   - The score card button is on **Recent** rows only, and only on a phone (`web/src/hooks/usePhone.ts`).
+   - Never in the Serverus WebView2 window, nor with the **TV** UI scale. Else a phone by its browser (`userAgentData.mobile`, or an Android Mobile, iPhone or iPod User-Agent, also on its side) or a viewport narrower than 640px.
+   - So desktops and Windows handhelds (854×480 and up) do not offer it. Do not add another entry point.
+
 ---
 
 ## Roadmap
@@ -147,7 +152,7 @@
   - **Import** (admins): `POST /api/games/{gameId}/library/import`, multipart, up to 20 files, with the `X-Serverus-Upload` header so that another site cannot post it. Charts the library already has (same hash) are not added again; the rest are scanned at once and sync like any song. An update waits for a running import. UI: drop files on Library or Downloads, or `Import files`. A browser opens no file dialog for a gamepad press, so the app says to use touch, mouse or keyboard.
   - **Gamepad:** `Y` goes through what floats over the page: player, import notices, stuck batch bar.
 - **Sources (done, v1.3 Phase 2B):** With the Go standard library only.
-  - **RhythmVerse** (`internal/providers/rhythmverse*.go`): optional, live and off by default; `enchor.us` stays primary and always available. Admins switch it on per node in Settings → Search sources (`GET`/`PATCH /api/node/sources`, `rhythmverse_search` in `config.json`, not synced). A disabled source is refused for search, download, batch and request approval.
+  - **RhythmVerse** (`internal/providers/rhythmverse*.go`): optional, live and off by default; `enchor.us` stays primary and always available. Admins switch it on per node in Settings → Account & Sources (`GET`/`PATCH /api/node/sources`, `rhythmverse_search` in `config.json`, not synced). A disabled source is refused for search, download, batch and request approval.
     - **Endpoint:** unofficial, `POST https://rhythmverse.co/api/all/songfiles/search/live` (form fields; 25 per page; text of at least 3 characters). There is no public contract, and the site's `robots.txt` disallows automated crawling: query it only when a user searches, one page at a time, at least 500 ms apart, with a 10 s timeout. **Never crawl it, cache its catalog or ship a snapshot of it.**
     - **Filters:** the text, difficulty, intensity (its rating minus 1), length and year filters are applied to each page after it arrives. Drum type and chart features other than Vocals are not supported: it is then left out with a warning.
     - **Downloads:** `direct_download` needs a host the Phase 2A resolver can fetch, a Clone Hero or Phase Shift chart and a `.zip` or `.sng` file. Anything else (MEGA, MediaFire, folders, `.rb3con`, `.rar`, `.7z`, Rock Band formats) is manual: the card copies the page's address, batch downloads skip it, and it cannot be downloaded or requested. No third-party audio preview: a row plays only the library's own copy.
@@ -248,7 +253,7 @@ Developed on `release/v1.5`. Research (2026-12-31, from upstream sources): neith
   - **Detection:** Clone Hero from the uninstall registry entries, `Program Files` and `LOCALAPPDATA`. YARG from `%APPDATA%\in.yarg.launcher\settings.json` (read-only), following `yarg_channel` (else Stable, then Nightly); `-download-location` is passed whenever that folder is known.
   - **One instance:** a running game is not started again; its window is brought forward if Windows allows it (`internal/process`).
   - **Hotkey** (`internal/window/hotkey*.go`): `RegisterHotKey` on the window's thread, which works without a window or WebView2. One of five two-modifier shortcuts, applied without a restart; a taken one is reported as `hotkey_conflict`. A press shows the native window (fullscreen in that launch mode; also after `--no-browser`), or, when it is in front, minimizes it and goes back to the window it came from. Without WebView2 it only opens the browser fallback. Released by `Host.Close`.
-  - **UI:** a header button with a running dot, shown only with the launcher on and a game found; below 384px it is in the account menu. `Phone / QR` moves there below 416px while the button is shown, and below 368px otherwise (v1.6). Settings → Node & About holds both settings.
+  - **UI:** a header button with a running dot, shown only with the launcher on and a game found; below 384px it is in the account menu. `Phone / QR` moves there below 416px while the button is shown, and below 368px otherwise (v1.6). Settings → Node holds both switches, and the Clone Hero and YARG tabs the program paths (v1.6).
 
 ### v1.6.0 — Console & UX Polish (in progress)
 Developed on `release/v1.6`. The version stays `1.5.0` until the final v1.6.0 wrap-up (Release Checklist); `1.5.x` is kept for hotfixes of real-world bugs only.
@@ -265,19 +270,23 @@ How it works:
 - **Gamepad:** for up and down moves, a control that is alone in its `data-row` counts as wide as the row (`span` in `web/src/hooks/gamepadActions.ts`).
 - **Still to check:** Apply in the real WebView2 window, installed and portable, and a physical Xbox pad.
 
-#### Phase 2: Settings, navigation and Score Card Studio (next)
-1. **Smart Settings tab reorganization**, Clone Hero first, without ten crowded tabs:
-   - **Clone Hero:** `Setlists` folder, `scoredata.bin`, launcher path and status.
-   - **YARG:** channel, playlists folder, `scores.db`, launcher path and status.
-   - **Node:** node identity, `read_only`, startup display mode with Apply and restart, launcher opt-in toggle, global hotkey.
-   - **UI & Appearance:** language, theme, scale, customizable main navigation tabs, controller glyph override.
-   - **Network:** moved out of the main navigation.
-   - **Account & Library** (or a clean merged grouping): Account & Security, Difficulties, Search sources.
-   - **About:** version, Auto-Update / What's New, Credits and full license texts.
-2. **Customizable main navigation tabs (`Settings → UI`):** Move **Network** into Settings and let each user choose which sections stay in the quick-access bar (e.g. hiding **Setlists** if unused), keeping keyboard, phone and gamepad navigation clean. Network's alerts (pending joins, bulk deletes) must stay noticeable once it has no main tab.
-3. **Customizable social / Instagram Stories Score Card Studio (Recent only):** Give Recent runs and the Studio full player and performance data, for multi-player and co-op runs of one YARG `GameRecordId` as well as single-player Clone Hero and YARG runs (player names, score, percentage, notes hit and missed, stars, FC, speed). The user toggles which fields the exported card shows, with a social-friendly Instagram Stories (9:16) layout option.
+#### Phase 2: Settings, navigation and Score Card Studio (done)
+1. **Settings tabs**, in this order (admin only: Clone Hero, YARG, Node):
+   - **Clone Hero:** `Setlists` folder, `scoredata.bin`, `Clone Hero.exe` path and status.
+   - **YARG:** channel and playlists folder, `scores.db`, `YARG.exe` path and status.
+   - **UI:** language, theme, scale and **Quick-access tabs**. The Phase 3 glyph override goes here.
+   - **Node:** node name and `read_only`, launch mode with Apply, launcher switch, global hotkey, delete mode.
+   - **Network:** the former main tab, for everyone, with its admin parts still admin-only.
+   - **Account & Sources** (`Account` for a `user`): password and sign out; for admins also Difficulties and Search sources.
+   - **About:** node summary and version, Credits and license texts; for admins also updates.
+2. **Main bar:** Network left it. Each browser hides any of Library, Setlists, Search, Downloads and Recent (`serverus.hiddenTabs`, not synced), never all of them; `LB`/`RB` cycle only what is listed. Settings and Admin cannot be hidden. A notification that leads to a hidden tab lists it until it is left. While join requests or paused deletions wait, the gear has an alert dot and opens at Network (`web/src/hooks/useNavTabs.ts`).
+3. **Score Card Studio:** the button is on **Recent**, on phones only (Rule 12). Switches choose player names, score, percentage, notes hit and missed, stars and FC, instrument and difficulty, speed, cover with album and charter, and the footer. The 9:16 format is the Instagram Stories layout (1080×1920), with content between y=250 and y=1670; 1:1 and 16:9 remain. Layouts are blocks that shrink to fit (`web/src/scorecard/`).
+   - **Several players:** each YARG run carries `notes_hit`, `notes_missed`, `band_score`, `band_stars` and `match` (one per `GameRecordId`) inside the `score` JSON of `play_history`. `GET .../plays` returns `players` where a game had several, grouped by device and `match`. Recent still has one row per player, which then names them. On the card, several players are a small card each, two to a line.
+   - **Sync:** no new field or migration. v1.4 and v1.5 nodes keep and relay the run as text and ignore the new keys. Rows a v1.5 node published get them when a v1.6 node reads that `scores.db` again; a run with `match` replaces one without, never the reverse.
+   - Clone Hero's `scoredata.bin` counts no notes, so that switch is off for its runs.
+- **Still to check:** a real phone (Instagram upload, iOS and Android downloads), a real multi-player `scores.db`, and a physical Xbox pad.
 
-#### Phase 3: Console-style controller UI (after Phase 2)
+#### Phase 3: Console-style controller UI (next, before the v1.6.0 wrap-up)
 1. **Dedicated bottom controller bar and authentic button glyphs:** A full-width control prompt bar, inspired by Steam Big Picture Mode, with circular colored face-button SVG glyphs and pill shoulder and trigger glyphs (e.g. Xbox green `A`, red `B`, blue `X`, yellow `Y`, `LB`/`RB`/`LT`/`RT`, `☰ Menu`) instead of plain-text hints.
 2. **Auto-detect the controller family:** From `gamepad.id` and vendor patterns, matching glyphs for **Xbox** (`A/B/X/Y`, `LB/RB`, `Menu`), **PlayStation** (`✕/○/□/△`, `L1/R1`, `Options`) or **Nintendo** (`B/A/Y/X`, `L/R`, `+`), with a manual override (`Auto / Xbox / PlayStation / Nintendo`) in `Settings → UI` for XInput wrappers such as Armoury Crate or Steam Input.
 3. **More Menu / Start button actions:** Map `Menu` / `Start` / `Options` / `+` (and `View` / `Select` where helpful) to quick console-like navigation, such as opening Settings or a quick navigation menu from anywhere.

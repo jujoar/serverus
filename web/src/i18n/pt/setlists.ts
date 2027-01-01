@@ -37,7 +37,7 @@ export default {
   'setlists.gameRunning': 'O Clone Hero está aberto no PC do Serverus. Ele lê as setlists ao iniciar: reinicie-o para ver as mudanças.',
   'setlists.noFolder': 'A pasta do Clone Hero não foi encontrada no PC do Serverus, então nenhum arquivo de setlist é gravado lá. As setlists continuam sendo salvas e sincronizadas.',
   'setlists.folderUnwritable': 'Não é possível gravar na pasta de setlists do PC do Serverus.',
-  'setlists.folderSettings': 'Um admin pode definir a pasta em Configurações → Nó e informações.',
+  'setlists.folderSettings': 'Um admin pode definir a pasta em Configurações → Clone Hero.',
   'setlists.readOnly': 'Este nó é somente leitura: as setlists chegam de outros dispositivos.',
   'setlists.import': 'Importar do Clone Hero ({count})',
   'setlists.imported': 'Setlists importadas: {count}.',

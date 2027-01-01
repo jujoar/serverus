@@ -37,7 +37,7 @@ export default {
   'setlists.gameRunning': 'Serverus の PC で Clone Hero が実行中です。セットリストは起動時に読み込まれるため、変更を反映するには再起動してください。',
   'setlists.noFolder': 'Serverus の PC に Clone Hero のフォルダーがないため、セットリストのファイルは書き出されません。セットリストの保存と同期は行われます。',
   'setlists.folderUnwritable': 'Serverus の PC のセットリストフォルダーに書き込めません。',
-  'setlists.folderSettings': '管理者は「設定 → ノードと情報」でフォルダーを指定できます。',
+  'setlists.folderSettings': '管理者は「設定」→「Clone Hero」でフォルダーを指定できます。',
   'setlists.readOnly': 'このノードは読み取り専用です。セットリストはほかのデバイスから届きます。',
   'setlists.import': 'Clone Hero から取り込む（{count}）',
   'setlists.imported': '取り込んだセットリスト: {count}',

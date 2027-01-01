@@ -85,6 +85,12 @@ func (h *History) Best(sha1 string) (runs []scores.Score, games int) {
 	return runs, len(seen)
 }
 
+// matchKey names one game, which every player of it has a row of.
+func matchKey(record, ticks int64, checksum []byte) string {
+	sum := sha256.Sum256(fmt.Appendf(nil, "%d|%d|%x", ticks, record, checksum))
+	return hex.EncodeToString(sum[:8])
+}
+
 // SyncPrefix marks a history row that came from YARG, also after an older node
 // that keeps no source_game has relayed it.
 const SyncPrefix = "yarg-"

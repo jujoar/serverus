@@ -60,7 +60,7 @@ const ja: Record<keyof typeof en, string> = {
   'connectStep.adminOptional': '管理者アカウント（任意）: 今オンラインのピアがない場合のみ必要です。',
   'connectStep.linkNote': '最初の同期でネットワークと連携し、ネットワーク側のパスワードが優先されます。',
 
-  'joinCodeStep.hint': '他の端末がこのネットワークに参加するときに必要です。知っている人は誰でも参加できるので、公開しないでください。管理者は「接続」タブで再確認できます。',
+  'joinCodeStep.hint': '他の端末がこのネットワークに参加するときに必要です。知っている人は誰でも参加できるので、公開しないでください。管理者は「設定」→「接続」で再確認できます。',
   'joinCodeStep.hidden': '参加コードは非表示です',
 
   'folder.label': 'Clone Heroの曲フォルダ',
