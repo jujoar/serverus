@@ -80,7 +80,8 @@ const fr: Record<keyof typeof en, string> = {
   'gamepad.tabBar': 'Barre d’onglets',
   'gamepad.return': 'Revenir',
   'controller.icons': 'Icônes de la manette',
-  'controller.auto': 'Auto ({family})',
+  'controller.auto': 'Auto · {family}',
+  'controller.noPad': 'Aucune manette détectée',
   'controller.iconsHint': 'Auto suit la manette utilisée. Choisissez-en une si Armoury Crate ou Steam Input en indiquent une autre.',
 }
 export default fr

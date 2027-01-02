@@ -70,7 +70,7 @@ Windows 10 or 11, 64-bit.
 | `Serverus.exe` | **Portable.** Put it in its own folder and run it. |
 | `SHA256SUMS.txt` | Checksums of both. |
 
-The installer asks for administrator rights. It installs to `Program Files\Serverus`, adds a Start Menu shortcut and a Windows Firewall rule for **Private** networks, and offers two optional tasks:
+The installer asks for administrator rights. It installs to `Program Files\Serverus`, adds a Start Menu shortcut and a Windows Firewall rule for **Private** and **Public** networks (so Windows does not ask, with a dialog a gamepad cannot answer; on a public Wi-Fi, others there can reach the sign-in page), and offers two optional tasks:
 
 - **Create a desktop shortcut.**
 - **Start Serverus in the background when Windows starts:** only the tray icon appears, with no browser and no window.

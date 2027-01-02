@@ -80,7 +80,8 @@ const pt: Record<keyof typeof en, string> = {
   'gamepad.tabBar': 'Barra de abas',
   'gamepad.return': 'Retornar',
   'controller.icons': 'Ícones do controle',
-  'controller.auto': 'Auto ({family})',
+  'controller.auto': 'Auto · {family}',
+  'controller.noPad': 'Nenhum controle detectado',
   'controller.iconsHint': 'Auto segue o controle em uso. Escolha um se o Armoury Crate ou o Steam Input informarem outro.',
 }
 export default pt

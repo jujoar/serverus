@@ -1,26 +1,76 @@
-/* The controller's button glyphs, and the room their bar takes at the bottom. */
+/* The controller's button glyphs, their bar and the room it takes, and the
+   cards that pick whose buttons are drawn. */
 
-/* The colors printed on the pads, the same in every theme. Each holds its
-   letter at 4.5:1 or better. */
+/* One set for every theme: each holds its white symbol at 4.5:1 or better, and
+   stands out from a dark bar as from a white one. */
 :root {
-  --pad-green: #107c10; --pad-red: #c50f1f; --pad-blue: #0b5cd5; --pad-yellow: #f7b500; --pad-pink: #be185d;
+  --pad-green: #12851e; --pad-red: #dd2633; --pad-blue: #1a6fe0; --pad-yellow: #f7b500; --pad-pink: #d42b77;
+  --pad-neutral: #697386;
   --pad-ink: #ffffff; --pad-ink-dark: #151515;
 }
+:root[data-theme="light"] { --pad-neutral: #36414f; }
+/* Bright keycaps with black symbols, at 7:1 or better. */
+:root[data-theme="high-contrast"] {
+  --pad-green: #00ff66; --pad-red: #ff8a8a; --pad-blue: #66b3ff; --pad-yellow: #ffff00; --pad-pink: #ff8ac7;
+  --pad-neutral: #ffffff;
+  --pad-ink: #000000; --pad-ink-dark: #000000;
+}
 
-.pad-glyph { height: 1.5rem; width: 1.5rem; }
-.pad-body { stroke: var(--text-muted); stroke-width: 1.5; }
+/* --glyph is a button's height, set by what holds it. */
+.pad-glyph { height: var(--glyph, 1.5rem); width: var(--glyph, 1.5rem); }
+.pad-green { --pad-fill: var(--pad-green); }
+.pad-red { --pad-fill: var(--pad-red); }
+.pad-blue { --pad-fill: var(--pad-blue); }
+.pad-pink { --pad-fill: var(--pad-pink); }
+.pad-yellow { --pad-fill: var(--pad-yellow); }
+.pad-neutral, .pad-shoulder { --pad-fill: var(--pad-neutral); }
+.pad-body { fill: var(--pad-fill); }
 .pad-ink { fill: var(--pad-ink); }
 .pad-line { stroke: var(--pad-ink); }
-.pad-green .pad-body { fill: var(--pad-green); }
-.pad-red .pad-body { fill: var(--pad-red); }
-.pad-blue .pad-body { fill: var(--pad-blue); }
-.pad-pink .pad-body { fill: var(--pad-pink); }
-.pad-yellow .pad-body { fill: var(--pad-yellow); }
 .pad-yellow .pad-ink { fill: var(--pad-ink-dark); }
-/* Uncolored buttons and pills take the theme's own text on its own surface. */
-.pad-neutral .pad-body, .pad-pill .pad-body { fill: var(--bg-elevated); }
-.pad-neutral .pad-ink, .pad-pill .pad-ink { fill: var(--text-primary); }
-.pad-neutral .pad-line { stroke: var(--text-primary); }
+/* Yellow alone is too pale to have an edge on white. */
+:root[data-theme="light"] .pad-yellow .pad-body { stroke: #8a6400; stroke-width: 1; }
+.pad-light { stroke: #ffffff; stroke-opacity: 0.35; }
+.pad-shade { stroke: #000000; stroke-opacity: 0.25; }
+
+/* The bar: frosted where the browser can blur, solid elsewhere. */
+.pad-bar {
+  --glyph: 1.625rem;
+  --pad-surface: color-mix(in srgb, var(--bg-elevated) 35%, var(--bg-surface));
+  border: 0;
+  border-top: 1px solid var(--border-strong);
+  background: var(--pad-surface);
+  box-shadow: 0 -0.5rem 1.5rem -0.75rem var(--shadow-overlay);
+}
+@supports (backdrop-filter: blur(1px)) {
+  .pad-bar { background: color-mix(in srgb, var(--pad-surface) 94%, transparent); backdrop-filter: blur(16px) saturate(140%); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .pad-bar { background: var(--pad-surface); backdrop-filter: none; }
+}
+:root[data-theme="high-contrast"] .pad-bar { border-top-width: 2px; background: var(--bg-surface); backdrop-filter: none; }
+/* The narrowest phones: less of the screen, as the prompts take two or three lines. */
+@media (max-width: 25.999rem) { .pad-bar { --glyph: 1.375rem; } }
+/* A hairline between getting around and acting. */
+@media (min-width: 40rem) {
+  .pad-actions { border-left: 1px solid var(--border-strong); padding-left: 1rem; }
+}
+
+/* Settings → UI → Controller icons. */
+.pad-card {
+  position: relative; display: flex; min-width: 0; min-height: 7.5rem; flex-direction: column; align-items: center; justify-content: center; gap: 0.25rem;
+  padding: 1.25rem 0.25rem 0.75rem; cursor: pointer; text-align: center; overflow-wrap: anywhere;
+  border: 2px solid var(--border-subtle); border-radius: 12px; background: color-mix(in srgb, var(--bg-elevated) 45%, var(--bg-surface));
+}
+.pad-card:hover { border-color: var(--border-strong); }
+.pad-card[aria-checked="true"] { border-color: var(--accent-primary); background: color-mix(in srgb, var(--accent-primary) 12%, var(--bg-surface)); }
+.pad-card-preview { display: flex; min-height: 2.25rem; align-items: center; gap: 0.25rem; }
+.pad-card-check {
+  position: absolute; top: 0.375rem; right: 0.375rem; display: grid; width: 1.25rem; height: 1.25rem; place-items: center;
+  border-radius: 9999px; background: var(--accent-primary); color: var(--text-on-accent);
+}
+/* Four glyphs across half of the narrowest phone. */
+@media (max-width: 25.999rem) { .pad-card-preview { --glyph: 1.375rem; gap: 0.125rem; } }
 
 /* --controller-bar is the bar's measured height, set while it shows. */
 :root:has([data-controller-bar]) { scroll-padding-bottom: var(--controller-bar, 0px); }

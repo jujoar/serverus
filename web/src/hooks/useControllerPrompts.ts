@@ -22,18 +22,20 @@ function menuPrompt(): Prompt | null {
   return tab ? { buttons, label: 'gamepad.backTo', tab } : { buttons, label: 'gamepad.back' }
 }
 
+const shown = (prompts: (Prompt | null)[]) => prompts.filter((p) => p !== null)
+
 function read() {
   const view = tabBarTarget()
   const layer = layerTarget()
   const doomed = quickDeleteTarget()
   const select = activateTarget()
   const out = backTarget()
-  const left: (Prompt | null)[] = [
-    menuPrompt(),
+  const system = [menuPrompt()]
+  const nav: (Prompt | null)[] = [
     canSwitchTabs() ? { buttons: [BUTTON.lb, BUTTON.rb], label: 'gamepad.tabs' } : null,
     view ? { buttons: [BUTTON.view], label: view === 'return' ? 'gamepad.return' : 'gamepad.tabBar' } : null,
   ]
-  const right: (Prompt | null)[] = [
+  const actions: (Prompt | null)[] = [
     layer ? { buttons: [BUTTON.y], label: LAYER_LABELS[layer] } : null,
     doomed && doomed.getAttribute('aria-disabled') !== 'true'
       ? { buttons: [BUTTON.x], label: doomed.dataset.quickDelete === 'remove' ? 'action.remove' : 'gamepad.delete' }
@@ -41,12 +43,12 @@ function read() {
     select ? { buttons: [BUTTON.a], label: select === 'change' ? 'gamepad.change' : 'gamepad.select' } : null,
     out ? { buttons: [BUTTON.b], label: out === 'close' ? 'gamepad.close' : 'gamepad.back' } : null,
   ]
-  return { left: left.filter((p) => p !== null), right: right.filter((p) => p !== null) }
+  return { system: shown(system), nav: shown(nav), actions: shown(actions) }
 }
 
 /** The prompts, read again as the focus moves and the page changes. */
 export function useControllerPrompts() {
-  const [prompts, setPrompts] = useState<ReturnType<typeof read>>({ left: [], right: [] })
+  const [prompts, setPrompts] = useState<ReturnType<typeof read>>({ system: [], nav: [], actions: [] })
 
   useEffect(() => {
     let timer: number | undefined

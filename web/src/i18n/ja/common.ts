@@ -80,7 +80,8 @@ const ja: Record<keyof typeof en, string> = {
   'gamepad.tabBar': 'タブバー',
   'gamepad.return': '元の位置へ',
   'controller.icons': 'コントローラーのアイコン',
-  'controller.auto': '自動（{family}）',
+  'controller.auto': '自動 · {family}',
+  'controller.noPad': 'コントローラーが検出されていません',
   'controller.iconsHint': '自動は使用中のコントローラーに合わせます。Armoury Crate や Steam Input が別の種類を報告する場合は、ここで選んでください。',
 }
 export default ja

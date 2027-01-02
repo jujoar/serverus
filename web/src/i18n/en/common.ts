@@ -80,6 +80,7 @@ export default {
   'gamepad.tabBar': 'Tab bar',
   'gamepad.return': 'Return',
   'controller.icons': 'Controller icons',
-  'controller.auto': 'Auto ({family})',
+  'controller.auto': 'Auto · {family}',
+  'controller.noPad': 'No controller detected',
   'controller.iconsHint': 'Auto follows the controller in use. Pick one if Armoury Crate or Steam Input reports another.',
 }
