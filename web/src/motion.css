@@ -1,0 +1,32 @@
+/* Small movements, only where the system allows them: transform, opacity, colors
+   and shadows, for 200 ms at most. Those that need script are in hooks/motion.ts. */
+
+@media (prefers-reduced-motion: no-preference) {
+  :root { --ease: cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+  button, input, [role="option"] {
+    transition: transform 120ms var(--ease), opacity 160ms var(--ease), background-color 120ms var(--ease), border-color 120ms var(--ease), box-shadow 120ms var(--ease);
+  }
+  :is(button, [role="option"]):active:not(:disabled, [aria-disabled="true"]) { transform: scale(0.98); }
+
+  /* Starts again whenever a hidden view is shown. */
+  .view-enter { animation: view-enter 180ms var(--ease) backwards; }
+
+  dialog:is(.modal, .popover)[open] { animation: dialog-enter 160ms var(--ease); }
+  dialog[open]::backdrop { animation: fade-enter 160ms var(--ease); }
+  dialog:is(.modal, .popover)[open][data-closing] { animation: dialog-enter 120ms var(--ease) reverse forwards; }
+  dialog[open][data-closing]::backdrop { animation: fade-enter 120ms var(--ease) reverse forwards; }
+
+  /* Only the closing state has a transition, so that opening cancels one still
+     pending: a list whose display is mid-change cannot take the focus. */
+  .dropdown-list { animation: dialog-enter 140ms var(--ease); }
+  .dropdown-list[hidden] {
+    opacity: 0; transform: scale(0.96);
+    transition: opacity 140ms var(--ease), transform 140ms var(--ease), display 140ms allow-discrete;
+  }
+  .dropdown-chevron { transition: transform 160ms var(--ease); }
+}
+
+@keyframes view-enter { from { opacity: 0; transform: translateY(6px); } }
+@keyframes dialog-enter { from { opacity: 0; transform: scale(0.96); } }
+@keyframes fade-enter { from { opacity: 0; } }

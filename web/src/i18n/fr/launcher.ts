@@ -17,7 +17,7 @@ export default {
   'launcher.enable': 'Lanceur de jeux',
   'launcher.enableHint': 'Permet aux administrateurs de lancer des jeux sur ce PC depuis Serverus, y compris depuis un autre appareil. Les autres utilisateurs ne le voient pas et ne peuvent jamais lancer un programme.',
   'launcher.detected': 'Trouvé : {path}',
-  'launcher.notDetected': '{file} est introuvable sur ce PC. Saisissez son chemin ci-dessous.',
+  'launcher.notDetected': '{file} est introuvable sur ce PC. Lancez le jeu une fois pendant que Serverus tourne, ou indiquez son chemin ci-dessous.',
   'launcher.path': 'Chemin de {file}',
   'launcher.savePath': 'Enregistrer le chemin de {game}',
   'launcher.useDetected': 'Utiliser le détecté',
@@ -25,6 +25,9 @@ export default {
   'launcher.saved': 'Réglages du lanceur enregistrés.',
   'launcher.program': 'Programme du jeu',
   'launcher.offHint': 'Le lanceur de jeux est désactivé. Activez-le dans Réglages → Nœud.',
+  'launcher.rescan': 'Détecter à nouveau',
+  'launcher.rescanFor': 'Détecter {game} à nouveau',
+  'launcher.rescanned': 'Détection terminée.',
 
   'hotkey.title': 'Raccourci global',
   'hotkey.combo': 'Combinaison de touches',

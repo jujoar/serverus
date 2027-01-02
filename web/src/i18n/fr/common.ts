@@ -79,6 +79,8 @@ const fr: Record<keyof typeof en, string> = {
   'gamepad.backTo': 'Retour à {tab}',
   'gamepad.tabBar': 'Barre d’onglets',
   'gamepad.return': 'Revenir',
+  'gamepad.categories': 'Catégories',
+  'gamepad.closeSettings': 'Fermer les réglages',
   'controller.icons': 'Icônes de la manette',
   'controller.auto': 'Auto · {family}',
   'controller.noPad': 'Aucune manette détectée',

@@ -1,17 +1,22 @@
 import { useRef } from 'react'
 import { usePadStatus } from '../../hooks/padStatus'
 import { useBottomBar } from '../../hooks/useBottomBar'
-import { useControllerFamily } from '../../hooks/useControllerIcons'
+import { useControllerFamily, usePreviewedIcons } from '../../hooks/useControllerIcons'
 import { useControllerPrompts, type Prompt } from '../../hooks/useControllerPrompts'
 import { useGamepad } from '../../hooks/useGamepad'
+import { fadeIn, useSlideIn } from '../../hooks/motion'
 import { t } from '../../i18n'
 import ControllerGlyph from './ControllerGlyph'
 
-/** Runs the gamepad, and shows what its buttons do while it is in use. */
+/**
+ * Runs the gamepad, and shows what its buttons do while it is in use, or while
+ * Settings previews whose buttons to draw.
+ */
 export default function ControllerBar() {
   useGamepad()
   const { connected, active } = usePadStatus()
-  return connected && active ? <Bar /> : null
+  const previewing = usePreviewedIcons() !== undefined
+  return (connected && active) || previewing ? <Bar /> : null
 }
 
 // Across the whole bottom edge: Menu alone on the left; on the right, getting
@@ -19,13 +24,14 @@ export default function ControllerBar() {
 function Bar() {
   const ref = useRef<HTMLDivElement>(null)
   useBottomBar(ref)
+  useSlideIn(ref)
   const family = useControllerFamily()
   const { system, nav, actions } = useControllerPrompts()
 
   const list = (group: string, prompts: Prompt[], className: string) => prompts.length > 0 && (
     <ul data-group={group} className={`flex flex-wrap items-center gap-x-3 gap-y-1 sm:gap-x-4 ${className}`}>
       {prompts.map(({ buttons, label, tab }) => (
-        <li key={buttons[0]} className="flex items-center gap-1.5 whitespace-nowrap sm:min-h-8">
+        <li key={buttons[0]} ref={fadeIn} className="flex items-center gap-1.5 whitespace-nowrap sm:min-h-8">
           <span className="flex gap-0.5">
             {buttons.map((button) => <ControllerGlyph key={button} family={family} button={button} />)}
           </span>

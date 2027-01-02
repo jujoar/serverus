@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { User } from '../api'
 import { useModal } from '../hooks/useModal'
 import { useNodeInfo } from '../hooks/useNodeInfo'
+import { dismiss } from '../hooks/motion'
 import { t, tValue } from '../i18n'
 import Icon from './Icon'
 import ModalHeader from './ModalHeader'
@@ -37,7 +38,7 @@ function Menu({ user, onPhone, onGames, gameRunning, onSettings, onSignOut, onCl
   const close = () => ref.current?.close()
 
   return (
-    <dialog ref={ref} id="account-menu" className="popover" aria-modal="true" aria-label={t('header.accountMenu')} onClose={onClose} onClick={(e) => e.target === e.currentTarget && close()}>
+    <dialog ref={ref} id="account-menu" className="popover" aria-modal="true" aria-label={t('header.accountMenu')} onClose={onClose} onClick={(e) => e.target === e.currentTarget && dismiss(e.currentTarget)}>
       <div className="border-b border-line p-3">
         <ModalHeader id="menu-title" title={user.username} onClose={close}>
           <span className={`badge ${user.role === 'admin' ? 'border-accent/50 text-accent' : ''}`}>{tValue('role', user.role)}</span>

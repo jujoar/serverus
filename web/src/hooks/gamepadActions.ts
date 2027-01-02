@@ -1,34 +1,28 @@
 // DOM actions behind the gamepad buttons.
-import { focus, openDialog, stops } from './focus'
+import { focus, openDialog, openPopup, stops } from './focus'
+import { LAYERS, nearest } from './gamepadNearest'
+import { category, enterPanel, inPanel, inRail, movePane } from './gamepadPanes'
+import { dismiss, press } from './motion'
 
 const focused = () => (document.activeElement instanceof HTMLElement ? document.activeElement : null)
-
-// What floats over the page: the player, the import notices, and the batch bar
-// once it has stuck to the top.
-const LAYERS = '[data-player], [data-toasts], [data-sticky]'
-
-function layerOf(el: Element) {
-  const layer = el.closest<HTMLElement>(LAYERS)
-  if (!layer?.matches('[data-sticky]')) return layer
-  return layer.getBoundingClientRect().top <= (parseFloat(getComputedStyle(layer).top) || 0) + 1 ? layer : null
-}
 
 // The text field B left, so that the D-pad goes on from there.
 let left: HTMLElement | undefined
 
-// How far apart the spans a..b and c..d are; 0 if they overlap.
-const gap = (a: number, b: number, c: number, d: number) => Math.max(0, c - b, a - d)
+// What has the focus, or had it before B let go of a text field.
+const standing = () => (focused() === document.body && left?.isConnected ? left : focused())
 
-// How wide a control counts for a move up or down: as its whole row if it is
-// alone there, so that a cover at the left end of one row and a button at the
-// right end of the next are still one below the other.
-function span(el: Element) {
-  const row = el.closest('[data-row]')
-  return (row && stops(row).length === 1 ? row : el).getBoundingClientRect()
+// Up and down an open list, which the D-pad does not leave.
+function moveInPopup(popup: HTMLElement, dy: number) {
+  const options = [...popup.querySelectorAll<HTMLElement>('[role="option"]')]
+  const at = options.indexOf(focused()!)
+  if (dy) focus(options[Math.max(0, Math.min(options.length - 1, at + dy))])
 }
 
 /** Moves focus to the closest element in the direction (dx, dy). */
 export function move(dx: number, dy: number) {
+  const popup = openPopup()
+  if (popup) return moveInPopup(popup, dy)
   const slider = focused()
   if (dx && slider instanceof HTMLInputElement && slider.type === 'range') {
     if (dx > 0) slider.stepUp()
@@ -38,44 +32,13 @@ export function move(dx: number, dy: number) {
   }
   const dialog = openDialog()
   const items = stops(dialog ?? document)
-  const current = focused() === document.body && left?.isConnected ? left : focused()
+  const current = standing()
   // From nowhere, or behind a dialog, start at the top.
   if (!current || current === document.body || (dialog && !dialog.contains(current))) return focus(items[0])
   // The page's content as a whole, after the skip link: enter it at its top.
   if (current.tagName === 'MAIN') return focus(items.find((el) => current.contains(el)))
-  const from = current.getBoundingClientRect()
-  const wide = dy ? span(current) : from
-  // A bar fixed to the bottom is the last stop on the way down, not a shortcut.
-  const nav = document.querySelector('nav')
-  const fixedNav = dy > 0 && nav && !nav.contains(current) && getComputedStyle(nav).position === 'fixed'
-  const inLayer = layerOf(current)
-  let best: HTMLElement | undefined
-  let bestScore = Infinity
-  for (const el of items) {
-    if (el === current) continue
-    const to = el.getBoundingClientRect()
-    // The spans along the way (a, b) and across it (c, d).
-    const [a0, a1, b0, b1, c0, c1, d0, d1] = dy
-      ? [from.top, from.bottom, to.top, to.bottom, wide.left, wide.right, span(el).left, span(el).right]
-      : [from.left, from.right, to.left, to.right, from.top, from.bottom, to.top, to.bottom]
-    const ahead = ((b0 + b1 - a0 - a1) / 2) * (dx + dy)
-    if (ahead <= 1) continue
-    // A neighbor a few pixels lower is not below: the two must mostly clear each
-    // other, unless one holds the other, as a row does its button.
-    const overlap = Math.min(a1, b1) - Math.max(a0, b0)
-    if (overlap > Math.min(a1 - a0, b1 - b0) / 2 && !current.contains(el) && !el.contains(current)) continue
-    // Measured edge to edge, so that a wide row and a button at its end are as
-    // close as they look. The centers only break ties.
-    const tie = (ahead + Math.abs(d0 + d1 - c0 - c1) / 2) / 1000
-    // A layer floats over the page, so distance says nothing across its edge: it
-    // is entered or left only when nothing on this side lies that way.
-    const floating = layerOf(el) !== inLayer
-    // Beside, in a layer, is on the same row: the volume below is not beside Pause.
-    if (inLayer && !floating && dx && gap(c0, c1, d0, d1) > 0) continue
-    const score = gap(a0, a1, b0, b1) + gap(c0, c1, d0, d1) * 2 + tie + (fixedNav && nav.contains(el) ? 1e6 : 0) + (floating ? 5e5 : 0)
-    if (score < bestScore) [best, bestScore] = [el, score]
-  }
-  focus(best)
+  if (!dialog && movePane(current, dx, dy)) return
+  focus(nearest(current, items, dx, dy))
 }
 
 export function activate() {
@@ -86,20 +49,34 @@ export function activate() {
     el.dispatchEvent(new Event('change', { bubbles: true }))
     return
   }
-  el?.click()
+  if (!el || el === document.body) return
+  press(el)
+  el.click()
+  // A category chosen in Settings is gone into.
+  if (inRail(el) && el.matches('[aria-pressed]')) enterPanel()
 }
 
 const backButton = () => document.querySelector<HTMLButtonElement>('[data-back]')
 
 export function back() {
+  // An open list first: its Escape goes back to the saved choice.
+  const popup = openPopup()
+  if (popup) return void popup.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
   const dialog = openDialog()
-  if (dialog) return dialog.close()
+  if (dialog) return dismiss(dialog)
+  // From the panel of Settings to its categories, also out of a text field.
+  const at = standing()
+  if (at && inPanel(at)) {
+    left = undefined
+    return focus(category())
+  }
   const el = focused()
   // Dismisses an on-screen keyboard.
   if (el?.matches('input, textarea')) {
     left = el
     return el.blur()
   }
+  left = undefined
   // A view opened over the tabs, such as Settings.
   backButton()?.click()
 }
@@ -111,17 +88,22 @@ export function activateTarget() {
   if (!el || el.matches(':disabled, [aria-disabled="true"]')) return null
   if (el instanceof HTMLSelectElement) return 'change'
   // A row, a text field or a slider takes no click.
-  return el.matches('button, a[href], input[type="checkbox"], input[type="radio"], input[type="file"]') ? 'select' : null
+  return el.matches('button, a[href], input[type="checkbox"], input[type="radio"], input[type="file"], [role="option"]') ? 'select' : null
 }
 
 export function backTarget() {
-  if (openDialog()) return 'close'
-  return focused()?.matches('input, textarea') || backButton()?.checkVisibility() ? 'back' : null
+  if (openPopup() || openDialog()) return 'close'
+  const at = standing()
+  if (at && inPanel(at)) return 'categories'
+  if (focused()?.matches('input, textarea')) return 'back'
+  const button = backButton()
+  if (!button?.checkVisibility()) return null
+  return button.matches('[data-close-settings]') ? 'closeSettings' : 'back'
 }
 
 /** The delete or remove button of the focused card. */
 export function quickDeleteTarget() {
-  if (openDialog()) return null
+  if (openPopup() || openDialog()) return null
   return focused()?.closest('li')?.querySelector<HTMLButtonElement>('[data-quick-delete]:not(:disabled)') ?? null
 }
 
@@ -141,7 +123,7 @@ export function leaveLayer() {
 
 // The floating layer Y goes to next, if any, and whether it is the first one.
 function layerStep() {
-  if (openDialog()) return null
+  if (openPopup() || openDialog()) return null
   const layers = [...document.querySelectorAll(LAYERS)].filter((layer) => stops(layer).length)
   const at = layers.findIndex((layer) => layer.contains(focused()))
   if (at < 0 && !layers.length) return null

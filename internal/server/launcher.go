@@ -65,7 +65,8 @@ func (s *server) libraryDirs() []string {
 func (s *server) launchSettings() launcher.Settings {
 	live := s.cfg.Live()
 	return launcher.Settings{CloneHeroPath: live.CloneHeroExe, YARGPath: live.YargExe,
-		YARGChannel: live.YargChannel, InstallDirs: s.installDirs(), LibraryDirs: s.libraryDirs()}
+		YARGChannel: live.YargChannel, InstallDirs: s.installDirs(), LibraryDirs: s.libraryDirs(),
+		CloneHeroSeen: live.CloneHeroSeen, YARGSeen: live.YargSeen}
 }
 
 func (s *server) hotkeyView() hotkeyView {
@@ -94,6 +95,11 @@ func (s *server) hotkeyView() hotkeyView {
 }
 
 func (s *server) launcherView() launcherView {
+	// Looked at first, as a running game says where its program is.
+	running := map[launcher.Game]bool{}
+	for _, g := range launcher.Games {
+		running[g] = s.look(g)
+	}
 	live, settings := s.cfg.Live(), s.launchSettings()
 	v := launcherView{Supported: runtime.GOOS == "windows", Enabled: live.LauncherEnabled, Hotkey: s.hotkeyView()}
 	for _, g := range launcher.Games {
@@ -103,12 +109,13 @@ func (s *server) launcherView() launcherView {
 		}
 		target := s.launcher.Find(g, settings)
 		v.Games = append(v.Games, gameView{ID: g, Name: g.Name(), Exe: g.Exe(), Path: path,
-			Detected: target.Detected, Available: target.Path != "", Running: s.launcher.Running(g), Error: target.Problem})
+			Detected: target.Detected, Available: target.Path != "", Running: running[g], Error: target.Problem})
 	}
 	return v
 }
 
-// getLauncher is for admins, whom alone the paths of this computer are told.
+// getLauncher is for admins, whom alone the paths of this computer are told. It
+// also answers a re-scan: detection is done anew for every view.
 func (s *server) getLauncher(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, s.launcherView())
 }

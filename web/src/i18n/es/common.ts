@@ -79,6 +79,8 @@ const es: Record<keyof typeof en, string> = {
   'gamepad.backTo': 'Volver a {tab}',
   'gamepad.tabBar': 'Barra de pestañas',
   'gamepad.return': 'Regresar',
+  'gamepad.categories': 'Categorías',
+  'gamepad.closeSettings': 'Cerrar ajustes',
   'controller.icons': 'Iconos del mando',
   'controller.auto': 'Auto · {family}',
   'controller.noPad': 'No se detecta ningún mando',

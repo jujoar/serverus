@@ -79,6 +79,8 @@ export default {
   'gamepad.backTo': 'Back to {tab}',
   'gamepad.tabBar': 'Tab bar',
   'gamepad.return': 'Return',
+  'gamepad.categories': 'Categories',
+  'gamepad.closeSettings': 'Close settings',
   'controller.icons': 'Controller icons',
   'controller.auto': 'Auto · {family}',
   'controller.noPad': 'No controller detected',

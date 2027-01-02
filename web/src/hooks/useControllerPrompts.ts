@@ -11,6 +11,7 @@ export interface Prompt {
   tab?: string // the tab named by the label
 }
 
+const BACK_LABELS = { close: 'gamepad.close', back: 'gamepad.back', categories: 'gamepad.categories', closeSettings: 'gamepad.closeSettings' } as const
 const LAYER_LABELS = { player: 'gamepad.player', panels: 'gamepad.panels', return: 'gamepad.return' } as const
 
 function menuPrompt(): Prompt | null {
@@ -41,7 +42,7 @@ function read() {
       ? { buttons: [BUTTON.x], label: doomed.dataset.quickDelete === 'remove' ? 'action.remove' : 'gamepad.delete' }
       : null,
     select ? { buttons: [BUTTON.a], label: select === 'change' ? 'gamepad.change' : 'gamepad.select' } : null,
-    out ? { buttons: [BUTTON.b], label: out === 'close' ? 'gamepad.close' : 'gamepad.back' } : null,
+    out ? { buttons: [BUTTON.b], label: BACK_LABELS[out] } : null,
   ]
   return { system: shown(system), nav: shown(nav), actions: shown(actions) }
 }
@@ -66,7 +67,7 @@ export function useControllerPrompts() {
       timer ??= window.setTimeout(update, 30)
     }
     const observer = new MutationObserver(soon)
-    observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['open', 'hidden', 'disabled', 'aria-disabled', 'data-tab'] })
+    observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['open', 'hidden', 'disabled', 'aria-disabled', 'data-tab', 'data-popup'] })
     document.addEventListener('focusin', soon)
     document.addEventListener('focusout', soon)
     update()

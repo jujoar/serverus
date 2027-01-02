@@ -287,7 +287,7 @@ How it works:
 - **Still to check:** a real phone (Instagram upload, iOS and Android downloads), a real multi-player `scores.db`, and a physical Xbox pad.
 
 #### Phase 3: Console-style controller UI (done)
-With no new dependency; the glyphs are original inline SVG, with no brand logos or icon packs.
+With no new dependency. The glyphs were original inline SVG until v1.6.1, which uses PNG cutouts (below).
 1. **Controller bar** (`web/src/components/controller/`): across the whole bottom edge while a pad is in use. A touch or the mouse hides it, and the next pad press brings it back. Left: only `Menu`; right: `LB`/`RB` and `View`, a hairline, then `Y`, `X`, `A`, `B` (v1.6.1). It lists only what works where the focus is.
 2. **Controller family** (`web/src/gamepad/family.ts`): Xbox, PlayStation or Nintendo from `Gamepad.id` of the pad last used, else Xbox. XInput and Xbox names win over vendor IDs, and "Wireless Controller" means PlayStation only at the start of the name. Settings → UI overrides it per browser (`serverus.controllerIcons`, not synced).
 3. **`Menu` (button 9):** opens Settings from any tab, and closes it again, back to the control that had the focus. Nothing under a dialog.
@@ -304,7 +304,12 @@ Developed on `release/v1.6.1`.
 - **Glyphs and bar:** filled keycaps with one palette for every theme (bright, with black symbols, in High contrast), a frosted bar that is solid in High contrast, and `Settings → UI → Controller icons` as cards with each family's face buttons.
 - **Firewall:** the installer allows `Serverus.exe` inbound on **private and public** profiles; Windows calls new Wi-Fi networks and NordVPN Meshnet's adapter Public, where the private-only rule of 1.0.0 to 1.6.0 left the Windows Security prompt. It first deletes every inbound rule of that exe, including the Block rules of a dismissed prompt, which would win. Uninstalling removes them. Portable copies get no rule: that needs elevation.
 - **Updater:** unchanged. Both modes keep the executable's path, which is what a rule is tied to.
-- **Still to check:** an elevated install and update on the ROG Ally (`netsh advfirewall firewall show rule name=Serverus verbose`), and a physical Xbox pad.
+- **Glyph images:** `web/src/assets/glyphs/{xbox,playstation,nintendo}/<name>.png`, cut from sheets the maintainer supplied. A file replaced under the same name is picked up at the next build; one that is missing shows as text. `web/src/gamepad/buttons.ts` maps button indices to names and tones, and `web/src/controller.css` adapts the tones per theme.
+- **Dropdowns:** Theme and Controller icons share `web/src/components/Dropdown.tsx` (a listbox, not a native select). Hover or focus previews without saving; Escape, B, a click outside or unmounting reverts and closes only the list.
+- **Settings panes** (`web/src/hooks/gamepadPanes.ts`): the D-pad stays in the category rail or in the panel. A or Right enters the panel; B, or Left at the left edge of a row, returns to the category; B on the rail and Menu close Settings.
+- **Game detection** (`internal/launcher`): registry uninstall entries, Start menu and desktop shortcuts, launcher folders, a few fixed folders (no drive is ever walked), beside the songs folders, and the path of a running game, looked for every 15 s and kept as `clone_hero_seen`/`yarg_seen` in `config.json` (per node). **Re-scan** is `POST /api/launcher/scan` (admin).
+- **Animations** (`web/src/motion.css`, `web/src/hooks/motion.ts`): 200 ms at most, and none under `prefers-reduced-motion`. Only Escape, B, a backdrop click and × fade a dialog out; a close made by code is immediate.
+- **Still to check:** an elevated install and update on the ROG Ally (`netsh advfirewall firewall show rule name=Serverus verbose`), game detection with real installs, the real WebView2 window, and physical Xbox, PlayStation and Nintendo pads.
 
 ### v2.0 — Community Catalog & Clone Hero Customization Studio
 - **Spreadsheet-Backed Community Catalog (Zero Go Bloat):** Parse public community spreadsheets covering setlists, performance/music video packs, custom highways (static and animated), venues and fret color profiles. Extract real cell hyperlinks, pack names, notes and credits with pure Go `.xlsx`/HTML parsing, never plain CSV, which strips URLs.

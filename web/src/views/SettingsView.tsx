@@ -59,7 +59,7 @@ export default function SettingsView({ user, updates, launcher, section, onSecti
   useEffect(() => nav.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus({ preventScroll: true }), [])
 
   return (
-    <section className="flex flex-col gap-3" aria-labelledby="settings-title">
+    <section className="view-enter flex flex-col gap-3" aria-labelledby="settings-title">
       <div className="flex items-center gap-3">
         {/* data-back is what the gamepad's B button clicks, data-close-settings its Menu */}
         <button type="button" className="btn-secondary min-h-11 gap-1 pr-4 pl-2" data-focusable data-back data-close-settings onClick={onBack}>
@@ -67,11 +67,12 @@ export default function SettingsView({ user, updates, launcher, section, onSecti
         </button>
         <h2 id="settings-title" className="text-xl font-bold">{t('settings.title')}</h2>
       </div>
+      {/* The two panes of a gamepad: up and down stay in one (hooks/gamepadPanes.ts). */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
-        <div ref={nav} className="sm:w-44 sm:shrink-0" onKeyDown={arrowKeys} data-sections>
+        <div ref={nav} className="sm:w-44 sm:shrink-0" onKeyDown={arrowKeys} data-sections data-pane="rail">
           <Segmented label={t('settings.sections')} options={sections.map((id) => [id, labels[id]] as const)} value={current} onChange={onSection} className="grid-cols-2 break-words sm:grid-cols-1" alerts={{ network: networkPending, about: updates.status?.available ? 1 : 0 }} />
         </div>
-        <div className="flex min-w-0 flex-1 flex-col gap-3" data-section={current}>
+        <div key={current} className="view-enter flex min-w-0 flex-1 flex-col gap-3" data-section={current} data-pane="panel">
           {current === 'clonehero' && (
             <>
               <SetlistsFolder />

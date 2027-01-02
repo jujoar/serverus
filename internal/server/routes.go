@@ -86,6 +86,7 @@ func (s *server) routes() *http.ServeMux {
 	handle("PATCH", "/api/node/yarg", s.RequireAdmin(s.setYarg))
 	handle("GET", "/api/launcher/status", s.RequireAdmin(s.getLauncher))
 	handle("POST", "/api/launcher/launch", s.RequireAdmin(s.launchGame))
+	handle("POST", "/api/launcher/scan", s.RequireAdmin(s.getLauncher))
 	handle("PATCH", "/api/launcher/settings", s.RequireAdmin(s.setLauncher))
 	handle("GET", "/api/node/version", s.RequireAuth(s.nodeVersion))
 	handle("GET", "/api/node/update", s.RequireAdmin(s.withUpdater(s.getUpdate)))

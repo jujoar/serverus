@@ -53,6 +53,9 @@ type Settings struct {
 	YARGChannel   string   // "release", "nightly" or empty for the first installed
 	InstallDirs   []string // Clone Hero's, from the registry
 	LibraryDirs   []string // songs folders, which no program is started from
+	// Where each game was last seen running, for when it is found nowhere else.
+	CloneHeroSeen string
+	YARGSeen      string
 }
 
 // Target is what starting a game would run.
@@ -75,13 +78,16 @@ type Launcher struct {
 	Processes func(exe string) ([]uint32, error)
 	Start     func(path string, args []string) error
 	Focus     func(processIDs []uint32) bool
+	Image     func(processID uint32) (string, error) // the program a process runs; may be nil
+	Drives    func() []string                        // the roots of the fixed drives; may be nil
 
 	mu sync.Mutex // one launch at a time, so that two clicks start one game
 }
 
 // New returns the Launcher of this computer.
 func New() *Launcher {
-	return &Launcher{Env: os.Getenv, Processes: process.IDs, Start: start, Focus: focus}
+	return &Launcher{Env: os.Getenv, Processes: process.IDs, Start: start, Focus: focus,
+		Image: process.Path, Drives: fixedDrives}
 }
 
 // Running reports whether the game is running on this computer.
@@ -94,19 +100,16 @@ func (l *Launcher) Running(g Game) bool {
 // one, is used or nothing is.
 func (l *Launcher) Find(g Game, s Settings) Target {
 	var t Target
-	var override string
+	var override, downloads string
 	switch g {
 	case CloneHero:
 		override = s.CloneHeroPath
-		t.Detected = firstUsable(g, l.cloneHeroPaths(s.InstallDirs), s.LibraryDirs)
+		t.Detected = firstUsable(g, append(l.cloneHeroPaths(s), s.CloneHeroSeen), s.LibraryDirs)
 	case YARG:
 		override = s.YARGPath
-		candidates, downloads := l.yargPaths(s.YARGChannel)
-		t.Detected = firstUsable(g, candidates, s.LibraryDirs)
-		// Without it YARG does not find the songs its launcher installed.
-		if downloads != "" {
-			t.Args = []string{"-download-location", downloads}
-		}
+		candidates, known := l.yargPaths(s)
+		downloads = known
+		t.Detected = firstUsable(g, append(candidates, s.YARGSeen), s.LibraryDirs)
 	default:
 		return t
 	}
@@ -114,6 +117,15 @@ func (l *Launcher) Find(g Game, s Settings) Target {
 		t.Path = t.Detected
 	} else if t.Problem = CheckExe(override, g, s.LibraryDirs); t.Problem == "" {
 		t.Path = override
+	}
+	if g == YARG {
+		if downloads == "" {
+			downloads = installRoot(t.Path)
+		}
+		// Without it YARG does not find the songs its launcher installed.
+		if downloads != "" {
+			t.Args = []string{"-download-location", downloads}
+		}
 	}
 	return t
 }

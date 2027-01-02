@@ -11,6 +11,10 @@ type LaunchSettings struct {
 	// by themselves; empty: the detected ones.
 	CloneHeroExe string `json:"clone_hero_exe,omitempty"`
 	YargExe      string `json:"yarg_exe,omitempty"`
+	// CloneHeroSeen and YargSeen are where a game was last seen running, which
+	// finds a portable copy that is in none of the usual places.
+	CloneHeroSeen string `json:"clone_hero_seen,omitempty"`
+	YargSeen      string `json:"yarg_seen,omitempty"`
 	// HotkeyEnabled registers Hotkey, which shows and hides the window.
 	HotkeyEnabled bool   `json:"hotkey_enabled,omitempty"`
 	Hotkey        string `json:"hotkey,omitempty"` // such as "Ctrl+Alt+S"; empty: the default

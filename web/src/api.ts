@@ -178,6 +178,7 @@ export const api = {
   applyLaunchMode: (mode: LaunchMode) => call<LaunchSetting>('POST', '/api/node/launch-mode/apply', { mode }),
   launcher: () => call<LauncherStatus>('GET', '/api/launcher/status'),
   launchGame: (game: Game) => call<LaunchReply>('POST', '/api/launcher/launch', { game }),
+  rescanPrograms: () => call<LauncherStatus>('POST', '/api/launcher/scan'),
   setLauncher: (change: LauncherChange) => call<LauncherStatus>('PATCH', '/api/launcher/settings', change),
   deleteMode: () => call<{ mode: DeleteMode }>('GET', '/api/node/delete-mode'),
   setDeleteMode: (mode: DeleteMode) => call<{ mode: DeleteMode }>('PATCH', '/api/node/delete-mode', { mode }),

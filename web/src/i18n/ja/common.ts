@@ -79,6 +79,8 @@ const ja: Record<keyof typeof en, string> = {
   'gamepad.backTo': '{tab}に戻る',
   'gamepad.tabBar': 'タブバー',
   'gamepad.return': '元の位置へ',
+  'gamepad.categories': 'カテゴリ',
+  'gamepad.closeSettings': '設定を閉じる',
   'controller.icons': 'コントローラーのアイコン',
   'controller.auto': '自動 · {family}',
   'controller.noPad': 'コントローラーが検出されていません',
