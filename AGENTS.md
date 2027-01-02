@@ -1,7 +1,7 @@
 # AGENTS.md — Serverus
 
 ## Status
-**v1.6.1 complete** (v1.0: Phases 1–4 plus the downcharter from Phase 5; v1.1 to v1.6: see the Future Roadmap). On real hardware, only the Auto-Update from 1.3.0 to 1.5.0 on a ROG Ally has been verified so far; the real-game and other real-hardware checks are still open: see the **v1.5.0 validation checklist** below. Also pending: a manual pass with a real screen reader and a physical Xbox pad, and the "Still to check" items under v1.4.0. The v1.6.0 and v1.6.1 checks are the "Still to check" items under those versions. Planned work is in the Future Roadmap below. Releases follow the Release Checklist below, with notes taken from `CHANGELOG.md`. Build them with `scripts/build.ps1` (which also writes `dist/SHA256SUMS.txt`); icons, installer images, the social preview and Windows metadata come from `scripts/genassets`.
+**v1.6.2 complete** (v1.0: Phases 1–4 plus the downcharter from Phase 5; v1.1 to v1.6: see the Future Roadmap). On real hardware, only the Auto-Update from 1.3.0 to 1.5.0 on a ROG Ally has been verified so far; the real-game and other real-hardware checks are still open: see the **v1.5.0 validation checklist** below. Also pending: a manual pass with a real screen reader and a physical Xbox pad, and the "Still to check" items under v1.4.0. The v1.6.0, v1.6.1 and v1.6.2 checks are the "Still to check" items under those versions. Planned work is in the Future Roadmap below. Releases follow the Release Checklist below, with notes taken from `CHANGELOG.md`. Build them with `scripts/build.ps1` (which also writes `dist/SHA256SUMS.txt`); icons, installer images, the social preview and Windows metadata come from `scripts/genassets`.
 
 ## Project Vision
 **Serverus** is a self-hosted, single-binary platform (*source of truth*) to manage, request, and synchronize rhythm game song libraries across multiple devices.
@@ -68,8 +68,9 @@
 9. **Credits Maintenance:**
    - Whenever a new community source, spreadsheet catalog or MIT reference project is integrated, update the **Credits & Acknowledgments** section of `README.md` and the in-app list (`web/src/views/settings/credits.ts`) in the same release, plus `NOTICE`/`LICENSE` if its license requires it.
    - After adding or upgrading a dependency or the Go toolchain, run `npm run notices` (in `web/`) to regenerate `THIRD_PARTY_NOTICES.txt`, which ships in the installer and inside the binary.
-10. **Canonical Song Details:**
-   - All song-list views (Search, Library, Recent, and future views like Setlists or YARG) MUST use the canonical song detail component (`web/src/components/song/SongDetail.tsx`), showing instrument intensities, `E/M/H/X` difficulties and duration, beside metadata with Clone Hero rich text stripped. Do not build a second variant.
+10. **Canonical Song Cards:**
+   - All song-list views (Library, Setlists, Search, Downloads, Recent, and future ones) MUST use the canonical collapsible card (`web/src/components/song/SongCard.tsx`, which shows `SongDetail.tsx`), with Clone Hero rich text stripped from names. Do not build a second variant.
+   - Closed, it shows only the cover, title, artist, charter, `E/M/H/X` difficulties, instruments and what cannot wait (a download's progress or status, "In library", a play's time and score). It holds **no action buttons**: those, and the other details (`SongFacts.tsx`, duration included), are for the open card. Closed, it is one D-pad stop.
    - "Generate difficulties" (`GenerateButton`) is rendered only for an admin and only when the server says `needs_downchart`; never a disabled placeholder. The browser never decides eligibility itself.
 
 11. **No External Links In The App:**
@@ -310,6 +311,16 @@ Developed on `release/v1.6.1`.
 - **Game detection** (`internal/launcher`): registry uninstall entries, Start menu and desktop shortcuts, launcher folders, a few fixed folders (no drive is ever walked), beside the songs folders, and the path of a running game, looked for every 15 s and kept as `clone_hero_seen`/`yarg_seen` in `config.json` (per node). **Re-scan** is `POST /api/launcher/scan` (admin).
 - **Animations** (`web/src/motion.css`, `web/src/hooks/motion.ts`): 200 ms at most, and none under `prefers-reduced-motion`. Only Escape, B, a backdrop click and × fade a dialog out; a close made by code is immediate.
 - **Still to check:** an elevated install and update on the ROG Ally (`netsh advfirewall firewall show rule name=Serverus verbose`), game detection with real installs, the real WebView2 window, and physical Xbox, PlayStation and Nintendo pads.
+
+### v1.6.2 — Compact song cards, Settings polish & gamepad keyboard (complete, version 1.6.2)
+Developed on `release/v1.6.2`.
+- **Song cards** (Rule 10): collapsible everywhere. A opens and closes a card, Right or Down from its header goes in, B or Escape closes it from anywhere inside; `X` (quick delete) works on open cards only (`web/src/hooks/gamepadCards.ts`). Search's batch checkbox is in the open card, and on every card once one song is picked.
+- **Language:** a `Dropdown` with live preview (`previewLanguage`); the button is held in place while the text around it changes length. Auto is still the `''` preference.
+- **Settings:** `Switch` for the game launcher, global shortcut and automatic update checks; the key combination is a `Dropdown`, there only while the shortcut is on.
+- **Still to check:** against a real node rather than a mock API, in the WebView2 window, and with a physical pad and screen reader.
+- **On-screen keyboard** (`internal/osk`, `web/src/hooks/gamepadText.ts`): gamepad `A` on an editable text field, never the D-pad, a click or a tap, puts the caret at the end and posts `/api/ui/touch-keyboard`. The endpoint needs no session (the login screen has fields too) and answers only a loopback address, a loopback `Host` and a JSON body; it returns `204` at once and drops calls within 400 ms. It asks `IFrameworkInputPane` whether the keyboard is up (`Toggle` would close it), else calls `ITipInvocation::Toggle`; with no host running it starts `TabTip.exe` through the shell and retries every 100 ms for 1.5 s (about 300 ms was measured). `B` leaves the field before it closes a dialog.
+- **Right stick** (`web/src/hooks/gamepadScroll.ts`, axis 3, standard mapping only): deadzone 0.2, curve 1.6, 1500 px/s at a 16px root and scaled with it. It scrolls the open list or dialog and never the page under one, else the nearest scroller around the focus, else the page. The focus stays, so the next D-pad press goes on from it.
+- **Still to check:** on the ROG Ally, whether the pad also drives Serverus while the Windows keyboard is open (reported of Windows, not verified), whether a second `A` keeps a floating or controller-layout keyboard open (only the docked one was verified), and a physical right stick.
 
 ### v2.0 — Community Catalog & Clone Hero Customization Studio
 - **Spreadsheet-Backed Community Catalog (Zero Go Bloat):** Parse public community spreadsheets covering setlists, performance/music video packs, custom highways (static and animated), venues and fret color profiles. Extract real cell hyperlinks, pack names, notes and credits with pure Go `.xlsx`/HTML parsing, never plain CSV, which strips URLs.

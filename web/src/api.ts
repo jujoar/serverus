@@ -274,6 +274,8 @@ export const api = {
     call<{ status: string }>('POST', `/api/mesh/bulk-deletes/${id}/${action}`),
 
   accessUrls: () => call<AccessUrls>('GET', '/api/access-urls'),
+  /** Answered only on the computer Serverus runs on; see hooks/gamepadText.ts. */
+  showTouchKeyboard: () => call<null>('POST', '/api/ui/touch-keyboard', {}),
 
   notifications: () =>
     call<{ notifications: Notice[]; unread_count: number; pending_tabs: PendingTabs }>('GET', '/api/notifications'),

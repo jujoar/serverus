@@ -143,7 +143,7 @@ export default function SearchView({ isAdmin, visible }: { isAdmin: boolean; vis
       )}
       <ul className="flex flex-col gap-2" aria-label={t('search.resultsList')} aria-busy={busy === 'search'}>
         {shown.map(({ song, key }) => (
-          <SearchCard key={key} song={song} isAdmin={isAdmin} refresh={refresh} onBrowse={browse}
+          <SearchCard key={key} song={song} isAdmin={isAdmin} refresh={refresh} onBrowse={browse} selecting={batch.selected.length > 0}
             picked={batch.picked.has(chartKey(song))} onPick={(el) => batch.toggle(song, el)}
             job={queue?.find((d) => d.provider_id === song.provider_id && d.provider_song_id === song.provider_song_id)} />
         ))}

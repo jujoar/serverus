@@ -69,6 +69,9 @@ const fr: Record<keyof typeof en, string> = {
   'app.restartBody': 'Arrêtez puis relancez Serverus pour appliquer les nouveaux réglages, et rechargez cette page.',
 
   'gamepad.select': 'Choisir',
+  'gamepad.keyboard': 'Clavier',
+  'gamepad.expand': 'Développer',
+  'gamepad.collapse': 'Réduire',
   'gamepad.back': 'Retour',
   'gamepad.tabs': 'Onglets',
   'gamepad.delete': 'Supprimer',

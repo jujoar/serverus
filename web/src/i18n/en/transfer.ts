@@ -2,6 +2,7 @@
 export default {
   'batch.all': 'All',
   'batch.selectAll': 'Select all results',
+  'batch.pick': 'Select',
   'batch.select': 'Select {title}',
   'batch.selectManual': '{title} cannot be selected: manual download only',
   'batch.actions': 'Selected songs',

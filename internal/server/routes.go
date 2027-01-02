@@ -68,6 +68,7 @@ func (s *server) routes() *http.ServeMux {
 	handle("POST", "/api/mesh/peers", s.RequireAdmin(s.addPeer))
 	handle("DELETE", "/api/mesh/peers", s.RequireAdmin(s.removePeer))
 
+	handle("POST", "/api/ui/touch-keyboard", s.touchKeyboard)
 	handle("GET", "/api/access-urls", s.RequireAuth(s.accessURLs))
 	handle("GET", "/api/node/launch-mode", s.RequireAdmin(s.getLaunchMode))
 	handle("PATCH", "/api/node/launch-mode", s.RequireAdmin(s.setLaunchMode))

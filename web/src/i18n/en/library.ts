@@ -2,6 +2,8 @@
 export default {
   'song.chartedBy': 'Charted by {charter}',
   'song.folder': 'folder',
+  'song.format': 'Format',
+  'song.size': 'Size',
   'song.deleteTitle': 'Delete song?',
   'song.deleteMessage': '"{title}" by {artist} will be permanently deleted from disk.',
 
@@ -95,8 +97,6 @@ export default {
   'downchart.none': 'none',
   'instrument.guitar': 'guitar',
   'instrument.bass': 'bass',
-  'search.details': 'Details',
-  'search.detailsNamed': 'Details for {title}',
   'chart.instruments': 'Instruments',
   'chart.instrument': 'Instrument',
   'chart.difficulty': 'Difficulty',

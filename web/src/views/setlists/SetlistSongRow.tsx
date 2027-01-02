@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react'
 import { artUrl, songAudio, type SetlistItem } from '../../api'
-import CoverButton from '../../components/CoverButton'
 import Icon from '../../components/Icon'
-import AlbumArt from '../../components/search/AlbumArt'
-import { songMeta } from '../../components/song/meta'
-import SongDetail from '../../components/song/SongDetail'
+import PlayButton from '../../components/song/PlayButton'
+import SongCard from '../../components/song/SongCard'
+import SongFacts from '../../components/song/SongFacts'
 import { asGenerated, useGenerator } from '../../hooks/generate'
 import { songKey } from '../../hooks/player'
 import { t } from '../../i18n'
@@ -68,7 +67,6 @@ export default function SetlistSongRow({ item, id, position, count, matching, bu
   const generator = useGenerator()
   const song = item.song && asGenerated(item.song, generator)
   const title = itemTitle(item)
-  const meta = song && songMeta(song)
 
   const move = (by: -1 | 1, off: boolean) => (
     <button type="button" className="icon-btn aria-disabled:cursor-default aria-disabled:opacity-(--disabled-opacity)" data-focusable data-action={by < 0 ? 'up' : 'down'} aria-label={t(by < 0 ? 'setlists.moveUp' : 'setlists.moveDown', { title })} aria-disabled={off || busy || undefined} onClick={() => !off && !busy && edit?.onMove(by)}>
@@ -76,35 +74,24 @@ export default function SetlistSongRow({ item, id, position, count, matching, bu
     </button>
   )
 
+  const place = (
+    <span className="w-6 shrink-0 text-center font-mono text-sm text-muted tabular-nums">
+      <span className="sr-only">{t('setlists.position', { position })} </span>
+      <span aria-hidden>{position}</span>
+    </span>
+  )
+
   return (
-    <li className="card flex flex-col gap-2 p-3" data-row data-item={id} tabIndex={-1}>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 sm:flex-nowrap">
-        <span className="w-6 shrink-0 text-center font-mono text-sm text-muted tabular-nums">
-          <span className="sr-only">{t('setlists.position', { position })} </span>
-          <span aria-hidden>{position}</span>
-        </span>
-        {song ? (
-          <CoverButton art={artUrl(song.id, song.file_hash)} item={{ key: songKey(song.id), title: song.title, artist: song.artist, source: songAudio(song.id) }} />
-        ) : (
-          <div className="size-16 shrink-0 sm:size-20"><AlbumArt /></div>
-        )}
-        <div className="flex min-w-0 flex-1 basis-32 flex-col items-start gap-0.5">
-          <p className="line-clamp-2 w-full font-semibold break-words" title={title}>{title}</p>
-          {item.artist && <p className="max-w-full truncate text-sm">{item.artist}</p>}
-          {meta && <p className="w-full text-xs break-words text-muted">{meta}</p>}
-          {!song && (
-            <>
-              <p className={`badge ${matching ? '' : 'border-warning/50 text-warning'}`}>{t(matching ? 'setlists.matching' : 'setlists.notHere')}</p>
-              {!item.title && <p className="font-mono text-xs break-all text-muted">{item.song_md5 || item.song_sha1}</p>}
-            </>
-          )}
-        </div>
-        {/* Under the text when narrow, beside it when there is room. */}
-        <div className="basis-full empty:hidden sm:basis-auto">
-          {song && <SongDetail instruments={song.instruments} durationMs={song.duration_ms} incomplete={song.needs_downchart} />}
-        </div>
-      </div>
+    <SongCard
+      title={title} artist={item.artist} charter={song?.charter} art={song && artUrl(song.id, song.file_hash)} instruments={song?.instruments}
+      leading={place} data-item={id}
+      status={!song && <p className={`badge ${matching ? '' : 'border-warning/50 text-warning'}`}>{t(matching ? 'setlists.matching' : 'setlists.notHere')}</p>}
+    >
+      {song && <SongFacts album={song.album} year={song.year} genre={song.genre} durationMs={song.duration_ms} fileType={song.file_type} fileSize={song.file_size} />}
+      {song?.needs_downchart && <p><span className="badge border-warning/50 text-warning">{t('downchart.missing')}</span></p>}
+      {!song && !item.title && <p className="font-mono text-xs break-all text-muted">{item.song_md5 || item.song_sha1}</p>}
       <div className="flex flex-wrap items-center justify-between gap-2">
+        {song && <PlayButton item={{ key: songKey(song.id), title: song.title, artist: song.artist, source: songAudio(song.id) }} />}
         {edit ? <Speed value={item.speed_pct} title={title} busy={busy} onChange={edit.onSpeed} /> : <span className="badge">{t('setlists.speedValue', { speed: item.speed_pct })}</span>}
         {edit && (
           <div className="ml-auto flex gap-2">
@@ -114,6 +101,6 @@ export default function SetlistSongRow({ item, id, position, count, matching, bu
           </div>
         )}
       </div>
-    </li>
+    </SongCard>
   )
 }

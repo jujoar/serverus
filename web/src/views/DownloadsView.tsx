@@ -12,6 +12,16 @@ export default function DownloadsView({ isAdmin }: { isAdmin: boolean }) {
   const announcement = useAnnouncements(downloads)
   const [retryError, setRetryError] = useState('')
   const [retrying, setRetrying] = useState('')
+  const [open, setOpen] = useState<ReadonlySet<string>>(new Set())
+
+  function toggle(id: string, next: boolean) {
+    setOpen((before) => {
+      const after = new Set(before)
+      if (next) after.add(id)
+      else after.delete(id)
+      return after
+    })
+  }
 
   // Queues the same song again; the old entry stays in the history.
   async function retry(d: Download) {
@@ -47,7 +57,7 @@ export default function DownloadsView({ isAdmin }: { isAdmin: boolean }) {
           <h2 className="eyebrow">{t(`downloads.${id}`)} · {rows.length}</h2>
           <ul className="flex flex-col gap-2">
             {rows.map((d) => (
-              <DownloadRow key={d.id} download={d} cancelling={cancelling.has(d.id)} retrying={retrying === d.id}
+              <DownloadRow key={d.id} download={d} open={open.has(d.id)} onOpenChange={(next) => toggle(d.id, next)} cancelling={cancelling.has(d.id)} retrying={retrying === d.id}
                 onCancel={() => void cancel(d.id)} onRetry={retryable(d) ? () => void retry(d) : undefined} />
             ))}
           </ul>
