@@ -2,6 +2,30 @@
 
 Notable changes to Serverus. A version's section becomes its GitHub release notes, which the app also shows as plain text (first 60 lines) under Settings → About: keep each bullet on one line, without tables or code blocks.
 
+## [1.6.1] - 2027-01-01
+
+A Windows Firewall fix, new controller button images, easier Settings and better game detection.
+
+**Updating:** from 1.3.0 or newer, use **Settings → About**; 1.2.0 and older need one manual install. Update every PC in your network.
+
+### Windows Firewall
+- The installer now removes old and blocking rules for `Serverus.exe` and allows **Private** and **Public** networks, so Windows no longer asks with a dialog a gamepad cannot answer.
+- On a public Wi-Fi, others there can reach the sign-in page. Portable copies get no rule.
+
+### Controller
+- The bottom bar keeps **Menu** on the left and groups navigation and actions on the right.
+- Buttons are shown as Xbox, PlayStation or Nintendo images that adapt to dark and light themes.
+
+### Settings
+- **Theme** and **Controller icons** are compact lists that preview as you move; **Escape** or **B** puts the old choice back.
+- The D-pad stays in the open panel; **B**, or **Left** at its left edge, returns to the categories, and **Menu** closes Settings.
+- Short animations on tabs, lists and dialogs, off if your system asks for reduced motion.
+
+### Game Detection
+- `Clone Hero.exe` and `YARG.exe` are also found through the registry, shortcuts, launcher folders and folders beside your songs.
+- A portable copy is remembered once Serverus has seen it running.
+- Admins have a **Re-scan** button on the **Clone Hero** and **YARG** tabs.
+
 ## [1.6.0] - 2027-01-01
 
 A controller bar, a reorganized Settings screen, tabs you choose and a phone Score Card Studio.

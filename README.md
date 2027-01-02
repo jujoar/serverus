@@ -7,7 +7,7 @@
 <p align="center"><b>Self-hosted Clone Hero library sync, downcharter &amp; living-room hub</b></p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/release-v1.6.0-2dd4bf" alt="Release v1.6.0">
+  <img src="https://img.shields.io/badge/release-v1.6.1-2dd4bf" alt="Release v1.6.1">
   <img src="https://img.shields.io/badge/Go-1.26%2B-00ADD8?logo=go&amp;logoColor=white" alt="Go 1.26+">
   <img src="https://img.shields.io/badge/platform-Windows-0078D4" alt="Platform: Windows">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="License: MIT"></a>
@@ -24,7 +24,7 @@ Clone Hero is at its best with a full library and friends around, and keeping th
 
 ## Key features
 
-**New in 1.6.0:** a controller bar with Xbox, PlayStation and Nintendo icons, reorganized Settings, quick-access tabs you choose, and a new phone Score Card Studio. See the [changelog](CHANGELOG.md).
+**New in 1.6.1:** Xbox, PlayStation and Nintendo button images in the controller bar, theme and icon lists that preview as you move, better Clone Hero and YARG detection, and a Windows Firewall fix. See the [changelog](CHANGELOG.md).
 
 | | |
 |---|---|
@@ -66,7 +66,7 @@ Windows 10 or 11, 64-bit.
 
 | File | Use it for |
 |---|---|
-| `Serverus-Setup-1.6.0.exe` | **Installer (recommended).** Adds shortcuts and the firewall rule. |
+| `Serverus-Setup-1.6.1.exe` | **Installer (recommended).** Adds shortcuts and the firewall rule. |
 | `Serverus.exe` | **Portable.** Put it in its own folder and run it. |
 | `SHA256SUMS.txt` | Checksums of both. |
 
@@ -84,7 +84,7 @@ A newer installer upgrades in place. From 1.3.0 on, an admin can also update fro
 Run this in the folder holding the download (use `Serverus.exe` for the portable version):
 
 ```powershell
-(Get-FileHash .\Serverus-Setup-1.6.0.exe -Algorithm SHA256).Hash.ToLower()
+(Get-FileHash .\Serverus-Setup-1.6.1.exe -Algorithm SHA256).Hash.ToLower()
 ```
 
 The result must match that file's line in `SHA256SUMS.txt`.
@@ -99,7 +99,7 @@ The result must match that file's line in `SHA256SUMS.txt`.
    - **Read and write** (default): publishes and receives changes.
    - **Read only (mirror)**: receives changes and never publishes its own; only what is played on it shows on the other PCs.
 
-With the portable version, allow Serverus on **Private networks** when Windows asks. Without this, phones and LAN peers cannot connect. Make sure your home network is set to *Private* in Windows; you do not need to allow Public networks.
+With the portable version, allow Serverus when Windows asks: on **Private networks**, and also on **Public** ones if Windows calls your network that (it often does for new Wi-Fi and for NordVPN Meshnet). Without this, phones and other PCs cannot connect.
 
 ## The tray icon
 
@@ -127,7 +127,7 @@ Select **Phone / QR** (in the ☰ menu on narrow screens) and scan the code from
 
 ### Settings
 
-Open **Settings** from the gear button or the account menu. Theme and language are saved to your account on that PC, so they follow you to any browser or phone that connects to it; they do not sync between PCs. UI scale is saved in each browser. Admins can also choose how Serverus opens on its own PC (**Browser tab**, **App window** or **Fullscreen**; **Apply** restarts Serverus there in that mode), and set its setlists folder, YARG channel and folders, score files, game launcher and hotkey. Each browser can also hide main-bar tabs it does not use and pick its controller icons. Some messages from the server are still in English.
+Open **Settings** from the gear button or the account menu. Theme and language are saved to your account on that PC, so they follow you to any browser or phone that connects to it; they do not sync between PCs. UI scale is saved in each browser. Admins can also choose how Serverus opens on its own PC (**Browser tab**, **App window** or **Fullscreen**; **Apply** restarts Serverus there in that mode), and set its setlists folder, YARG channel and folders, score files, game launcher and hotkey. Each browser can also hide main-bar tabs it does not use and pick its controller icons; themes and icons preview as you move through the list. Some messages from the server are still in English.
 
 ### TV and handheld
 
@@ -139,7 +139,7 @@ Open **Settings** from the gear button or the account menu. Theme and language a
 
 With the portable version, use the path to your `Serverus.exe`. Sign in once in that window; it remembers you. **F11** switches between fullscreen and a window. Closing the window leaves Serverus in the tray, and starting it again brings the window back. To skip the shortcut, choose **App window** or **Fullscreen** under **Settings** instead; command-line options take precedence.
 
-While a gamepad is in use, a bar at the bottom shows what each button does. **Menu** opens Settings, **View** jumps to the current tab, and **Y** jumps to the audio player and back.
+While a gamepad is in use, a bar at the bottom shows what each button does. **Menu** opens Settings, **View** jumps to the current tab, and **Y** jumps to the audio player and back. In Settings, **B** returns from a panel to the categories.
 
 ### Setlists
 
@@ -149,7 +149,7 @@ Each PC writes them for the games it has: Clone Hero `.setlist` files in `Docume
 
 ### Launching games
 
-Admins switch the launcher on per PC under **Settings → Node**. A button in the header then starts Clone Hero or YARG on that PC, even when clicked from a phone. Serverus runs only a local `Clone Hero.exe` or `YARG.exe` from outside the songs folders and the Recycle Bin. The same tab can set a global hotkey that shows or minimizes Serverus's window, which needs the WebView2 Runtime.
+Admins switch the launcher on per PC under **Settings → Node**. A button in the header then starts Clone Hero or YARG on that PC, even when clicked from a phone. Serverus runs only a local `Clone Hero.exe` or `YARG.exe` from outside the songs folders and the Recycle Bin. It looks for them on its own, remembers a portable copy once it has seen it running, and has **Re-scan** and a path field under **Settings → Clone Hero** and **YARG**. The same tab can set a global hotkey that shows or minimizes Serverus's window, which needs the WebView2 Runtime.
 
 ### Downcharter
 
@@ -197,7 +197,7 @@ Requires Windows (x64), [Go](https://go.dev/dl/) 1.26+ and [Node.js](https://nod
 
 ```powershell
 .\scripts\build.ps1              # dist\Serverus.exe
-.\scripts\build.ps1 -Installer   # also dist\Serverus-Setup-1.6.0.exe
+.\scripts\build.ps1 -Installer   # also dist\Serverus-Setup-1.6.1.exe
 ```
 
 Both write `dist\SHA256SUMS.txt`. The installer needs [Inno Setup](https://jrsoftware.org/isdl.php) 6.3 or newer. If PowerShell blocks the script, run `powershell -ExecutionPolicy Bypass -File .\scripts\build.ps1`.
