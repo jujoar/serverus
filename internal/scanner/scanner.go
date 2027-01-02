@@ -24,7 +24,8 @@ const (
 )
 
 // candidate is a song found by discovery; ini is empty for a .sng file.
-type candidate struct{ path, ini string }
+// previous is the hash it had before it changed on disk, if it did.
+type candidate struct{ path, ini, previous string }
 
 // ScanDir walks rootDir and returns every song folder and .sng file in it, in
 // walk order. FilePath is relative to rootDir and slash-separated. rootDir
@@ -102,7 +103,7 @@ func discover(fsys fs.FS) ([]candidate, error) {
 		if err != nil || ini == "" {
 			return err
 		}
-		found = append(found, candidate{p, ini})
+		found = append(found, candidate{path: p, ini: ini})
 		return fs.SkipDir
 	})
 	return found, err

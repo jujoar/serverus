@@ -17,28 +17,24 @@ import (
 )
 
 // The background videos Clone Hero takes from a song folder, named video.<ext>.
-var songVideoExts = []string{".mp4", ".webm", ".ogv", ".avi"}
+var songVideoExts = scanner.SongVideoExts
 
 const (
-	songVideoStem = "video"
-	startKey      = "video_start_time"
+	startKey = "video_start_time"
 	// MaxStartMS bounds video_start_time either way.
 	MaxStartMS = 24 * 60 * 60 * 1000
 	maxIniSize = 1 << 20
 )
 
 // IsSongVideo reports whether name is that of a song's background video.
-func IsSongVideo(name string) bool {
-	return strings.EqualFold(strings.TrimSuffix(name, filepath.Ext(name)), songVideoStem) &&
-		slices.Contains(songVideoExts, ext(name))
-}
+func IsSongVideo(name string) bool { return scanner.IsSongVideo(name) }
 
 // SongVideoName is the name a video of this file name gets in a song folder.
 func SongVideoName(filename string) (string, error) {
 	if !slices.Contains(songVideoExts, ext(filename)) {
 		return "", ErrType
 	}
-	return songVideoStem + ext(filename), nil
+	return "video" + ext(filename), nil
 }
 
 // SongVideo is the background video of a song folder.
@@ -58,15 +54,22 @@ func videos(dir string) ([]fs.FileInfo, error) {
 	return found, err
 }
 
-// FindSongVideo returns the background video of a song folder, if it has one.
-func FindSongVideo(dir string) (SongVideo, bool, error) {
+// VideoFile is the background video of a song folder, if it has one.
+func VideoFile(dir string) (fs.FileInfo, bool, error) {
 	found, err := videos(dir)
 	if err != nil || len(found) == 0 {
+		return nil, false, err
+	}
+	return found[0], true, nil
+}
+
+// FindSongVideo is VideoFile with the video_start_time of the folder.
+func FindSongVideo(dir string) (SongVideo, bool, error) {
+	file, found, err := VideoFile(dir)
+	if !found {
 		return SongVideo{}, false, err
 	}
-	video := SongVideo{Name: found[0].Name(), Size: found[0].Size()}
-	video.StartMS = StartMS(dir)
-	return video, true, nil
+	return SongVideo{Name: file.Name(), Size: file.Size(), StartMS: StartMS(dir)}, true, nil
 }
 
 // ParseStartMS reads a video_start_time; false if it is not a usable number.

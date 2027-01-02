@@ -51,7 +51,7 @@ func (s *server) download(w http.ResponseWriter, r *http.Request) {
 	case info.IsDir() != (song.FileType == "folder"):
 		writeError(w, http.StatusNotFound, "song file not found")
 	case info.IsDir():
-		serveZip(w, r, full, path.Base(song.FilePath)+".zip")
+		serveZip(w, r, full, path.Base(song.FilePath)+".zip", nil)
 	default:
 		serveFile(w, r, full, info)
 	}
@@ -98,8 +98,9 @@ func serveFile(w http.ResponseWriter, r *http.Request, full string, info fs.File
 }
 
 // serveZip streams dir's files, named relative to dir, without compression
-// (song audio is already compressed).
-func serveZip(w http.ResponseWriter, r *http.Request, dir, name string) {
+// (song audio is already compressed). leaveOut, if set, drops files by their
+// path below dir.
+func serveZip(w http.ResponseWriter, r *http.Request, dir, name string, leaveOut func(string) bool) {
 	fsys := os.DirFS(dir)
 	// List first so that listing errors can still produce a JSON response.
 	var files []string
@@ -117,7 +118,9 @@ func serveZip(w http.ResponseWriter, r *http.Request, dir, name string) {
 		if d.Type()&fs.ModeSymlink != 0 {
 			return fmt.Errorf("symlink in song folder: %q", p)
 		}
-		files = append(files, p)
+		if leaveOut == nil || !leaveOut(p) {
+			files = append(files, p)
+		}
 		return nil
 	})
 	if err != nil {

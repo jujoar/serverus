@@ -133,17 +133,10 @@ func Save(root string, c Category, filename string, r io.Reader) (string, error)
 			}
 			return folder + idSeparator + file, nil
 		}
-		// Reserved first, so that the rename cannot replace a file that appeared.
-		reserved, err := os.OpenFile(filepath.Join(dir, free), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
-		if errors.Is(err, fs.ErrExist) {
+		switch err := Place(tmp, filepath.Join(dir, free)); {
+		case errors.Is(err, fs.ErrExist):
 			continue
-		}
-		if err != nil {
-			return "", err
-		}
-		reserved.Close()
-		if err := os.Rename(tmp, reserved.Name()); err != nil {
-			os.Remove(reserved.Name())
+		case err != nil:
 			return "", err
 		}
 		return free, nil

@@ -56,8 +56,9 @@ func songFolder(root, path string) (string, error) {
 	return full, err
 }
 
-// finishVideo re-indexes a song whose files changed, so that peers fetch it, and
-// answers with its video.
+// finishVideo re-indexes a song whose files changed and answers with its video.
+// Peers fetch the song again only if its chart changed, as with a new
+// video_start_time, and the video only if they ask for song videos.
 func (s *server) finishVideo(w http.ResponseWriter, r *http.Request, root, full string, song db.Song, changed bool) {
 	if changed {
 		updated, err := scanner.ScanOne(song.GameID, os.DirFS(root), song.FilePath, true)

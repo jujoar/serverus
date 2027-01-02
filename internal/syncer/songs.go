@@ -98,13 +98,20 @@ func (s *Syncer) downloadSongs(ctx context.Context, p db.Peer, remote []Song, fu
 		errs = append(errs, fmt.Errorf("download %q: %w", song.Path, err))
 		if diskspace.IsDiskFull(err) {
 			*full = true
-			if !s.wasFull { // once, not on every cycle
-				errs = append(errs, s.store.CreateNotification(ctx, db.Notification{TargetRole: db.RoleAdmin,
-					Kind: db.KindDiskFull, Title: "Sync paused: disk full",
-					Body: "Free up space on the songs drive. " + err.Error()}))
-			}
+			errs = append(errs, s.reportFull(ctx, err))
 			break
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// reportFull tells the admins that a full drive stopped the sync: once, not on
+// every cycle.
+func (s *Syncer) reportFull(ctx context.Context, cause error) error {
+	if s.wasFull {
+		return nil
+	}
+	return s.store.CreateNotification(ctx, db.Notification{TargetRole: db.RoleAdmin,
+		Kind: db.KindDiskFull, Title: "Sync paused: disk full",
+		Body: "Free up space on the drive Serverus writes to. " + cause.Error()})
 }

@@ -128,8 +128,10 @@ func indexMetadata(ctx context.Context, store *db.DB, gameID, rootDir string) ([
 		return nil, nil, err
 	}
 	unhashed := map[string]bool{}
+	previous := map[string]string{} // the last hash of those, by path
 	for _, s := range stored {
 		unhashed[s.FilePath] = s.FileHash == ""
+		previous[s.FilePath] = s.PrevHash
 	}
 	fresh := map[string]bool{}
 	for _, c := range found {
@@ -143,6 +145,9 @@ func indexMetadata(ctx context.Context, store *db.DB, gameID, rootDir string) ([
 		return nil, nil, err
 	}
 	pending := slices.DeleteFunc(slices.Clone(found), func(c candidate) bool { return !unhashed[c.path] })
+	for i := range pending {
+		pending[i].previous = previous[pending[i].path]
+	}
 	setPhase(gameID, PhaseHashing, len(found)-len(pending), len(found))
 	return pending, fresh, nil
 }
@@ -160,6 +165,7 @@ func hashPending(ctx context.Context, store *db.DB, gameID, rootDir string, pend
 			err := parallel(ctx, len(chunk), hashWorkers, func(i int) error {
 				songs[i], errs[i] = scanSong(fsys, chunk[i])
 				songs[i].GameID = gameID
+				songs[i].SameContent = songs[i].FileHash != chunk[i].previous && onlyAlgorithmChanged(fsys, chunk[i], chunk[i].previous)
 				songDone(gameID)
 				return nil
 			})

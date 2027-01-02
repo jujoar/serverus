@@ -330,7 +330,7 @@ Developed on `release/v1.6.3`.
 - **Still to check:** the real WebView2 window, and the new glyphs and the switch with physical Xbox, PlayStation and Nintendo pads.
 
 ### v1.7.0 — Custom Visuals (in progress on `release/v1.7.0`)
-The version stays 1.6.3 until the wrap-up after Phase 3. Phase 2: Google Sheets catalog import. Phase 3: P2P sync of visuals, with chart sync kept apart from an optional `video.*` sync, so that a handheld never pulls multi-GB packs unasked.
+The version stays 1.6.3 until the wrap-up after Phase 3. Phase 2: Google Sheets catalog import. Phase 3: P2P sync of visuals, with chart sync kept apart from an optional `video.*` sync, so that a handheld never pulls multi-GB packs unasked. All three phases are done; the wrap-up is not.
 
 #### Phase 1: Local visuals, song videos and Smart Merge (done)
 With the Go standard library only.
@@ -339,7 +339,6 @@ With the Go standard library only.
 - **API:** `GET /api/visuals` and `GET /api/visuals/file/{category}/{name}` (signed in, with Range), `POST`/`DELETE` per category (admin). Uploads stream to disk and never overwrite; deletes follow the node's `delete_mode`.
 - **Song videos** (`video.mp4`, `.webm`, `.ogv`, `.avi`; `video_start_time` in `song.ini`): `video` on listed songs, and admin `POST`/`DELETE /api/songs/{id}/video` and `PATCH .../video-offset` on folder songs. An `.sng` is refused (`video_sng`), as is a read-only node.
 - **Smart Merge** (`.../visuals/merge-zip`: `preview`, `apply`, `status`): a `.zip` by local path or upload. A folder matches by name (case-insensitive), else by normalized artist and title; ambiguous ones are left unmatched. Only `video.*` is extracted, into folders that exist; `video_start_time` is applied alone. Apply runs in the background.
-- **Sync:** a song's hash covers its videos, so peers download a changed song again whole.
 - **UI:** a Visuals tab (hideable), video details and a Video button in expanded song cards, and one video preview at a time.
 - **Still to check:** a real Clone Hero install (which video formats and highway folders it plays, and the offset's direction), a real multi-GB pack, and a physical Xbox pad.
 
@@ -358,6 +357,18 @@ With the Go standard library only.
 - **Running yt-dlp:** an argument list, never a shell, with no user config, plugins or remote components; only YouTube video addresses, rebuilt from their ID. The format asks for video-only H.264 MP4 up to 1080p; its fallbacks can yield another codec where a video has no H.264.
 - **UI:** Visuals → Files and Catalog (status line and Refresh catalog; no addresses on the cards, Copy link only where something is fetched by hand), a confirmation dialog before any tool download, and Video tools and Extra catalog sheets under Settings → Clone Hero.
 - **Still to check:** the real sheets were read and one real Drive folder of song videos was downloaded into a scratch library; no real Drive pack `.zip` (up to 20 GB) or highway folder was downloaded; MEGA only against a made-up server (the sheets hold no MEGA link today), apart from one real API error; yt-dlp, Deno, YouTube and Clone Hero not at all; nor a physical Xbox pad.
+
+#### Phase 3: P2P visuals and video sync (done)
+With the Go standard library only.
+- **Chart hash:** a folder song's `file_hash`, `file_size` and fingerprint leave out its top-level `video.{mp4,webm,ogv,avi}` (`internal/scanner/video.go`), and mesh song zips leave it out too. `.sng` files are unchanged. Songs with a video are re-indexed once after upgrading **without** moving `modified_at`: a stored hash that equals the all-files hash of what is on disk is the old algorithm, not a change.
+- **Toggles** (`sync_visuals_images`, `sync_visuals_videos`, `sync_song_videos` in `config.json`; `GET`/`PATCH /api/node/media-sync`, admin, JSON only; not synced): all **off** by default. Each node decides only what it pulls. UI: Settings → Network.
+- **Protocol** (`internal/mediasync`): the state names `media_v1` in `features`; only then is `GET /api/mesh/media?images=1&videos=1&song_videos=1` asked for, sealed like the state, with `video_filename`, `video_sha256`, `video_size` and `video_mtime` per song video. Files come from `GET /api/mesh/media/file` (signed request; like songs, the bytes are checked by SHA-256 rather than encrypted).
+- **Hashes:** cached per node by path, size and mtime (`021_media_hashes.sql`). A request hashes for up to 20 s and counts the rest as `pending`, for the next cycle.
+- **Add-only:** a peer never replaces or deletes a visual or video. A file whose content this node has or once had in that folder is not copied, so deletions are local and stay. Song videos go only into folder songs that are here and have no video; `.sng` and unknown songs are skipped.
+- **Safety:** IDs are validated by `visuals.Target` (images in Highways and Image Backgrounds; videos in Video Backgrounds; `highway.webm` of a video highway), streamed to a `.serverus-sync-*` temporary file (song videos beside the songs folders, not inside the song, which would lock it on Windows), verified, then renamed without replacing.
+- **Chart updates** keep the videos already in the song folder (`internal/syncer/carry.go`).
+- **v1.6.x peers** are never asked for media. From one, a song's all-files hash is accepted and its bundled video is downloaded, then dropped unless song videos are on: it cannot send less. To one, songs are charts only, so **a v1.6.x device with its own video in a song loses that video when that song's chart is updated from v1.7.0**. For songs with videos, a rename on either side is a delete and download between v1.6.x and v1.7.0.
+- **Still to check:** two real PCs, a real multi-GB library, the upgrade of a real library with videos, a real v1.6.3 peer (so far a mock one), and a physical Xbox pad.
 
 #### Navigation (with Phase 2, changes v1.6)
 - The **≡ menu** (`AccountMenu.tsx`) lists every view, Admin included for admins, besides Phone / QR, games, Settings and Sign out. **Quick-access tabs** now only pin views to the top bar: an unpinned one opens from the menu, or a notification, without appearing there.

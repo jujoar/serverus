@@ -59,6 +59,8 @@ func (s *server) routes() *http.ServeMux {
 	handle("GET", "/api/mesh/ping", s.RequirePeerAuth(s.meshPing))
 	handle("GET", "/api/mesh/state", s.RequirePeerAuth(s.meshState))
 	handle("GET", "/api/mesh/songs/download", s.RequirePeerAuth(s.meshDownload))
+	handle("GET", "/api/mesh/media", s.RequirePeerAuth(s.meshMedia))
+	handle("GET", "/api/mesh/media/file", s.RequirePeerAuth(s.meshMediaFile))
 	handle("GET", "/api/mesh/status", s.RequireAuth(s.meshStatus))
 	handle("POST", "/api/mesh/sync", s.RequireAdmin(s.meshSync))
 	handle("POST", "/api/mesh/latency", s.RequireAdmin(s.meshLatency))
@@ -87,6 +89,8 @@ func (s *server) routes() *http.ServeMux {
 	handle("PATCH", "/api/node/setlists-folder", s.RequireAdmin(s.setSetlistsFolder))
 	handle("GET", "/api/node/custom-folder", s.RequireAdmin(s.getCustomFolder))
 	handle("PATCH", "/api/node/custom-folder", s.RequireAdmin(s.setCustomFolder))
+	handle("GET", "/api/node/media-sync", s.RequireAdmin(s.getMediaSync))
+	handle("PATCH", "/api/node/media-sync", s.RequireAdmin(s.setMediaSync))
 
 	handle("GET", "/api/visuals", s.RequireAuth(s.listVisuals))
 	handle("GET", "/api/visuals/file/{category}/{name}", s.RequireAuth(s.visualFile))

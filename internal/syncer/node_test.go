@@ -38,8 +38,12 @@ type node struct {
 func newNode(t *testing.T, id, syncMode, networkKey string) *node {
 	t.Helper()
 	root := t.TempDir()
+	custom := filepath.Join(t.TempDir(), "Custom") // never that of whoever runs the test
+	if err := os.Mkdir(custom, 0o755); err != nil {
+		t.Fatal(err)
+	}
 	cfg := &config.Config{Mode: config.ModeNode, NodeID: id, NodeName: id, NetworkID: "net",
-		NetworkKey: networkKey, SyncMode: syncMode,
+		NetworkKey: networkKey, SyncMode: syncMode, CustomDir: custom,
 		Server: &config.ServerConfig{SongsDirs: map[string]string{game: root}}}
 	store, err := db.Memory()
 	if err != nil {

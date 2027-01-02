@@ -1,6 +1,6 @@
 // Custom visuals, song videos and video packs (internal/server).
 import { call, upload } from './http'
-import type { CustomFolder, MergeJob, MergePreview, SongVideoReply, Visual, VisualCategory, Visuals } from './types'
+import type { CustomFolder, MediaSync, MergeJob, MergePreview, SongVideoReply, Visual, VisualCategory, Visuals } from './types'
 
 const MERGE = '/api/visuals/merge-zip'
 
@@ -22,6 +22,8 @@ export const visualsApi = {
     call<{ id: string }>('DELETE', `/api/visuals/${category}/${encodeURIComponent(id)}`),
   customFolder: () => call<CustomFolder>('GET', '/api/node/custom-folder'),
   setCustomFolder: (path: string) => call<CustomFolder>('PATCH', '/api/node/custom-folder', { path }),
+  mediaSync: () => call<MediaSync>('GET', '/api/node/media-sync'),
+  setMediaSync: (change: Partial<MediaSync>) => call<MediaSync>('PATCH', '/api/node/media-sync', change),
 
   addSongVideo: (songId: number, file: File, startMs: number, onProgress: Progress, signal: AbortSignal) =>
     upload<SongVideoReply>(`/api/songs/${songId}/video`, fileForm(file, { video_start_time: String(startMs) }), onProgress, signal),

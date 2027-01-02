@@ -10,6 +10,7 @@ import (
 	"strconv"
 
 	"serverus/internal/media"
+	"serverus/internal/mediasync"
 	"serverus/internal/recycle"
 	"serverus/internal/visuals"
 )
@@ -24,10 +25,7 @@ var defaultUserHome = func() string {
 
 // customDir is Clone Hero's Custom folder on this computer; "" if unknown.
 func (s *server) customDir() string {
-	if dir := s.cfg.Live().CustomDir; dir != "" {
-		return dir
-	}
-	return visuals.DefaultDir(s.songsDirs()["clone-hero"], defaultUserHome())
+	return mediasync.CustomDir(s.cfg.Live().CustomDir, s.songsDirs()["clone-hero"], defaultUserHome())
 }
 
 type visualView struct {

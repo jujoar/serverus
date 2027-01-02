@@ -12,22 +12,24 @@ import (
 
 // Song represents a scanned song entry in the songs table.
 type Song struct {
-	ID        int64
-	GameID    string
-	Title     string
-	Artist    string
-	Album     string
-	Genre     string
-	Year      string
-	Charter   string
-	FileType  string
-	FilePath  string
-	FileHash  string
-	FileSize  int64
-	ModTime   int64  // newest mtime on disk, Unix nanoseconds; with FileSize, the fingerprint
-	PrevHash  string // the last known hash while FileHash is empty; read only
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	ID       int64
+	GameID   string
+	Title    string
+	Artist   string
+	Album    string
+	Genre    string
+	Year     string
+	Charter  string
+	FileType string
+	FilePath string
+	FileHash string
+	FileSize int64
+	ModTime  int64  // newest mtime on disk, Unix nanoseconds; with FileSize, the fingerprint
+	PrevHash string // the last known hash while FileHash is empty; read only
+	// SameContent tells SetSongHashes that a different hash is not a change.
+	SameContent bool
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
 	// ModifiedAt is when the content last changed; zero on upsert means now.
 	ModifiedAt time.Time
 	// DurationMS and ChartTags are the song_length and the chart ratings of

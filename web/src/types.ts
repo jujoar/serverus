@@ -428,11 +428,16 @@ export interface BulkDelete {
 
 export interface MeshStatus {
   running: boolean
-  phase: '' | 'idle' | 'scanning' | 'connecting' | 'deleting' | 'downloading' | 'merging'
+  phase: '' | 'idle' | 'scanning' | 'connecting' | 'deleting' | 'downloading' | 'merging' | 'media'
   current_peer: string
   processed: number
   total: number
   percent: number
+  // Visuals and song videos, counted apart from songs.
+  media_done: number
+  media_total: number
+  media_bytes: number
+  media_total_bytes: number
   last_sync_at?: string
   last_error: string
   pending_bulk_deletes: BulkDelete[]
@@ -726,6 +731,13 @@ export interface CustomFolder {
   path: string // the override; '' uses the default
   default_path: string
   status: 'ok' | 'missing'
+}
+
+/** What this node copies from its peers beyond charts. */
+export interface MediaSync {
+  sync_visuals_images: boolean
+  sync_visuals_videos: boolean
+  sync_song_videos: boolean
 }
 
 /** The background video in a song's folder. */

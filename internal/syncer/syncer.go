@@ -29,6 +29,8 @@ type Syncer struct {
 	store  *db.DB
 	logger *slog.Logger
 	client *http.Client
+	// patient waits for an answer as long as its context does.
+	patient *http.Client
 
 	trigger chan struct{}
 	cycle   sync.Mutex // one sync cycle at a time
@@ -65,13 +67,16 @@ func newSyncer(cfg *config.Config, store *db.DB, logger *slog.Logger) *Syncer {
 		logger = slog.Default()
 	}
 	transport := http.DefaultTransport.(*http.Transport).Clone()
-	transport.Proxy = nil // peers are on the LAN or the VPN
+	transport.Proxy = nil     // peers are on the LAN or the VPN
+	slow := transport.Clone() // a peer may have large videos to hash before it answers
 	transport.ResponseHeaderTimeout = 30 * time.Second
-	return &Syncer{cfg: cfg, store: store, logger: logger, trigger: make(chan struct{}, 1),
-		client: &http.Client{Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error {
+	client := func(t *http.Transport) *http.Client {
+		return &http.Client{Transport: t, CheckRedirect: func(*http.Request, []*http.Request) error {
 			return http.ErrUseLastResponse
-		}},
-		progress: Progress{Phase: PhaseIdle}}
+		}}
+	}
+	return &Syncer{cfg: cfg, store: store, logger: logger, trigger: make(chan struct{}, 1),
+		client: client(transport), patient: client(slow), progress: Progress{Phase: PhaseIdle}}
 }
 
 // Run syncs now, every interval and on Trigger, until ctx is canceled. It

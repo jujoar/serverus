@@ -14,18 +14,24 @@ const (
 	PhaseDeleting    = "deleting"
 	PhaseDownloading = "downloading"
 	PhaseMerging     = "merging"
+	PhaseMedia       = "media" // custom visuals and song videos
 )
 
 // Progress describes the running cycle, or the last one.
 type Progress struct {
-	Running     bool      `json:"running"`
-	Phase       string    `json:"phase"`
-	CurrentPeer string    `json:"current_peer"`
-	Processed   int       `json:"processed"` // songs downloaded or given up on
-	Total       int       `json:"total"`     // songs to download, as known so far
-	Percent     int       `json:"percent"`   // never decreases within a cycle
-	LastSyncAt  time.Time `json:"last_sync_at,omitzero"`
-	LastError   string    `json:"last_error"`
+	Running     bool   `json:"running"`
+	Phase       string `json:"phase"`
+	CurrentPeer string `json:"current_peer"`
+	Processed   int    `json:"processed"` // songs downloaded or given up on
+	Total       int    `json:"total"`     // songs to download, as known so far
+	Percent     int    `json:"percent"`   // never decreases within a cycle
+	// Visuals and song videos, counted apart from songs.
+	MediaDone       int       `json:"media_done"`
+	MediaTotal      int       `json:"media_total"`
+	MediaBytes      int64     `json:"media_bytes"`
+	MediaTotalBytes int64     `json:"media_total_bytes"`
+	LastSyncAt      time.Time `json:"last_sync_at,omitzero"`
+	LastError       string    `json:"last_error"`
 
 	peer, peers, peerDone, peerTotal int
 }
@@ -75,6 +81,14 @@ func (s *Syncer) workDone() {
 		p.Percent = 100 * (p.peer*p.peerTotal + p.peerDone) / (p.peers * p.peerTotal)
 	})
 }
+
+func (s *Syncer) addMedia(files int, bytes int64) {
+	s.update(func(p *Progress) { p.MediaTotal, p.MediaTotalBytes = p.MediaTotal+files, p.MediaTotalBytes+bytes })
+}
+
+func (s *Syncer) mediaDone() { s.update(func(p *Progress) { p.MediaDone++ }) }
+
+func (s *Syncer) mediaRead(bytes int64) { s.update(func(p *Progress) { p.MediaBytes += bytes }) }
 
 func (s *Syncer) end(err error) {
 	s.update(func(p *Progress) {
