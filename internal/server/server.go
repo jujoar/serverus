@@ -2,6 +2,7 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"io/fs"
 	"log/slog"
@@ -77,6 +78,7 @@ type server struct {
 	yargBase    func() string     // where YARG keeps its data
 
 	launcher *launcher.Launcher // starts the games of this computer
+	watch    context.Context    // while running games are looked for; nil: never
 	hotkey   Hotkey             // nil without a window of its own
 
 	restart    func()      // nil: Serverus cannot restart itself
@@ -132,6 +134,9 @@ func New(cfg *config.Config, store *db.DB, opts ...Option) http.Handler {
 	s.setlists.SetLibrary(s.setlistCharts, cfg.NodeID)
 	// So that peers get this machine's scores without anyone opening Recent.
 	s.tracker.AfterCheck(s.publishInBackground)
+	if s.watch != nil {
+		go s.watchPrograms(s.watch)
+	}
 	return logRequests(s.logger, recoverPanics(s.logger, s.routes()))
 }
 

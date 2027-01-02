@@ -17,7 +17,7 @@ export default {
   'launcher.enable': 'Lanzador de juegos',
   'launcher.enableHint': 'Permite a los administradores iniciar juegos en este PC desde Serverus, también desde otro dispositivo. Los demás usuarios no lo ven y nunca pueden iniciar un programa.',
   'launcher.detected': 'Encontrado: {path}',
-  'launcher.notDetected': 'No se encontró {file} en este PC. Escribe su ruta abajo.',
+  'launcher.notDetected': 'No se encontró {file} en este PC. Abre el juego una vez con Serverus en marcha, o escribe su ruta abajo.',
   'launcher.path': 'Ruta de {file}',
   'launcher.savePath': 'Guardar la ruta de {game}',
   'launcher.useDetected': 'Usar detectada',
@@ -25,6 +25,9 @@ export default {
   'launcher.saved': 'Ajustes del lanzador guardados.',
   'launcher.program': 'Programa del juego',
   'launcher.offHint': 'El lanzador de juegos está desactivado. Actívalo en Configuración → Nodo.',
+  'launcher.rescan': 'Volver a detectar',
+  'launcher.rescanFor': 'Volver a detectar {game}',
+  'launcher.rescanned': 'Detección terminada.',
 
   'hotkey.title': 'Atajo global',
   'hotkey.combo': 'Combinación de teclas',

@@ -72,5 +72,30 @@ export function useLauncherSettings(launcher: Launcher) {
   return { error, saved, save }
 }
 
+/** Looks for the games' programs again, without waiting for the next poll. */
+export function useRescan(launcher: Launcher) {
+  const [busy, setBusy] = useState(false)
+  const [done, setDone] = useState(false)
+  const [error, setError] = useState('')
+
+  async function rescan() {
+    if (busy) return
+    setBusy(true)
+    setDone(false)
+    setError('')
+    try {
+      await api.rescanPrograms()
+      launcher.refresh()
+      setDone(true)
+    } catch (e) {
+      setError(errorText(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return { busy, done, error, rescan }
+}
+
 /** The change that sets a game's program; "" goes back to the detected one. */
 export const pathChange = (game: Game, path: string): LauncherChange => ({ [`${game}_path`]: path })

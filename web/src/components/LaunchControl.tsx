@@ -2,6 +2,7 @@ import { useRef } from 'react'
 import type { LauncherGame } from '../api'
 import { launchable, useLaunch, type Launcher } from '../hooks/useLauncher'
 import { useModal } from '../hooks/useModal'
+import { dismiss } from '../hooks/motion'
 import { t } from '../i18n'
 import Icon from './Icon'
 import ModalHeader from './ModalHeader'
@@ -41,7 +42,7 @@ function Menu({ launcher, games, onClose }: { launcher: Launcher; games: Launche
   const close = () => ref.current?.close()
 
   return (
-    <dialog ref={ref} id="launcher-menu" className="popover" aria-modal="true" aria-labelledby="launcher-title" onClose={onClose} onClick={(e) => e.target === e.currentTarget && close()}>
+    <dialog ref={ref} id="launcher-menu" className="popover" aria-modal="true" aria-labelledby="launcher-title" onClose={onClose} onClick={(e) => e.target === e.currentTarget && dismiss(e.currentTarget)}>
       <div className="flex max-h-[inherit] flex-col">
         <div className="border-b border-line p-3">
           <ModalHeader id="launcher-title" title={t('launcher.title')} onClose={close} />

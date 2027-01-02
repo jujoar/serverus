@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Notice } from '../api'
 import type { Inbox } from '../hooks/useNotifications'
 import { useDownchartChoice } from '../hooks/useDownchart'
+import { dismiss } from '../hooks/motion'
 import { t } from '../i18n'
 import DownchartPrompt from './DownchartPrompt'
 import ErrorBanner from './ErrorBanner'
@@ -54,7 +55,7 @@ export default function NotificationBell({ inbox, onNavigate }: { inbox: Inbox; 
         {unread > 0 && <span className="count-badge" aria-hidden>{unread > 99 ? '99+' : unread}</span>}
       </button>
       {open && (
-        <dialog ref={ref} id="notices-dialog" aria-modal="true" className="popover" aria-labelledby="notices-title" onClose={() => setOpen(false)} onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}>
+        <dialog ref={ref} id="notices-dialog" aria-modal="true" className="popover" aria-labelledby="notices-title" onClose={() => setOpen(false)} onClick={(e) => e.target === e.currentTarget && dismiss(e.currentTarget)}>
           <div className="flex max-h-[inherit] flex-col">
             <div className="border-b border-line p-3">
               <ModalHeader id="notices-title" title={t('bell.title')} closeRef={closeRef} onClose={() => ref.current?.close()}>

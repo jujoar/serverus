@@ -1,6 +1,7 @@
 package server
 
 import (
+	"errors"
 	"net/http"
 
 	"serverus/internal/config"
@@ -10,11 +11,25 @@ import (
 // saveSetting stores a setting of this node, which peers do not receive, and
 // applies it to the running one, writing the error response on failure.
 func (s *server) saveSetting(w http.ResponseWriter, file func(*config.Config), live func(*config.Live)) bool {
+	switch err := s.storeSetting(file, live); {
+	case errors.Is(err, errNoConfig):
+		writeError(w, http.StatusServiceUnavailable, "settings cannot be saved")
+	case err != nil:
+		internalError(w, err)
+	default:
+		return true
+	}
+	return false
+}
+
+var errNoConfig = errors.New("settings cannot be saved")
+
+// storeSetting is saveSetting without a request to answer.
+func (s *server) storeSetting(file func(*config.Config), live func(*config.Live)) error {
 	s.setupMu.Lock()
 	defer s.setupMu.Unlock()
 	if s.configPath == "" {
-		writeError(w, http.StatusServiceUnavailable, "settings cannot be saved")
-		return false
+		return errNoConfig
 	}
 	// Saved over the file, not the running config, which has env overrides applied.
 	saved, err := config.Load(s.configPath)
@@ -23,13 +38,12 @@ func (s *server) saveSetting(w http.ResponseWriter, file func(*config.Config), l
 		err = config.Save(s.configPath, *saved)
 	}
 	if err != nil {
-		internalError(w, err)
-		return false
+		return err
 	}
 	running := s.cfg.Live()
 	live(&running)
 	s.cfg.SetLive(running)
-	return true
+	return nil
 }
 
 func (s *server) nodeVersion(w http.ResponseWriter, _ *http.Request) {

@@ -84,23 +84,70 @@ func TestYARG(t *testing.T) {
 
 func TestYARGNotFound(t *testing.T) {
 	env, root, settings := yarcComputer(t, "")
-	file(t, "x", root, "YARG Installs", "aaaa", "installation", "YARG.exe")
-	file(t, "x", root, "installation", "YARG.exe")
+	file(t, "x", root, "installation", "YARG.exe") // not where an install is
+	file(t, "x", root, "YARG Installs", "YARG.exe")
 	l, _ := fake(t, env)
 	if got := l.Find(YARG, Settings{}); got.Path != "" || got.Args != nil {
-		t.Errorf("without a launcher: %+v", got)
+		t.Errorf("without an install: %+v", got)
 	}
+	file(t, "x", root, "YARG Installs", "aaaa", "installation", "YARG.exe")
 	settings(install("aaaa", stableID))
 	if got := l.Find(YARG, Settings{YARGChannel: "nightly"}); got.Path != "" {
 		t.Errorf("the other channel: %+v", got)
 	}
+}
+
+// Without settings that name it, the launcher's installs are still found.
+func TestYARGInstallsScan(t *testing.T) {
+	env, root, settings := yarcComputer(t, "")
+	found := file(t, "x", root, "YARG Installs", "aaaa", "installation", "YARG.exe")
+	l, _ := fake(t, env)
+	args := []string{"-download-location", root}
+	if got := l.Find(YARG, Settings{}); got.Path != found || !slices.Equal(got.Args, args) {
+		t.Errorf("without settings: %+v", got)
+	}
+	// IDs that are paths are ignored, and the folder is found by listing it.
 	settings(install("..", stableID) + "," + install(`a\\..\\aaaa`, stableID))
-	if got := l.Find(YARG, Settings{}); got.Path != "" {
+	if got := l.Find(YARG, Settings{}); got.Path != found {
 		t.Errorf("a path for an ID: %+v", got)
 	}
 	file(t, `{"downloadLocation":"relative"}`, env["APPDATA"], "in.yarg.launcher", "settings.json")
-	if got := l.Find(YARG, Settings{}); got.Path != "" || got.Args != nil {
+	if got := l.Find(YARG, Settings{}); got.Path != found || !slices.Equal(got.Args, args) {
 		t.Errorf("relative folder: %+v", got)
+	}
+}
+
+func TestYARGFlexibleSettings(t *testing.T) {
+	moved, local := t.TempDir(), t.TempDir()
+	env := map[string]string{"LOCALAPPDATA": local}
+	stable := file(t, "x", moved, "YARG Installs", "zzzz", "installation", "YARG.exe")
+	nightly := file(t, "x", moved, "YARG Installs", "aaaa", "installation", "YARG.exe")
+	// Another spelling of the keys, in the launcher's other folder.
+	file(t, `{"download_location":"`+strings.ReplaceAll(moved, `\`, `\\`)+`","Active_Profiles":[`+
+		`{"UUID":"zzzz","Profile":{"Uuid":"`+stableID+`"}},{"uuid":"aaaa","profile":{"uuid":"`+nightlyID+`"}},7]}`,
+		local, "YARC", "settings.json")
+	l, _ := fake(t, env)
+	for channel, want := range map[string]string{"": stable, "nightly": nightly} {
+		got := l.Find(YARG, Settings{YARGChannel: channel})
+		if got.Path != want || !slices.Equal(got.Args, []string{"-download-location", moved}) {
+			t.Errorf("channel %q: %+v, want %s", channel, got, want)
+		}
+	}
+}
+
+func TestYARGOtherPlaces(t *testing.T) {
+	user, library, drive := t.TempDir(), t.TempDir(), t.TempDir()
+	songs := filepath.Join(library, "Songs")
+	l, _ := fake(t, map[string]string{"USERPROFILE": user})
+	l.Drives = func() []string { return []string{drive} }
+	for _, place := range []string{ // each is preferred to the one before
+		filepath.Join(drive, "Games", "YARG"), filepath.Join(library, "YARG"), filepath.Join(user, "Documents", "YARG"),
+	} {
+		want := file(t, "x", place, "YARG.exe")
+		got := l.Find(YARG, Settings{LibraryDirs: []string{songs}})
+		if got.Path != want || got.Args != nil {
+			t.Errorf("%s: %+v", place, got)
+		}
 	}
 }
 

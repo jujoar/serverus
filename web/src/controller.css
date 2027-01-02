@@ -1,26 +1,36 @@
-/* The controller's button glyphs, and the room their bar takes at the bottom. */
+/* The controller's button glyphs, their bar and the room it takes. */
 
-/* The colors printed on the pads, the same in every theme. Each holds its
-   letter at 4.5:1 or better. */
-:root {
-  --pad-green: #107c10; --pad-red: #c50f1f; --pad-blue: #0b5cd5; --pad-yellow: #f7b500; --pad-pink: #be185d;
-  --pad-ink: #ffffff; --pad-ink-dark: #151515;
+/* --glyph is a picture's height, set by what holds it. The pictures are drawn
+   for a dark ground: see gamepad/buttons.ts for the tones. */
+.pad-glyph { height: var(--glyph, 1.5rem); width: auto; max-width: none; }
+.pad-glyph[data-tone="ink"] { filter: invert(1); }
+:root[data-theme="light"] .pad-glyph[data-tone="ink"] { filter: none; }
+:root[data-theme="light"] .pad-glyph[data-tone="neutral"] { filter: invert(1) hue-rotate(180deg); }
+:root[data-theme="light"] .pad-glyph[data-tone="ring"] { border-radius: 9999px; background: #1b1f2b; }
+:root[data-theme="high-contrast"] .pad-glyph[data-tone="neutral"] { filter: brightness(1.2); }
+
+/* The bar: frosted where the browser can blur, solid elsewhere. */
+.pad-bar {
+  --glyph: 1.625rem;
+  --pad-surface: color-mix(in srgb, var(--bg-elevated) 35%, var(--bg-surface));
+  border: 0;
+  border-top: 1px solid var(--border-strong);
+  background: var(--pad-surface);
+  box-shadow: 0 -0.5rem 1.5rem -0.75rem var(--shadow-overlay);
 }
-
-.pad-glyph { height: 1.5rem; width: 1.5rem; }
-.pad-body { stroke: var(--text-muted); stroke-width: 1.5; }
-.pad-ink { fill: var(--pad-ink); }
-.pad-line { stroke: var(--pad-ink); }
-.pad-green .pad-body { fill: var(--pad-green); }
-.pad-red .pad-body { fill: var(--pad-red); }
-.pad-blue .pad-body { fill: var(--pad-blue); }
-.pad-pink .pad-body { fill: var(--pad-pink); }
-.pad-yellow .pad-body { fill: var(--pad-yellow); }
-.pad-yellow .pad-ink { fill: var(--pad-ink-dark); }
-/* Uncolored buttons and pills take the theme's own text on its own surface. */
-.pad-neutral .pad-body, .pad-pill .pad-body { fill: var(--bg-elevated); }
-.pad-neutral .pad-ink, .pad-pill .pad-ink { fill: var(--text-primary); }
-.pad-neutral .pad-line { stroke: var(--text-primary); }
+@supports (backdrop-filter: blur(1px)) {
+  .pad-bar { background: color-mix(in srgb, var(--pad-surface) 94%, transparent); backdrop-filter: blur(16px) saturate(140%); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .pad-bar { background: var(--pad-surface); backdrop-filter: none; }
+}
+:root[data-theme="high-contrast"] .pad-bar { border-top-width: 2px; background: var(--bg-surface); backdrop-filter: none; }
+/* The narrowest phones: less of the screen, as the prompts take two or three lines. */
+@media (max-width: 25.999rem) { .pad-bar { --glyph: 1.375rem; } }
+/* A hairline between getting around and acting. */
+@media (min-width: 40rem) {
+  .pad-actions { border-left: 1px solid var(--border-strong); padding-left: 1rem; }
+}
 
 /* --controller-bar is the bar's measured height, set while it shows. */
 :root:has([data-controller-bar]) { scroll-padding-bottom: var(--controller-bar, 0px); }

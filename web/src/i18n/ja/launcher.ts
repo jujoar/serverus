@@ -17,7 +17,7 @@ export default {
   'launcher.enable': 'ゲームランチャー',
   'launcher.enableHint': '管理者は Serverus からこの PC のゲームを起動できます（別のデバイスからも可能です）。他のユーザーには表示されず、プログラムを起動することもできません。',
   'launcher.detected': '検出: {path}',
-  'launcher.notDetected': 'この PC で {file} が見つかりません。下にパスを入力してください。',
+  'launcher.notDetected': 'このPCで{file}が見つかりません。Serverusの実行中にゲームを一度起動するか、下にパスを入力してください。',
   'launcher.path': '{file} のパス',
   'launcher.savePath': '{game} のパスを保存',
   'launcher.useDetected': '検出値を使う',
@@ -25,6 +25,9 @@ export default {
   'launcher.saved': 'ランチャーの設定を保存しました。',
   'launcher.program': 'ゲーム本体',
   'launcher.offHint': 'ゲームランチャーはオフです。「設定」→「ノード」でオンにできます。',
+  'launcher.rescan': '再検出',
+  'launcher.rescanFor': '{game}を再検出',
+  'launcher.rescanned': '検出が完了しました。',
 
   'hotkey.title': 'グローバルショートカット',
   'hotkey.combo': 'キーの組み合わせ',

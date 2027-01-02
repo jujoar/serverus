@@ -18,7 +18,7 @@ export default {
   'launcher.enable': 'Game launcher',
   'launcher.enableHint': 'Lets admins start games on this PC from Serverus, also from another device. Other users never see it and can never start a program.',
   'launcher.detected': 'Found: {path}',
-  'launcher.notDetected': '{file} was not found on this PC. Enter its path below.',
+  'launcher.notDetected': '{file} was not found on this PC. Start the game once while Serverus runs, or enter its path below.',
   'launcher.path': 'Path to {file}',
   'launcher.savePath': 'Save {game} path',
   'launcher.useDetected': 'Use detected',
@@ -26,6 +26,9 @@ export default {
   'launcher.saved': 'Launcher settings saved.',
   'launcher.program': 'Game program',
   'launcher.offHint': 'The game launcher is off. Turn it on under Settings → Node.',
+  'launcher.rescan': 'Re-scan',
+  'launcher.rescanFor': 'Detect {game} again',
+  'launcher.rescanned': 'Detection done.',
 
   'hotkey.title': 'Global shortcut',
   'hotkey.combo': 'Key combination',

@@ -150,19 +150,22 @@ export default function Shell({ user, restartRequired, onLogout }: Props) {
           />
         )}
         <div hidden={settings} className="flex flex-col gap-3">
-          {current === 'Library' && <LibraryView key={listing} isAdmin={isAdmin} />}
-          {current === 'Setlists' && <SetlistsView key={listing} />}
           {/* stays mounted so that results survive a tab switch */}
           {tabs.includes('Search') && (
-            <div hidden={current !== 'Search'}>
+            <div hidden={current !== 'Search'} className="view-enter">
               <SearchView isAdmin={isAdmin} visible={current === 'Search' && !settings} />
             </div>
           )}
-          {current === 'Downloads' && <DownloadsView isAdmin={isAdmin} />}
-          {current === 'Recent' && <RecentView isAdmin={isAdmin} />}
-          {current === 'Admin' && isAdmin && (
-            <AdminView user={user} section={adminSection} onSection={setAdminSection} adminSongsPending={inbox.pendingTabs.admin_songs} adminAccessPending={inbox.pendingTabs.admin_access} refreshInbox={inbox.refresh} />
-          )}
+          {/* keyed, so that each tab comes in anew */}
+          <div key={current} hidden={current === 'Search'} className="view-enter flex flex-col gap-3">
+            {current === 'Library' && <LibraryView key={listing} isAdmin={isAdmin} />}
+            {current === 'Setlists' && <SetlistsView key={listing} />}
+            {current === 'Downloads' && <DownloadsView isAdmin={isAdmin} />}
+            {current === 'Recent' && <RecentView isAdmin={isAdmin} />}
+            {current === 'Admin' && isAdmin && (
+              <AdminView user={user} section={adminSection} onSection={setAdminSection} adminSongsPending={inbox.pendingTabs.admin_songs} adminAccessPending={inbox.pendingTabs.admin_access} refreshInbox={inbox.refresh} />
+            )}
+          </div>
         </div>
       </main>
       </AddToSetlist.Provider>

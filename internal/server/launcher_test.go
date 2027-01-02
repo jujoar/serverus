@@ -51,6 +51,7 @@ type launchTest struct {
 	running            []uint32
 	focused, processes int
 	hotkey             *fakeHotkey
+	fake               *launcher.Launcher
 }
 
 func launchSetup(t *testing.T) *launchTest {
@@ -72,6 +73,7 @@ func launchSetup(t *testing.T) *launchTest {
 		t.Fatal(err)
 	}
 	fake := idleLauncher()
+	s.fake = fake
 	fake.Processes = func(string) ([]uint32, error) { s.processes++; return s.running, nil }
 	fake.Start = func(path string, args []string) error {
 		s.started = append(s.started, append([]string{path}, args...))

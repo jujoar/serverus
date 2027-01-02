@@ -11,6 +11,7 @@ export interface Prompt {
   tab?: string // the tab named by the label
 }
 
+const BACK_LABELS = { close: 'gamepad.close', back: 'gamepad.back', categories: 'gamepad.categories', closeSettings: 'gamepad.closeSettings' } as const
 const LAYER_LABELS = { player: 'gamepad.player', panels: 'gamepad.panels', return: 'gamepad.return' } as const
 
 function menuPrompt(): Prompt | null {
@@ -22,31 +23,33 @@ function menuPrompt(): Prompt | null {
   return tab ? { buttons, label: 'gamepad.backTo', tab } : { buttons, label: 'gamepad.back' }
 }
 
+const shown = (prompts: (Prompt | null)[]) => prompts.filter((p) => p !== null)
+
 function read() {
   const view = tabBarTarget()
   const layer = layerTarget()
   const doomed = quickDeleteTarget()
   const select = activateTarget()
   const out = backTarget()
-  const left: (Prompt | null)[] = [
-    menuPrompt(),
+  const system = [menuPrompt()]
+  const nav: (Prompt | null)[] = [
     canSwitchTabs() ? { buttons: [BUTTON.lb, BUTTON.rb], label: 'gamepad.tabs' } : null,
     view ? { buttons: [BUTTON.view], label: view === 'return' ? 'gamepad.return' : 'gamepad.tabBar' } : null,
   ]
-  const right: (Prompt | null)[] = [
+  const actions: (Prompt | null)[] = [
     layer ? { buttons: [BUTTON.y], label: LAYER_LABELS[layer] } : null,
     doomed && doomed.getAttribute('aria-disabled') !== 'true'
       ? { buttons: [BUTTON.x], label: doomed.dataset.quickDelete === 'remove' ? 'action.remove' : 'gamepad.delete' }
       : null,
     select ? { buttons: [BUTTON.a], label: select === 'change' ? 'gamepad.change' : 'gamepad.select' } : null,
-    out ? { buttons: [BUTTON.b], label: out === 'close' ? 'gamepad.close' : 'gamepad.back' } : null,
+    out ? { buttons: [BUTTON.b], label: BACK_LABELS[out] } : null,
   ]
-  return { left: left.filter((p) => p !== null), right: right.filter((p) => p !== null) }
+  return { system: shown(system), nav: shown(nav), actions: shown(actions) }
 }
 
 /** The prompts, read again as the focus moves and the page changes. */
 export function useControllerPrompts() {
-  const [prompts, setPrompts] = useState<ReturnType<typeof read>>({ left: [], right: [] })
+  const [prompts, setPrompts] = useState<ReturnType<typeof read>>({ system: [], nav: [], actions: [] })
 
   useEffect(() => {
     let timer: number | undefined
@@ -64,7 +67,7 @@ export function useControllerPrompts() {
       timer ??= window.setTimeout(update, 30)
     }
     const observer = new MutationObserver(soon)
-    observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['open', 'hidden', 'disabled', 'aria-disabled', 'data-tab'] })
+    observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['open', 'hidden', 'disabled', 'aria-disabled', 'data-tab', 'data-popup'] })
     document.addEventListener('focusin', soon)
     document.addEventListener('focusout', soon)
     update()

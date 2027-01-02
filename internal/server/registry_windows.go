@@ -4,10 +4,12 @@ import (
 	"strings"
 	"syscall"
 	"unsafe"
+
+	"serverus/internal/launcher"
 )
 
-// cloneHeroInstallDirs reads Clone Hero's install folder from the uninstall
-// entries. It is best effort: unreadable keys are skipped.
+// cloneHeroInstallDirs reads Clone Hero's folders from the uninstall entries. It
+// is best effort: unreadable keys are skipped.
 func cloneHeroInstallDirs() (dirs []string) {
 	const uninstall = `\Microsoft\Windows\CurrentVersion\Uninstall`
 	for _, root := range []syscall.Handle{syscall.HKEY_CURRENT_USER, syscall.HKEY_LOCAL_MACHINE} {
@@ -27,9 +29,8 @@ func cloneHeroInstallDirs() (dirs []string) {
 					continue
 				}
 				if strings.Contains(strings.ToLower(stringValue(app, "DisplayName")), "clone hero") {
-					if dir := strings.Trim(stringValue(app, "InstallLocation"), `" `); dir != "" {
-						dirs = append(dirs, dir)
-					}
+					dirs = append(dirs, launcher.InstallDirs(stringValue(app, "InstallLocation"),
+						stringValue(app, "DisplayIcon"), stringValue(app, "UninstallString"))...)
 				}
 				syscall.RegCloseKey(app)
 			}

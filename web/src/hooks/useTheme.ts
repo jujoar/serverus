@@ -23,9 +23,12 @@ function current(): Theme {
   return saved ?? (moreContrast.matches ? 'high-contrast' : 'studio-teal')
 }
 
+// A theme being looked at in Settings, shown without being saved.
+let preview: Theme | undefined
+
 function apply() {
   const root = document.documentElement
-  root.dataset.theme = current()
+  root.dataset.theme = preview ?? current()
   // The browser and PWA chrome follow the page background.
   const canvas = getComputedStyle(root).getPropertyValue('--bg-canvas').trim()
   if (canvas) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', canvas)
@@ -37,6 +40,12 @@ export function initTheme() {
   apply()
   moreContrast.addEventListener('change', apply)
   window.addEventListener('storage', apply)
+}
+
+/** Shows a theme without saving it; none: back to the saved one. */
+export function previewTheme(theme?: Theme) {
+  preview = theme
+  apply()
 }
 
 function setTheme(theme: Theme) {
