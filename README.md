@@ -127,7 +127,7 @@ Select **Phone / QR** (in the ☰ menu on narrow screens) and scan the code from
 
 ### Settings
 
-Open **Settings** from the gear button or the account menu. Theme and language are saved to your account on that PC, so they follow you to any browser or phone that connects to it; they do not sync between PCs. UI scale is saved in each browser. Admins can also choose how Serverus opens on its own PC (**Browser tab**, **App window** or **Fullscreen**; **Apply** restarts Serverus there in that mode), and set its setlists folder, YARG channel and folders, score files, game launcher and hotkey. Each browser can also hide main-bar tabs it does not use and pick its controller icons; themes and icons preview as you move through the list. Some messages from the server are still in English.
+Open **Settings** from the gear button or the ☰ menu. Theme and language are saved to your account on that PC, so they follow you to any browser or phone that connects to it; they do not sync between PCs. UI scale is saved in each browser. Admins can also choose how Serverus opens on its own PC (**Browser tab**, **App window** or **Fullscreen**; **Apply** restarts Serverus there in that mode), and set its setlists folder, YARG channel and folders, score files, game launcher and hotkey. Each browser can also choose which views are pinned to the top bar (every view stays in the ☰ menu) and pick its controller icons; themes and icons preview as you move through the list. Some messages from the server are still in English.
 
 ### TV and handheld
 
@@ -139,7 +139,7 @@ Open **Settings** from the gear button or the account menu. Theme and language a
 
 With the portable version, use the path to your `Serverus.exe`. Sign in once in that window; it remembers you. **F11** switches between fullscreen and a window. Closing the window leaves Serverus in the tray, and starting it again brings the window back. To skip the shortcut, choose **App window** or **Fullscreen** under **Settings** instead; command-line options take precedence.
 
-While a gamepad is in use, a bar at the bottom shows what each button does. **Menu** opens Settings, **View** jumps to the current tab, and **Y** jumps to the audio player and back. In Settings, **B** returns from a panel to the categories.
+While a gamepad is in use, a bar at the bottom shows what each button does. **Menu** opens the ☰ menu with every view and Settings, **View** jumps to the current tab, and **Y** jumps to the audio player and back. In Settings, **B** returns from a panel to the categories.
 
 ### Setlists
 
@@ -240,6 +240,14 @@ Their own dependencies are listed in [go.mod](go.mod) and [web/package-lock.json
 - **Public `scoredata.bin` parsers**, consulted for the layout of Clone Hero's score file: [story-hero](https://github.com/jphastings/story-hero) (no license stated), [DMBot](https://github.com/jpetersen5/DMBot) (Apache-2.0), [d-level-tracker](https://github.com/Staycation44/d-level-tracker) (GPL-3.0), [clonehero-score-exporter](https://github.com/Staycation44/clonehero-score-exporter) (GPL-3.0) and [CH_HiScore](https://github.com/Dr-Goofenthol/CH_HiScore) (no license stated).
 - **[webview/webview](https://github.com/webview/webview)** (MIT, Copyright Serge Zaitsev and Steffen André Langnes): consulted for how the WebView2 Runtime is started without Microsoft's loader DLL. The [Microsoft Edge WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) Runtime is used as installed on the PC and is not bundled.
 - **[YARG](https://github.com/YARC-Official/YARG)** and **[YARG.Core](https://github.com/YARC-Official/YARG.Core)** (LGPL-3.0), and the **[YARC Launcher](https://github.com/YARC-Official/YARC-Launcher)** (YARG License 1.0): public format references only, for playlists, scores, chart hashes and launcher settings. No code, logos, assets or binaries of theirs are copied or bundled.
+- **Community spreadsheets**, built into the catalog: *Performance Mode Videos for Clone Hero* by thardwardy, *Wasting Disk Space Since 2021* by sage2001 and moocartoons' *Music Video Time Codes*, plus any public sheet an admin adds. Serverus reads their links and shows each entry with the sheet's own credits and notes. No sheet, video or file of theirs is bundled: downloads come from the Google Drive, MEGA and YouTube addresses the sheets give.
+
+### Optional Tools (Downloaded Only on Request, Never Bundled)
+
+- **[yt-dlp](https://github.com/yt-dlp/yt-dlp)** (Unlicense): downloads the video of a catalog entry from YouTube.
+- **[Deno](https://github.com/denoland/deno)** (MIT): the JavaScript runtime yt-dlp needs for YouTube, installed only where no compatible runtime is found.
+
+An admin confirms before either is downloaded from its official GitHub release, and each is checked against its SHA-256 checksum.
 
 Thanks to the Clone Hero and YARG communities: the chart authors, spreadsheet curators and custom highway and venue creators whose work this is all about.
 

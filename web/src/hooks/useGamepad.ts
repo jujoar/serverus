@@ -3,7 +3,7 @@ import { BUTTON } from '../gamepad/buttons'
 import { familyOf } from '../gamepad/family'
 import { activate, back, move, quickDelete, visitLayers } from './gamepadActions'
 import { createScroller } from './gamepadScroll'
-import { switchTab, toggleSettings, toggleTabBar } from './gamepadShell'
+import { switchTab, toggleMenu, toggleTabBar } from './gamepadShell'
 import { publishPad } from './padStatus'
 
 const REPEAT_DELAY = 400
@@ -20,7 +20,7 @@ const BUTTONS: Record<number, () => void> = {
   [BUTTON.lb]: () => switchTab(-1),
   [BUTTON.rb]: () => switchTab(1),
   [BUTTON.view]: toggleTabBar,
-  [BUTTON.menu]: toggleSettings,
+  [BUTTON.menu]: toggleMenu,
 }
 const DIRECTIONS = [
   { button: 12, axis: 1, sign: -1, x: 0, y: -1 },

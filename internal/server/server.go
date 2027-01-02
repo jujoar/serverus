@@ -16,6 +16,7 @@ import (
 	"serverus/internal/config"
 	"serverus/internal/db"
 	"serverus/internal/downloader"
+	filehost "serverus/internal/downloader/resolve"
 	"serverus/internal/launcher"
 	"serverus/internal/mesh"
 	"serverus/internal/providers"
@@ -24,6 +25,9 @@ import (
 	"serverus/internal/setlists"
 	"serverus/internal/spotify"
 	"serverus/internal/updater"
+	"serverus/internal/visuals/mega"
+	"serverus/internal/visuals/sheets"
+	"serverus/internal/visuals/ytdlp"
 	"serverus/internal/yarg"
 )
 
@@ -86,6 +90,12 @@ type server struct {
 	restarting atomic.Bool // a restart has been asked for
 	seen       seenCharts  // what searches told of their charts
 	merges     merges      // video packs being merged into the library
+
+	tools       *ytdlp.Manager   // yt-dlp; nil if unavailable
+	sheetClient *http.Client     // downloads community sheets
+	files       *filehost.Client // downloads what the catalog links
+	mega        *mega.Client     // downloads MEGA links
+	catalogMu   sync.Mutex       // one sheet is read at a time
 }
 
 // Option adds an optional dependency to the server.
@@ -121,7 +131,8 @@ func New(cfg *config.Config, store *db.DB, opts ...Option) http.Handler {
 		installDirs: cloneHeroInstallDirs, joins: newJoinStore(),
 		spotify: spotify.NewClient(), matchTurn: make(chan struct{}, 1), scoreDefault: defaultScorePath,
 		gameRunning: setlists.GameRunning, yargRunning: setlists.YargRunning, yargBase: defaultYargBase,
-		launcher: defaultLauncher()}
+		launcher: defaultLauncher(), sheetClient: sheets.NewClient(), files: catalogClient(),
+		mega: mega.NewClient()}
 	for _, opt := range opts {
 		opt(s)
 	}
@@ -131,6 +142,9 @@ func New(cfg *config.Config, store *db.DB, opts ...Option) http.Handler {
 	if s.setlists == nil { // no folder, so no file is touched
 		none := func() string { return "" }
 		s.setlists = setlists.NewManager(store, s.logger, none, none, s.readOnly)
+	}
+	if s.worker != nil {
+		s.worker.Handle(catalogProvider, s.runCatalogJob)
 	}
 	// So that setlists keep naming their songs as charts are hashed and rewritten.
 	s.setlists.SetLibrary(s.setlistCharts, cfg.NodeID)

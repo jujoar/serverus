@@ -87,6 +87,17 @@ func (m *merges) begin(token string, overwrite bool) (*mergeSource, string) {
 	return src, ""
 }
 
+// claim marks the job of an unpreviewed pack as running; false if one is.
+func (m *merges) claim(src *mergeSource) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.job.State == mergeRunning {
+		return false
+	}
+	m.job = mergeJob{State: mergeRunning, Total: len(src.plan.Matches), TotalBytes: src.plan.Bytes(false)}
+	return true
+}
+
 // applyMerge starts extracting a previewed pack. It can take long, so it runs on
 // its own and mergeStatus tells how far it is.
 func (s *server) applyMerge(w http.ResponseWriter, r *http.Request) {
@@ -110,7 +121,10 @@ func (s *server) applyMerge(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.importing.Add(1) // an update must not restart the server now
-	go s.runMerge(src, root, req.Overwrite)
+	go func() {
+		defer s.importing.Add(-1)
+		s.finishMerge(src, root, req.Overwrite)
+	}()
 	writeJSON(w, http.StatusAccepted, s.merges.status())
 }
 
@@ -159,10 +173,9 @@ func (s *server) merge(src *mergeSource, root string, overwrite bool) (result vi
 	return result, err
 }
 
-func (s *server) runMerge(src *mergeSource, root string, overwrite bool) {
-	defer s.importing.Add(-1)
-	var result visuals.Result
-	err := errors.New("merge stopped")
+// finishMerge merges a claimed pack and records how it ended.
+func (s *server) finishMerge(src *mergeSource, root string, overwrite bool) (result visuals.Result, err error) {
+	err = errors.New("merge stopped")
 	defer func() {
 		if p := recover(); p != nil {
 			s.logger.Error("panic in merge", "panic", p)
@@ -179,6 +192,7 @@ func (s *server) runMerge(src *mergeSource, root string, overwrite bool) {
 		s.logger.Error("merge failed", "err", err)
 	}
 	s.logger.Info("videos merged", "added", result.Added, "skipped", result.Skipped, "failed", result.Failed)
+	return result, err
 }
 
 func (s *server) mergeStatus(w http.ResponseWriter, _ *http.Request) {

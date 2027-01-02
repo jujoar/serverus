@@ -78,6 +78,10 @@ func (s *server) enqueueDownload(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "provider_song_id is required")
 		return
 	}
+	if req.ProviderID == catalogProvider { // a retry
+		s.queueCatalog(w, r, db.Download{ProviderSongID: req.ProviderSongID, Title: req.Title, Artist: req.Artist, Charter: req.Charter})
+		return
+	}
 	if req.Downchart && s.readOnly() {
 		writeError(w, http.StatusForbidden, readOnlyDownchart)
 		return

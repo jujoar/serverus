@@ -1,4 +1,6 @@
 // Shapes of the Go API (internal/server).
+import type { CatalogDownload } from './catalogTypes'
+
 export type Mode = 'unconfigured' | 'server' | 'client' | 'node'
 export type SyncMode = 'read_write' | 'read_only'
 export type Role = 'admin' | 'user'
@@ -250,6 +252,7 @@ export interface Download {
   // Live values of the running job; zero otherwise.
   bytes_downloaded: number
   total_bytes: number // 0 if unknown
+  catalog?: CatalogDownload // only for a catalog job
   speed_bps: number
   finishing: boolean // downloaded, being added to the library
   can_cancel: boolean

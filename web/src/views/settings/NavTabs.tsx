@@ -2,7 +2,7 @@ import Switch from '../../components/Switch'
 import { NAV_TABS, useNavTabs } from '../../hooks/useNavTabs'
 import { t } from '../../i18n'
 
-/** Which tabs this device's main bar holds. Settings is always at hand. */
+/** Which views this device pins to its main bar. All of them stay in the menu. */
 export default function NavTabs() {
   const [shown, show] = useNavTabs()
 

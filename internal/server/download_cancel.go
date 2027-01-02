@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"time"
@@ -43,6 +44,13 @@ type downloadView struct {
 	// Gone: the song it became is no longer in the library. Unknown, and so
 	// false, for downloads from before their landing place was recorded.
 	Gone bool `json:"gone,omitempty"`
+	// Catalog is set for a download of the visuals catalog, which has no chart.
+	Catalog *catalogDownload `json:"catalog,omitempty"`
+}
+
+type catalogDownload struct {
+	Target string `json:"target"`
+	catalogResult
 }
 
 // downloadViewer renders downloads for the signed-in user, and tells which they
@@ -64,6 +72,18 @@ func (s *server) downloadViewer(ctx context.Context) (view func(db.Download) dow
 			CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt,
 		}
 		plain(&v.Title, &v.Artist, &v.Charter)
+		if d.ProviderID == catalogProvider {
+			var job catalogJob
+			entry := &catalogDownload{}
+			// Both are written by this server: one that cannot be read tells nothing.
+			if json.Unmarshal([]byte(d.Meta), &job) == nil {
+				entry.Target = job.Target
+			}
+			if d.Note != "" && json.Unmarshal([]byte(d.Note), &entry.catalogResult) != nil {
+				entry.catalogResult = catalogResult{}
+			}
+			v.Catalog, v.Note = entry, ""
+		}
 		if d.Status == db.StatusFailed && d.ErrorMessage == db.CancelledMessage {
 			v.Status, v.ErrorMessage = statusCancelled, ""
 		}

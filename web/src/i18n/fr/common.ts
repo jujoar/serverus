@@ -79,7 +79,7 @@ const fr: Record<keyof typeof en, string> = {
   'gamepad.player': 'Lecteur',
   'gamepad.change': 'Changer',
   'gamepad.close': 'Fermer',
-  'gamepad.backTo': 'Retour à {tab}',
+  'gamepad.menu': 'Menu',
   'gamepad.tabBar': 'Barre d’onglets',
   'gamepad.return': 'Revenir',
   'gamepad.categories': 'Catégories',

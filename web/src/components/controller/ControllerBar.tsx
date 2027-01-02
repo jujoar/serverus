@@ -30,12 +30,12 @@ function Bar() {
 
   const list = (group: string, prompts: Prompt[], className: string) => prompts.length > 0 && (
     <ul data-group={group} className={`flex flex-wrap items-center gap-x-3 gap-y-1 sm:gap-x-4 ${className}`}>
-      {prompts.map(({ buttons, label, tab }) => (
+      {prompts.map(({ buttons, label }) => (
         <li key={buttons[0]} ref={fadeIn} className="flex items-center gap-1.5 whitespace-nowrap sm:min-h-8">
           <span className="flex gap-0.5">
             {buttons.map((button) => <ControllerGlyph key={button} family={family} button={button} />)}
           </span>
-          <span>{t(label, tab ? { tab: t(`tabs.${tab}` as 'tabs.Library') } : undefined)}</span>
+          <span>{t(label)}</span>
         </li>
       ))}
     </ul>

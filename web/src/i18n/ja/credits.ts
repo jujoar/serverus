@@ -35,4 +35,11 @@ export default {
   'credits.webview': 'Microsoft のローダー DLL を使わずに WebView2 を起動する方法の参考。WebView2 ランタイムは PC にインストール済みのものを使い、同梱していません。',
   'credits.yarg': 'プレイリスト、スコア、譜面ハッシュに関する情報を公開ソースで確認しました。',
   'credits.yarcLauncher': 'YARG を見つけるため、設定に関する情報を公開ソースで確認しました。',
+  'credits.tools': 'オプションのツール',
+  'credits.toolsIntro': '管理者が指示した場合にのみ、公式リリースからダウンロードします。',
+  'credits.ytdlp': 'カタログの動画を YouTube からダウンロードします。',
+  'credits.deno': 'yt-dlp が YouTube で必要とする JavaScript ランタイムです。',
+  'credits.performanceSheet': 'パフォーマンスモード動画のコミュニティシートです。カタログに組み込まれています。',
+  'credits.packSheet': 'パフォーマンスモードのパック、ハイウェイ、ステージのコミュニティシートです。カタログに組み込まれています。',
+  'credits.timecodeSheet': '動画のタイムコードのコミュニティシートです。カタログに組み込まれています。',
 }

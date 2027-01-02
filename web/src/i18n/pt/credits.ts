@@ -35,4 +35,11 @@ export default {
   'credits.webview': 'Mostra como iniciar o WebView2 sem a DLL carregadora da Microsoft. O WebView2 Runtime é usado como está instalado e não é distribuído junto.',
   'credits.yarg': 'Código público lido para obter dados sobre playlists, pontuações e hashes de charts.',
   'credits.yarcLauncher': 'Código público lido para obter dados sobre as configurações e encontrar o YARG.',
+  'credits.tools': 'Ferramentas opcionais',
+  'credits.toolsIntro': 'Baixadas somente quando um administrador pede, dos lançamentos oficiais.',
+  'credits.ytdlp': 'Baixa do YouTube os vídeos do catálogo.',
+  'credits.deno': 'O runtime JavaScript de que o yt-dlp precisa para o YouTube.',
+  'credits.performanceSheet': 'Uma planilha da comunidade com vídeos do Performance Mode, incluída no catálogo.',
+  'credits.packSheet': 'Uma planilha da comunidade com pacotes do Performance Mode, highways e palcos, incluída no catálogo.',
+  'credits.timecodeSheet': 'Uma planilha da comunidade com tempos de sincronia de vídeos, incluída no catálogo.',
 }

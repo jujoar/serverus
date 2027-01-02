@@ -79,7 +79,7 @@ export default {
   'gamepad.player': 'Player',
   'gamepad.change': 'Change',
   'gamepad.close': 'Close',
-  'gamepad.backTo': 'Back to {tab}',
+  'gamepad.menu': 'Menu',
   'gamepad.tabBar': 'Tab bar',
   'gamepad.return': 'Return',
   'gamepad.categories': 'Categories',

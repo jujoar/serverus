@@ -79,7 +79,7 @@ const ja: Record<keyof typeof en, string> = {
   'gamepad.player': 'プレーヤー',
   'gamepad.change': '変更',
   'gamepad.close': '閉じる',
-  'gamepad.backTo': '{tab}に戻る',
+  'gamepad.menu': 'メニュー',
   'gamepad.tabBar': 'タブバー',
   'gamepad.return': '元の位置へ',
   'gamepad.categories': 'カテゴリ',

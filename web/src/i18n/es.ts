@@ -1,4 +1,5 @@
 import type { Dictionary } from './en'
+import catalog from './es/catalog'
 import common from './es/common'
 import credits from './es/credits'
 import doctor from './es/doctor'
@@ -14,5 +15,5 @@ import sources from './es/sources'
 import transfer from './es/transfer'
 import visuals from './es/visuals'
 
-const es: Dictionary = { ...common, ...shell, ...library, ...manage, ...setup, ...maintenance, ...transfer, ...sources, ...doctor, ...scores, ...setlists, ...launcher, ...credits, ...visuals }
+const es: Dictionary = { ...common, ...shell, ...library, ...manage, ...setup, ...maintenance, ...transfer, ...sources, ...doctor, ...scores, ...setlists, ...launcher, ...credits, ...visuals, ...catalog }
 export default es

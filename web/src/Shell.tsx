@@ -56,7 +56,7 @@ export default function Shell({ user, restartRequired, onLogout }: Props) {
   const networkPending = inbox.pendingTabs.network
 
   const {
-    tabs, current, showTab, openLink, listing,
+    views, tabs, current, showTab, openLink, listing,
     settings, section, setSection, openSettings, closeSettings, gear,
     adminSection, setAdminSection,
   } = useShellNav(isAdmin, networkPending)
@@ -101,7 +101,7 @@ export default function Shell({ user, restartRequired, onLogout }: Props) {
         </button>
         <NotificationBell inbox={inbox} onNavigate={openLink} />
         <LaunchControl launcher={launcher} open={launching} onOpen={() => setLaunching(true)} onClose={() => setLaunching(false)} />
-        <button ref={gear} type="button" className="icon-btn aria-[current=page]:border-accent aria-[current=page]:text-accent aria-[current=page]:shadow-[inset_0_-3px_0_var(--accent-primary)]" data-focusable aria-label={settingsLabel} title={settingsLabel} aria-current={settings ? 'page' : undefined} data-settings onClick={() => openSettings()}>
+        <button ref={gear} type="button" className="icon-btn aria-[current=page]:border-accent aria-[current=page]:text-accent aria-[current=page]:shadow-[inset_0_-3px_0_var(--accent-primary)]" data-focusable aria-label={settingsLabel} title={settingsLabel} aria-current={settings ? 'page' : undefined} onClick={() => openSettings()}>
           <Icon name="settings" />
           {networkPending > 0 ? (
             <span data-network-dot className="alert-dot" aria-hidden />
@@ -109,7 +109,7 @@ export default function Shell({ user, restartRequired, onLogout }: Props) {
             updateReady && <span data-update-dot className="absolute top-1.5 right-1.5 size-2 rounded-full bg-accent" aria-hidden />
           )}
         </button>
-        <AccountMenu user={user} onPhone={() => setConnecting(true)} onGames={games.length ? () => setLaunching(true) : undefined} gameRunning={games.some((g) => g.running)} onSettings={() => openSettings()} onSignOut={() => void logout()} />
+        <AccountMenu user={user} views={views} current={settings ? undefined : current} pending={pending} onShow={showTab} onPhone={() => setConnecting(true)} onGames={games.length ? () => setLaunching(true) : undefined} gameRunning={games.some((g) => g.running)} onSettings={() => openSettings()} onSignOut={() => void logout()} />
       </header>
       {connecting && <ConnectModal onClose={() => setConnecting(false)} />}
 
@@ -158,11 +158,9 @@ export default function Shell({ user, restartRequired, onLogout }: Props) {
         )}
         <div hidden={settings} className="flex flex-col gap-3">
           {/* stays mounted so that results survive a tab switch */}
-          {tabs.includes('Search') && (
-            <div hidden={current !== 'Search'} className="view-enter">
-              <SearchView isAdmin={isAdmin} visible={current === 'Search' && !settings} />
-            </div>
-          )}
+          <div hidden={current !== 'Search'} className="view-enter">
+            <SearchView isAdmin={isAdmin} visible={current === 'Search' && !settings} />
+          </div>
           {/* keyed, so that each tab comes in anew */}
           <div key={current} hidden={current === 'Search'} className="view-enter flex flex-col gap-3">
             {current === 'Library' && <LibraryView key={listing} isAdmin={isAdmin} />}

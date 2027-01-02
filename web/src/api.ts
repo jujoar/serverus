@@ -1,4 +1,5 @@
 // Typed client for the Go API (internal/server).
+import { catalogApi } from './apiCatalog'
 import { visualsApi } from './apiVisuals'
 import { ApiError, call, upload } from './http'
 import { t } from './i18n'
@@ -12,6 +13,7 @@ import type {
   Game, LauncherChange, LauncherStatus, LaunchReply,
 } from './types'
 
+export type * from './catalogTypes'
 export type * from './types'
 export { ApiError, codeText, errorText, setUnauthorizedHandler } from './http'
 
@@ -66,6 +68,7 @@ export async function textFile(url: string): Promise<string> {
 }
 
 export const api = {
+  ...catalogApi,
   ...visualsApi,
   configStatus: () => call<ConfigStatus>('GET', '/api/config/status'),
   createNetwork: (body: CreateNetworkBody) => call<{ join_code: string }>('POST', '/api/setup/create-network', body),

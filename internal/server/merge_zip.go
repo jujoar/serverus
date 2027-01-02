@@ -2,6 +2,7 @@ package server
 
 import (
 	"archive/zip"
+	"context"
 	"errors"
 	"mime"
 	"net/http"
@@ -95,8 +96,8 @@ func (s *server) packSource(w http.ResponseWriter, r *http.Request, songsDir str
 
 // packSongs is the folder songs a pack can be merged into, and whether one has a
 // video already.
-func (s *server) packSongs(r *http.Request, root string) ([]visuals.LibrarySong, func(visuals.LibrarySong) bool, error) {
-	songs, err := s.store.ListSongsByGame(r.Context(), "clone-hero")
+func (s *server) packSongs(ctx context.Context, root string) ([]visuals.LibrarySong, func(visuals.LibrarySong) bool, error) {
+	songs, err := s.store.ListSongsByGame(ctx, "clone-hero")
 	if err != nil {
 		return nil, nil, err
 	}
@@ -155,7 +156,7 @@ func (s *server) previewMerge(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer zr.Close()
-	songs, hasVideo, err := s.packSongs(r, root)
+	songs, hasVideo, err := s.packSongs(r.Context(), root)
 	if err != nil {
 		internalError(w, err)
 		return
