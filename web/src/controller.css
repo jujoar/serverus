@@ -1,13 +1,12 @@
 /* The controller's button glyphs, their bar and the room it takes. */
 
 /* --glyph is a picture's height, set by what holds it. The pictures are drawn
-   for a dark ground: see gamepad/buttons.ts for the tones. */
+   for a dark ground, their symbols cut out: see gamepad/buttons.ts. */
 .pad-glyph { height: var(--glyph, 1.5rem); width: auto; max-width: none; }
-.pad-glyph[data-tone="ink"] { filter: invert(1); }
-:root[data-theme="light"] .pad-glyph[data-tone="ink"] { filter: none; }
-:root[data-theme="light"] .pad-glyph[data-tone="neutral"] { filter: invert(1) hue-rotate(180deg); }
-:root[data-theme="light"] .pad-glyph[data-tone="ring"] { border-radius: 9999px; background: #1b1f2b; }
-:root[data-theme="high-contrast"] .pad-glyph[data-tone="neutral"] { filter: brightness(1.2); }
+:root[data-theme="light"] .pad-glyph[data-tone="neutral"] { filter: invert(0.85); } /* charcoal */
+/* Charcoal behind a colored disc's cut-out symbol only, which would wash out
+   against a light surface. Nothing of it shows around the disc. */
+:root[data-theme="light"] .pad-glyph[data-tone="color"] { background: radial-gradient(closest-side, #262626 80%, transparent 82%); }
 
 /* The bar: frosted where the browser can blur, solid elsewhere. */
 .pad-bar {

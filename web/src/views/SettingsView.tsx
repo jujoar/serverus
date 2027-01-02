@@ -87,7 +87,7 @@ export default function SettingsView({ user, updates, launcher, section, onSecti
               <GameProgram game="yarg" launcher={launcher} />
             </>
           )}
-          {current === 'ui' && <Appearance />}
+          {current === 'ui' && <Appearance isAdmin={isAdmin} />}
           {current === 'node' && (
             <>
               <NodeIdentity />

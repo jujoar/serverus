@@ -13,17 +13,17 @@ import (
 	"path/filepath"
 )
 
-var version = [4]uint16{1, 6, 2, 0}
+var version = [4]uint16{1, 6, 3, 0}
 
 var versionStrings = [][2]string{
 	{"CompanyName", "JuJoAr Labs"},
 	{"FileDescription", "Serverus"},
-	{"FileVersion", "1.6.2"},
+	{"FileVersion", "1.6.3"},
 	{"InternalName", "Serverus"},
 	{"LegalCopyright", "Copyright (c) 2026 JuJoAr Labs"},
 	{"OriginalFilename", "Serverus.exe"},
 	{"ProductName", "Serverus"},
-	{"ProductVersion", "1.6.2"},
+	{"ProductVersion", "1.6.3"},
 }
 
 type icon struct {

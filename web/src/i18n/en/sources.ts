@@ -30,6 +30,8 @@ export default {
   'code.spotify_busy': 'Spotify is busy. Wait a moment and try again.',
   'code.spotify_unreachable': 'Could not reach Spotify. Check the connection and try again.',
 
+  'spotify.toggle': 'Spotify playlists',
+  'spotify.toggleHint': 'Shows playlist import and matching in Search on this device. Turning it off deletes nothing.',
   'spotify.title': 'Import Spotify playlist',
   'spotify.url': 'Public playlist link',
   'spotify.limit': 'Public playlists only. Spotify lists about 100 songs this way, so longer playlists are cut short.',

@@ -91,6 +91,11 @@ async function webComponents() {
   return [...names].sort().map(npmComponent)
 }
 
+// Art copied into the app, which neither build graph names.
+const assetComponents = () => [
+  ['Kenney Input Prompts 1.5, controller button glyphs (CC0 1.0 Public Domain)', [['LICENSE.txt', read(web, 'src/assets/glyphs/LICENSE.txt')]]],
+]
+
 function section([title, files]) {
   const body = files.map(([file, text]) => `--- ${file} ---\n\n${text}`).join('\n\n')
   if (body.split('\n').includes(RULE)) throw new Error(`${title}: a license text holds the section rule`)
@@ -98,7 +103,7 @@ function section([title, files]) {
 }
 
 if (!existsSync(join(root, 'LICENSE'))) throw new Error('run from the repository')
-const components = [...goComponents(), ...(await webComponents())]
+const components = [...goComponents(), ...(await webComponents()), ...assetComponents()]
 const header = `THIRD-PARTY NOTICES
 
 Serverus is an independent project by JuJoAr Labs, released under the MIT

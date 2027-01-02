@@ -5,11 +5,12 @@ import { t } from '../../i18n'
 import ControllerIcons from './ControllerIcons'
 import LanguageSelect from './LanguageSelect'
 import NavTabs from './NavTabs'
+import SpotifyPlaylists from './SpotifyPlaylists'
 import ThemeSelect from './ThemeSelect'
 
 const SCALES = ['auto', 'desktop', 'tv'] as const
 
-export default function Appearance() {
+export default function Appearance({ isAdmin }: { isAdmin: boolean }) {
   const [scale, setScale] = useUiScale()
 
   return (
@@ -28,6 +29,7 @@ export default function Appearance() {
       </div>
       <ControllerIcons />
       <NavTabs />
+      {isAdmin && <SpotifyPlaylists />}
     </>
   )
 }

@@ -2,6 +2,21 @@
 
 Notable changes to Serverus. A version's section becomes its GitHub release notes, which the app also shows as plain text (first 60 lines) under Settings → About: keep each bullet on one line, without tables or code blocks.
 
+## [1.6.3] - 2027-01-02
+
+A quieter Search page and new controller button images.
+
+**Updating:** from 1.3.0 or newer, use **Settings → About**; 1.2.0 and older need one manual install.
+
+### Spotify Playlists Toggle
+- New **Spotify playlists** switch under **Settings → UI**, for admins: off by default and saved in each browser.
+- While it is off, Search hides **Import Spotify playlist** and its window. No saved data is removed, and the server is unchanged.
+
+### Controller Glyphs
+- All Xbox, PlayStation and Nintendo button images are new, from Kenney's CC0 1.0 **Input Prompts 1.5**, and stay sharp at every size.
+- On the **Light** theme they adapt for contrast.
+- Kenney is credited under **Settings → About → Credits**, in the README and in `THIRD_PARTY_NOTICES.txt`.
+
 ## [1.6.2] - 2027-01-01
 
 Compact song cards, tidier Settings, and an on-screen keyboard and right-stick scrolling for gamepads.

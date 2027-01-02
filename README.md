@@ -7,7 +7,7 @@
 <p align="center"><b>Self-hosted Clone Hero library sync, downcharter &amp; living-room hub</b></p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/release-v1.6.2-2dd4bf" alt="Release v1.6.2">
+  <img src="https://img.shields.io/badge/release-v1.6.3-2dd4bf" alt="Release v1.6.3">
   <img src="https://img.shields.io/badge/Go-1.26%2B-00ADD8?logo=go&amp;logoColor=white" alt="Go 1.26+">
   <img src="https://img.shields.io/badge/platform-Windows-0078D4" alt="Platform: Windows">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="License: MIT"></a>
@@ -24,7 +24,7 @@ Clone Hero is at its best with a full library and friends around, and keeping th
 
 ## Key features
 
-**New in 1.6.2:** compact song cards that open for details and actions, a language list that previews as you move, and on a gamepad the Windows on-screen keyboard and right-stick scrolling. See the [changelog](CHANGELOG.md).
+**New in 1.6.3:** Spotify playlist import stays out of sight until you turn it on, and Xbox, PlayStation and Nintendo controller buttons share one crisp style. See the [changelog](CHANGELOG.md).
 
 | | |
 |---|---|
@@ -35,7 +35,7 @@ Clone Hero is at its best with a full library and friends around, and keeping th
 | **More hosts** | Charts from direct `.sng` and `.zip` links, Google Drive and Dropbox files are downloaded for you; **Direct downloads only** hides the rest. |
 | **Import** | Admins drop `.zip` or `.sng` files on Library or Downloads, or pick them with **Import files**. |
 | **RhythmVerse (optional)** | A second, live search source, off until an admin turns it on. Search it alone or together with enchor.us. |
-| **Spotify playlists (optional)** | Admins paste a public playlist link and queue the charts found for its songs (about 100 songs at most). |
+| **Spotify playlists (optional)** | Admins paste a public playlist link and queue the charts found for its songs (about 100 songs at most). Hidden until turned on in **Settings → UI**. |
 | **Advanced search** | Filter by title, artist, album, genre, charter, instrument, difficulty, drum type, intensity, length, year and chart features. |
 | **Compact song cards** | Album art, `E`/`M`/`H`/`X` difficulty pills and 6-dot intensity meters for guitar, bass, drums, keys and vocals. Open a card for its details and actions; in search results, the artist and album there are clickable. |
 | **Owned songs** | Results you already have are marked, and **Hide owned** leaves only new ones. |
@@ -66,7 +66,7 @@ Windows 10 or 11, 64-bit.
 
 | File | Use it for |
 |---|---|
-| `Serverus-Setup-1.6.2.exe` | **Installer (recommended).** Adds shortcuts and the firewall rule. |
+| `Serverus-Setup-1.6.3.exe` | **Installer (recommended).** Adds shortcuts and the firewall rule. |
 | `Serverus.exe` | **Portable.** Put it in its own folder and run it. |
 | `SHA256SUMS.txt` | Checksums of both. |
 
@@ -84,7 +84,7 @@ A newer installer upgrades in place. From 1.3.0 on, an admin can also update fro
 Run this in the folder holding the download (use `Serverus.exe` for the portable version):
 
 ```powershell
-(Get-FileHash .\Serverus-Setup-1.6.2.exe -Algorithm SHA256).Hash.ToLower()
+(Get-FileHash .\Serverus-Setup-1.6.3.exe -Algorithm SHA256).Hash.ToLower()
 ```
 
 The result must match that file's line in `SHA256SUMS.txt`.
@@ -197,7 +197,7 @@ Requires Windows (x64), [Go](https://go.dev/dl/) 1.26+ and [Node.js](https://nod
 
 ```powershell
 .\scripts\build.ps1              # dist\Serverus.exe
-.\scripts\build.ps1 -Installer   # also dist\Serverus-Setup-1.6.2.exe
+.\scripts\build.ps1 -Installer   # also dist\Serverus-Setup-1.6.3.exe
 ```
 
 Both write `dist\SHA256SUMS.txt`. The installer needs [Inno Setup](https://jrsoftware.org/isdl.php) 6.3 or newer. If PowerShell blocks the script, run `powershell -ExecutionPolicy Bypass -File .\scripts\build.ps1`.
@@ -224,6 +224,7 @@ Serverus shows the same list, as plain text, under **Settings → About → Cred
 | [Tailwind CSS](https://tailwindcss.com) and `@tailwindcss/vite` | MIT | Styling |
 | [TypeScript](https://www.typescriptlang.org) | Apache-2.0 | Type checking |
 | [qrcode](https://github.com/soldair/node-qrcode) | MIT | The QR code for phones |
+| [Kenney Input Prompts](https://kenney.nl/assets/input-prompts) | CC0-1.0 | The controller button glyphs |
 | [DefinitelyTyped](https://github.com/DefinitelyTyped/DefinitelyTyped) (`@types`) | MIT | Type definitions for React and qrcode |
 
 Their own dependencies are listed in [go.mod](go.mod) and [web/package-lock.json](web/package-lock.json). The full license texts of everything that ships in `Serverus.exe` are in [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt), which the installer puts beside it and **Credits** shows under **Full license texts**.
