@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useContext, useEffect, useState } from 'react'
 import { artUrl, songAudio, type SetlistItem } from '../../api'
 import Icon from '../../components/Icon'
 import PlayButton from '../../components/song/PlayButton'
@@ -6,6 +6,7 @@ import SongCard from '../../components/song/SongCard'
 import SongFacts from '../../components/song/SongFacts'
 import { asGenerated, useGenerator } from '../../hooks/generate'
 import { songKey } from '../../hooks/player'
+import { EditVideo } from '../../hooks/songVideo'
 import { t } from '../../i18n'
 
 const MIN_SPEED = 5
@@ -65,6 +66,7 @@ interface Props {
 
 export default function SetlistSongRow({ item, id, position, count, matching, busy, edit }: Props) {
   const generator = useGenerator()
+  const editVideo = useContext(EditVideo)
   const song = item.song && asGenerated(item.song, generator)
   const title = itemTitle(item)
 
@@ -87,11 +89,14 @@ export default function SetlistSongRow({ item, id, position, count, matching, bu
       leading={place} data-item={id}
       status={!song && <p className={`badge ${matching ? '' : 'border-warning/50 text-warning'}`}>{t(matching ? 'setlists.matching' : 'setlists.notHere')}</p>}
     >
-      {song && <SongFacts album={song.album} year={song.year} genre={song.genre} durationMs={song.duration_ms} fileType={song.file_type} fileSize={song.file_size} />}
+      {song && <SongFacts album={song.album} year={song.year} genre={song.genre} durationMs={song.duration_ms} fileType={song.file_type} fileSize={song.file_size} video={song.video} />}
       {song?.needs_downchart && <p><span className="badge border-warning/50 text-warning">{t('downchart.missing')}</span></p>}
       {!song && !item.title && <p className="font-mono text-xs break-all text-muted">{item.song_md5 || item.song_sha1}</p>}
       <div className="flex flex-wrap items-center justify-between gap-2">
         {song && <PlayButton item={{ key: songKey(song.id), title: song.title, artist: song.artist, source: songAudio(song.id) }} />}
+        {song && editVideo && (
+          <button type="button" className="btn-secondary px-3 text-sm" data-focusable data-video aria-haspopup="dialog" aria-label={t('video.manageFor', { title })} onClick={() => editVideo(song)}>{t('video.manage')}</button>
+        )}
         {edit ? <Speed value={item.speed_pct} title={title} busy={busy} onChange={edit.onSpeed} /> : <span className="badge">{t('setlists.speedValue', { speed: item.speed_pct })}</span>}
         {edit && (
           <div className="ml-auto flex gap-2">

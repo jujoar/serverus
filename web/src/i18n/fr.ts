@@ -12,6 +12,7 @@ import setup from './fr/setup'
 import shell from './fr/shell'
 import sources from './fr/sources'
 import transfer from './fr/transfer'
+import visuals from './fr/visuals'
 
-const fr: Dictionary = { ...common, ...shell, ...library, ...manage, ...setup, ...maintenance, ...transfer, ...sources, ...doctor, ...scores, ...setlists, ...launcher, ...credits }
+const fr: Dictionary = { ...common, ...shell, ...library, ...manage, ...setup, ...maintenance, ...transfer, ...sources, ...doctor, ...scores, ...setlists, ...launcher, ...credits, ...visuals }
 export default fr

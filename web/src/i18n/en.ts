@@ -13,8 +13,9 @@ import setup from './en/setup'
 import shell from './en/shell'
 import sources from './en/sources'
 import transfer from './en/transfer'
+import visuals from './en/visuals'
 
-const en = { ...common, ...shell, ...library, ...manage, ...setup, ...maintenance, ...transfer, ...sources, ...doctor, ...scores, ...setlists, ...launcher, ...credits }
+const en = { ...common, ...shell, ...library, ...manage, ...setup, ...maintenance, ...transfer, ...sources, ...doctor, ...scores, ...setlists, ...launcher, ...credits, ...visuals }
 
 export type Key = keyof typeof en
 export type Dictionary = Record<Key, string>

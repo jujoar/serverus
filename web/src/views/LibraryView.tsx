@@ -11,6 +11,7 @@ import { arrowKeys } from '../hooks/arrowKeys'
 import { useGenerator } from '../hooks/generate'
 import { useImports } from '../hooks/imports'
 import { songKey, stopItem } from '../hooks/player'
+import { useVideoChanges } from '../hooks/songVideo'
 import { PAGE_SIZES, useLibrary } from '../hooks/useLibrary'
 import { useScanStatus } from '../hooks/useScanStatus'
 import { useScoreSummaries } from '../hooks/useScoreSummaries'
@@ -38,6 +39,7 @@ export default function LibraryView({ isAdmin }: { isAdmin: boolean }) {
     if (isAdmin) api.configStatus().then((s) => setWritable(!s.read_only), (e) => setError(errorText(e)))
   }, [isAdmin])
   const scan = useScanStatus(rescanning, load)
+  useVideoChanges(load)
   // A batch changes many songs: list them anew once it ends.
   const batched = useGenerator().batch?.finished
   useEffect(() => {

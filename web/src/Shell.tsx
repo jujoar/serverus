@@ -14,6 +14,8 @@ import NotificationBell from './components/NotificationBell'
 import { AddToSetlist } from './hooks/addToSetlist'
 import { resetGenerator } from './hooks/generate'
 import { resetImports } from './hooks/imports'
+import { EditVideo } from './hooks/songVideo'
+import { resetVisualUploads } from './hooks/useVisuals'
 import { stop } from './hooks/player'
 import { launchable, useLauncher } from './hooks/useLauncher'
 import { useMeshStatus } from './hooks/useMeshStatus'
@@ -31,6 +33,8 @@ import SearchView from './views/SearchView'
 import AddToSetlistDialog from './views/setlists/AddToSetlistDialog'
 import SettingsView from './views/SettingsView'
 import SetlistsView from './views/SetlistsView'
+import VideoDialog from './views/VideoDialog'
+import VisualsView from './views/VisualsView'
 
 interface Props {
   user: User
@@ -45,6 +49,7 @@ export default function Shell({ user, restartRequired, onLogout }: Props) {
   // Admins add songs to setlists wherever songs are listed, except on a mirror.
   const [writable, setWritable] = useState(false)
   const [adding, setAdding] = useState<Song>()
+  const [filming, setFilming] = useState<Song>() // whose video is being changed
   const inbox = useNotifications()
   const pending: Partial<Record<Tab, number>> = { Admin: inbox.pendingTabs.admin }
   // Network has no tab of its own: the gear and its section say what waits there.
@@ -73,6 +78,7 @@ export default function Shell({ user, restartRequired, onLogout }: Props) {
   useEffect(() => stop, [])
   useEffect(() => resetImports, [])
   useEffect(() => resetGenerator, [])
+  useEffect(() => resetVisualUploads, [])
 
   async function logout() {
     try {
@@ -138,6 +144,7 @@ export default function Shell({ user, restartRequired, onLogout }: Props) {
       <DropTarget active={isAdmin && !settings && (current === 'Library' || current === 'Downloads')} />
 
       <AddToSetlist.Provider value={isAdmin && writable ? setAdding : null}>
+      <EditVideo.Provider value={isAdmin && writable ? setFilming : null}>
       <main id="content" tabIndex={-1} className="flex flex-col gap-3 p-4 pb-28 sm:pb-4">
         {restartRequired && <RestartBanner />}
         <ErrorBanner message={error} onDismiss={() => setError('')} />
@@ -162,14 +169,17 @@ export default function Shell({ user, restartRequired, onLogout }: Props) {
             {current === 'Setlists' && <SetlistsView key={listing} />}
             {current === 'Downloads' && <DownloadsView isAdmin={isAdmin} />}
             {current === 'Recent' && <RecentView isAdmin={isAdmin} />}
+            {current === 'Visuals' && <VisualsView key={listing} isAdmin={isAdmin} writable={writable} />}
             {current === 'Admin' && isAdmin && (
               <AdminView user={user} section={adminSection} onSection={setAdminSection} adminSongsPending={inbox.pendingTabs.admin_songs} adminAccessPending={inbox.pendingTabs.admin_access} refreshInbox={inbox.refresh} />
             )}
           </div>
         </div>
       </main>
+      </EditVideo.Provider>
       </AddToSetlist.Provider>
       {adding && <AddToSetlistDialog song={adding} onClose={() => setAdding(undefined)} />}
+      {filming && <VideoDialog song={filming} onClose={() => setFilming(undefined)} />}
     </div>
   )
 }

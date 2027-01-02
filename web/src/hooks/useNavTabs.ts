@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 
 // The tabs of the main bar that can be hidden, in the order they are shown.
-export const NAV_TABS = ['Library', 'Setlists', 'Search', 'Downloads', 'Recent'] as const
+export const NAV_TABS = ['Library', 'Setlists', 'Search', 'Downloads', 'Recent', 'Visuals'] as const
 export type NavTab = (typeof NAV_TABS)[number]
 
 // The hidden ones are kept, so that a tab added later shows. Per browser, as a

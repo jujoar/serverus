@@ -27,7 +27,7 @@ export default function LibraryRow({ song: listed, isAdmin, scores, status, deta
 
   return (
     <SongCard title={song.title} artist={song.artist} charter={song.charter} art={artUrl(song.id, song.file_hash)} instruments={song.instruments} status={status}>
-      <SongFacts album={song.album} year={song.year} genre={song.genre} durationMs={song.duration_ms} fileType={song.file_type} fileSize={song.file_size} />
+      <SongFacts album={song.album} year={song.year} genre={song.genre} durationMs={song.duration_ms} fileType={song.file_type} fileSize={song.file_size} video={song.video} />
       {detail}
       {(scores || song.needs_downchart) && (
         <p className="flex flex-wrap gap-1">

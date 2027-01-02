@@ -3,6 +3,7 @@ package media
 import (
 	"errors"
 	"io"
+	"io/fs"
 	"os"
 	"sync"
 	"time"
@@ -52,6 +53,13 @@ func (f file) ReadAt(b []byte, off int64) (int, error) {
 		return 0, errChanged
 	}
 	return h.ReadAt(b, off)
+}
+
+// File is the file at path as it is now. Like the assets of a song, it is opened
+// only while being read, so that a paused player never keeps it from being
+// deleted.
+func File(path string, info fs.FileInfo) Asset {
+	return Asset{info.Name(), info.Size(), info.ModTime(), file{path, info.Size(), info.ModTime()}}
 }
 
 const chunkSize = 256 << 10

@@ -29,12 +29,12 @@ export function useShellNav(isAdmin: boolean, networkPending: number) {
   }, [current, tab])
 
   // Leaving Node or Network, where the library may have been synced or made a
-  // mirror, lists it anew.
+  // mirror, or Clone Hero, with its folders, lists anew.
   const stale = useRef(false)
   const [listing, setListing] = useState(0)
   useEffect(() => {
     if (settings) {
-      if (section === 'node' || section === 'network') stale.current = true
+      if (section === 'node' || section === 'network' || section === 'clonehero') stale.current = true
     } else if (stale.current) {
       stale.current = false
       setListing((n) => n + 1)

@@ -85,6 +85,7 @@ type server struct {
 	restart    func()      // nil: Serverus cannot restart itself
 	restarting atomic.Bool // a restart has been asked for
 	seen       seenCharts  // what searches told of their charts
+	merges     merges      // video packs being merged into the library
 }
 
 // Option adds an optional dependency to the server.

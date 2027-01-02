@@ -12,6 +12,7 @@ import setup from './es/setup'
 import shell from './es/shell'
 import sources from './es/sources'
 import transfer from './es/transfer'
+import visuals from './es/visuals'
 
-const es: Dictionary = { ...common, ...shell, ...library, ...manage, ...setup, ...maintenance, ...transfer, ...sources, ...doctor, ...scores, ...setlists, ...launcher, ...credits }
+const es: Dictionary = { ...common, ...shell, ...library, ...manage, ...setup, ...maintenance, ...transfer, ...sources, ...doctor, ...scores, ...setlists, ...launcher, ...credits, ...visuals }
 export default es

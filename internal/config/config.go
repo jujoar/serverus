@@ -85,6 +85,9 @@ type Config struct {
 	// SetlistsDir is Clone Hero's setlists folder where it is not in the usual
 	// place; empty: the default.
 	SetlistsDir string `json:"setlists_dir,omitempty"`
+	// CustomDir is Clone Hero's Custom folder, of highways and backgrounds, where
+	// it is not in the usual place; empty: the default.
+	CustomDir string `json:"custom_dir,omitempty"`
 	// YargPlaylistsDir is YARG's playlists folder where it is not the detected one;
 	// empty: that of YargChannel, "release" or "nightly", or of the first found.
 	YargPlaylistsDir string `json:"yarg_playlists_dir,omitempty"`

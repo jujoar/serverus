@@ -5,6 +5,7 @@ import Segmented from '../components/Segmented'
 import GeneratorStatus from '../components/song/GeneratorStatus'
 import { arrowKeys } from '../hooks/arrowKeys'
 import { songKey, stopItem } from '../hooks/player'
+import { useVideoChanges } from '../hooks/songVideo'
 import { usePhone } from '../hooks/usePhone'
 import { usePlayHistory } from '../hooks/usePlayHistory'
 import { useAction } from '../hooks/usePolled'
@@ -29,6 +30,7 @@ export default function RecentView({ isAdmin }: { isAdmin: boolean }) {
   const [editing, setEditing] = useState<Song>()
   const [sharing, setSharing] = useState<{ song: Song; score?: SongScore; players?: SongScore[] }>()
   const phone = usePhone()
+  useVideoChanges(refresh)
 
   function chooseDevice(key: string) {
     setDevice(key)

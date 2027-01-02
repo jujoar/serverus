@@ -8,6 +8,7 @@ import type { Launcher as LauncherState } from '../hooks/useLauncher'
 import { t } from '../i18n'
 import type { Updates } from '../hooks/useUpdate'
 import About from './settings/About'
+import CustomFolder from './settings/CustomFolder'
 import Account from './settings/Account'
 import Appearance from './settings/Appearance'
 import DeleteMode from './settings/DeleteMode'
@@ -76,6 +77,7 @@ export default function SettingsView({ user, updates, launcher, section, onSecti
           {current === 'clonehero' && (
             <>
               <SetlistsFolder />
+              <CustomFolder />
               <ScoreData game="clone_hero" />
               <GameProgram game="clone_hero" launcher={launcher} />
             </>

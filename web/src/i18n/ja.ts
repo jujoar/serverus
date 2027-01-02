@@ -12,6 +12,7 @@ import setup from './ja/setup'
 import shell from './ja/shell'
 import sources from './ja/sources'
 import transfer from './ja/transfer'
+import visuals from './ja/visuals'
 
-const ja: Dictionary = { ...common, ...shell, ...library, ...manage, ...setup, ...maintenance, ...transfer, ...sources, ...doctor, ...scores, ...setlists, ...launcher, ...credits }
+const ja: Dictionary = { ...common, ...shell, ...library, ...manage, ...setup, ...maintenance, ...transfer, ...sources, ...doctor, ...scores, ...setlists, ...launcher, ...credits, ...visuals }
 export default ja

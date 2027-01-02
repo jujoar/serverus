@@ -13,5 +13,6 @@ func TestMain(m *testing.M) {
 	defaultScorePath = func() string { return "" }
 	defaultYargBase = func() string { return "" }
 	defaultLauncher = idleLauncher
+	defaultUserHome = func() string { return "" }
 	os.Exit(m.Run())
 }

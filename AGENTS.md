@@ -329,6 +329,20 @@ Developed on `release/v1.6.3`.
 - **Tones:** the symbols are cut out. `neutral` glyphs are white, and charcoal on Light; `color` discs are backed in charcoal on Light, behind the symbol only.
 - **Still to check:** the real WebView2 window, and the new glyphs and the switch with physical Xbox, PlayStation and Nintendo pads.
 
+### v1.7.0 — Custom Visuals (in progress on `release/v1.7.0`)
+The version stays 1.6.3 until the wrap-up after Phase 3. Phase 2: Google Sheets catalog import. Phase 3: P2P sync of visuals, with chart sync kept apart from an optional `video.*` sync, so that a handheld never pulls multi-GB packs unasked.
+
+#### Phase 1: Local visuals, song videos and Smart Merge (done)
+With the Go standard library only.
+- **Custom folder** (`internal/visuals/dirs.go`): the per-node `custom_dir` (a local, existing folder named `Custom`; `GET`/`PATCH /api/node/custom-folder`, Settings → Clone Hero), else a `Custom` folder beside the songs folder, else `Documents\Clone Hero\Custom` (or the OneDrive one).
+- **Categories:** `Highways`, `Video Backgrounds`, `Image Backgrounds`, created on import. Video backgrounds are `.mp4`, `.webm`, `.ogv`, `.avi` or `.mpeg`, as the Clone Hero wiki lists. Clone Hero reads **video** highways from `Video Highways\<Name>\highway.webm`, so they are listed under Highways and imported there; other video highways are marked `ignored_by_game`.
+- **API:** `GET /api/visuals` and `GET /api/visuals/file/{category}/{name}` (signed in, with Range), `POST`/`DELETE` per category (admin). Uploads stream to disk and never overwrite; deletes follow the node's `delete_mode`.
+- **Song videos** (`video.mp4`, `.webm`, `.ogv`, `.avi`; `video_start_time` in `song.ini`): `video` on listed songs, and admin `POST`/`DELETE /api/songs/{id}/video` and `PATCH .../video-offset` on folder songs. An `.sng` is refused (`video_sng`), as is a read-only node.
+- **Smart Merge** (`.../visuals/merge-zip`: `preview`, `apply`, `status`): a `.zip` by local path or upload. A folder matches by name (case-insensitive), else by normalized artist and title; ambiguous ones are left unmatched. Only `video.*` is extracted, into folders that exist; `video_start_time` is applied alone. Apply runs in the background.
+- **Sync:** a song's hash covers its videos, so peers download a changed song again whole.
+- **UI:** a Visuals tab (hideable), video details and a Video button in expanded song cards, and one video preview at a time.
+- **Still to check:** a real Clone Hero install (which video formats and highway folders it plays, and the offset's direction), a real multi-GB pack, and a physical Xbox pad.
+
 ### v2.0 — Community Catalog & Clone Hero Customization Studio
 - **Spreadsheet-Backed Community Catalog (Zero Go Bloat):** Parse public community spreadsheets covering setlists, performance/music video packs, custom highways (static and animated), venues and fret color profiles. Extract real cell hyperlinks, pack names, notes and credits with pure Go `.xlsx`/HTML parsing, never plain CSV, which strips URLs.
   - **Credit-First UI (mandatory):** Every catalog card, install confirmation and download item prominently shows the exact pack/asset name, its category and notes (DLC coverage, offset notes, SD/HD), the developer/creator credit taken directly from the source, and the original community sheet's address as a static, copyable reference (never a link).
