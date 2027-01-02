@@ -69,6 +69,7 @@ const ja: Record<keyof typeof en, string> = {
   'app.restartBody': 'Serverusを停止して起動し直し、このページを再読み込みしてください。',
 
   'gamepad.select': '決定',
+  'gamepad.keyboard': 'キーボード',
   'gamepad.expand': '開く',
   'gamepad.collapse': '閉じる',
   'gamepad.back': '戻る',

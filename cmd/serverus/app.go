@@ -12,6 +12,7 @@ import (
 	"serverus/internal/db"
 	"serverus/internal/discovery"
 	"serverus/internal/downloader"
+	"serverus/internal/osk"
 	"serverus/internal/providers"
 	"serverus/internal/scorewatch"
 	"serverus/internal/server"
@@ -123,7 +124,8 @@ func (a *app) runNode(ctx context.Context, cfg *config.Config) (reload bool, err
 		server.WithDiscovery(lan), server.WithReload(requestReload),
 		server.WithAccess(port, port80), server.WithUI(web.Dist()), server.WithUpdater(a.updater),
 		server.WithScoreTracker(tracker), server.WithSetlists(lists), server.WithHotkey(hotkey),
-		server.WithRestart(a.restart), server.WithProgramWatch(nodeCtx)))
+		server.WithRestart(a.restart), server.WithProgramWatch(nodeCtx),
+		server.WithKeyboard(osk.New(osk.Native(), a.logger))))
 	return reloading.Load() && ctx.Err() == nil, err
 }
 

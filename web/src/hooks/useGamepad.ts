@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { BUTTON } from '../gamepad/buttons'
 import { familyOf } from '../gamepad/family'
 import { activate, back, move, quickDelete, visitLayers } from './gamepadActions'
+import { createScroller } from './gamepadScroll'
 import { switchTab, toggleSettings, toggleTabBar } from './gamepadShell'
 import { publishPad } from './padStatus'
 
@@ -73,6 +74,7 @@ export function useGamepad() {
     const held = new Map<number, number>() // button -> time of the next repeat
     let first = true // the press that woke the gamepad must not act
     let frame = 0
+    const scroll = createScroller()
 
     function press(id: number, pad: Gamepad | undefined, now: number, repeats: boolean, action: () => void) {
       if (!pad) return void held.delete(id)
@@ -88,9 +90,10 @@ export function useGamepad() {
     function poll(now: number) {
       const pads = connectedPads()
       // Ignored in the background, so that playing the game does not click here.
-      if (!document.hasFocus()) {
+      if (document.hidden || !document.hasFocus()) {
         first = true
         held.clear()
+        scroll([], now)
       } else {
         for (const [index, action] of Object.entries(BUTTONS)) {
           press(Number(index), pads.find((p) => p.buttons[Number(index)]?.pressed), now, false, action)
@@ -98,6 +101,11 @@ export function useGamepad() {
         for (const d of DIRECTIONS) {
           const pad = pads.find((p) => p.buttons[d.button]?.pressed || (p.axes[d.axis] ?? 0) * d.sign > 0.5)
           press(d.button, pad, now, true, () => move(d.x, d.y))
+        }
+        const stick = scroll(pads, now)
+        if (stick) {
+          publishPad({ active: true, detected: familyOf(stick.id) })
+          document.documentElement.dataset.gamepad = ''
         }
         first = false
       }

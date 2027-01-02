@@ -313,11 +313,14 @@ Developed on `release/v1.6.1`.
 - **Still to check:** an elevated install and update on the ROG Ally (`netsh advfirewall firewall show rule name=Serverus verbose`), game detection with real installs, the real WebView2 window, and physical Xbox, PlayStation and Nintendo pads.
 
 ### v1.6.2 — Compact song cards & Settings polish (implemented, awaiting review; version not yet bumped)
-Developed on `release/v1.6.2`. Frontend only.
+Developed on `release/v1.6.2`.
 - **Song cards** (Rule 10): collapsible everywhere. A opens and closes a card, Right or Down from its header goes in, B or Escape closes it from anywhere inside; `X` (quick delete) works on open cards only (`web/src/hooks/gamepadCards.ts`). Search's batch checkbox is in the open card, and on every card once one song is picked.
 - **Language:** a `Dropdown` with live preview (`previewLanguage`); the button is held in place while the text around it changes length. Auto is still the `''` preference.
 - **Settings:** `Switch` for the game launcher, global shortcut and automatic update checks; the key combination is a `Dropdown`, there only while the shortcut is on.
 - **Still to check:** against a real node rather than a mock API, in the WebView2 window, and with a physical pad and screen reader.
+- **On-screen keyboard** (`internal/osk`, `web/src/hooks/gamepadText.ts`): gamepad `A` on an editable text field, never the D-pad, a click or a tap, puts the caret at the end and posts `/api/ui/touch-keyboard`. The endpoint needs no session (the login screen has fields too) and answers only a loopback address, a loopback `Host` and a JSON body; it returns `204` at once and drops calls within 400 ms. It asks `IFrameworkInputPane` whether the keyboard is up (`Toggle` would close it), else calls `ITipInvocation::Toggle`; with no host running it starts `TabTip.exe` through the shell and retries every 100 ms for 1.5 s (about 300 ms was measured). `B` leaves the field before it closes a dialog.
+- **Right stick** (`web/src/hooks/gamepadScroll.ts`, axis 3, standard mapping only): deadzone 0.2, curve 1.6, 1500 px/s at a 16px root and scaled with it. It scrolls the open list or dialog and never the page under one, else the nearest scroller around the focus, else the page. The focus stays, so the next D-pad press goes on from it.
+- **Still to check:** on the ROG Ally, whether the pad also drives Serverus while the Windows keyboard is open (reported of Windows, not verified), whether a second `A` keeps a floating or controller-layout keyboard open (only the docked one was verified), and a physical right stick.
 
 ### v2.0 — Community Catalog & Clone Hero Customization Studio
 - **Spreadsheet-Backed Community Catalog (Zero Go Bloat):** Parse public community spreadsheets covering setlists, performance/music video packs, custom highways (static and animated), venues and fret color profiles. Extract real cell hyperlinks, pack names, notes and credits with pure Go `.xlsx`/HTML parsing, never plain CSV, which strips URLs.

@@ -69,6 +69,7 @@ const pt: Record<keyof typeof en, string> = {
   'app.restartBody': 'Pare e inicie o Serverus para aplicar as novas configurações e recarregue esta página.',
 
   'gamepad.select': 'Selecionar',
+  'gamepad.keyboard': 'Teclado',
   'gamepad.expand': 'Expandir',
   'gamepad.collapse': 'Recolher',
   'gamepad.back': 'Voltar',

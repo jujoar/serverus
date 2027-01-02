@@ -12,7 +12,7 @@ export interface Prompt {
 }
 
 const BACK_LABELS = { close: 'gamepad.close', back: 'gamepad.back', categories: 'gamepad.categories', collapse: 'gamepad.collapse', closeSettings: 'gamepad.closeSettings' } as const
-const SELECT_LABELS = { select: 'gamepad.select', change: 'gamepad.change', expand: 'gamepad.expand', collapse: 'gamepad.collapse' } as const
+const SELECT_LABELS = { select: 'gamepad.select', change: 'gamepad.change', expand: 'gamepad.expand', collapse: 'gamepad.collapse', keyboard: 'gamepad.keyboard' } as const
 const LAYER_LABELS = { player: 'gamepad.player', panels: 'gamepad.panels', return: 'gamepad.return' } as const
 
 function menuPrompt(): Prompt | null {

@@ -3,6 +3,7 @@ import { focus, openDialog, openPopup, stops } from './focus'
 import { collapseCard, moveFromHeader, openCard } from './gamepadCards'
 import { LAYERS, nearest } from './gamepadNearest'
 import { category, enterPanel, inPanel, inRail, movePane } from './gamepadPanes'
+import { editedField, editText, isTextField, onThisComputer } from './gamepadText'
 import { dismiss, press } from './motion'
 
 const focused = () => (document.activeElement instanceof HTMLElement ? document.activeElement : null)
@@ -52,6 +53,7 @@ export function activate() {
   }
   if (!el || el === document.body) return
   press(el)
+  if (isTextField(el)) return editText(el)
   el.click()
   // A category chosen in Settings is gone into.
   if (inRail(el) && el.matches('[aria-pressed]')) enterPanel()
@@ -59,12 +61,22 @@ export function activate() {
 
 const backButton = () => document.querySelector<HTMLButtonElement>('[data-back]')
 
+// Dismisses an on-screen keyboard.
+function leaveField(field: HTMLElement) {
+  left = field
+  field.blur()
+}
+
 export function back() {
   // An open list first: its Escape goes back to the saved choice.
   const popup = openPopup()
   if (popup) return void popup.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
   const dialog = openDialog()
-  if (dialog) return dismiss(dialog)
+  if (dialog) {
+    // A field being typed in is left first, so that B does not close its dialog with it.
+    const typing = editedField()
+    return typing ? leaveField(typing) : dismiss(dialog)
+  }
   // From the panel of Settings to its categories, also out of a text field.
   const at = standing()
   if (at && inPanel(at)) {
@@ -72,11 +84,7 @@ export function back() {
     return focus(category())
   }
   const el = focused()
-  // Dismisses an on-screen keyboard.
-  if (el?.matches('input, textarea')) {
-    left = el
-    return el.blur()
-  }
+  if (el?.matches('input, textarea')) return leaveField(el)
   // An opened song card closes before the view does.
   const card = openCard(standing())
   left = undefined
@@ -92,12 +100,14 @@ export function activateTarget() {
   if (!el || el.matches(':disabled, [aria-disabled="true"]')) return null
   if (el instanceof HTMLSelectElement) return 'change'
   if (el.matches('[data-song-toggle]')) return el.getAttribute('aria-expanded') === 'true' ? 'collapse' : 'expand'
-  // A row, a text field or a slider takes no click.
+  if (isTextField(el)) return onThisComputer ? 'keyboard' : null
+  // A row or a slider takes no click.
   return el.matches('button, a[href], input[type="checkbox"], input[type="radio"], input[type="file"], [role="option"]') ? 'select' : null
 }
 
 export function backTarget() {
-  if (openPopup() || openDialog()) return 'close'
+  if (openPopup()) return 'close'
+  if (openDialog()) return editedField() ? 'back' : 'close'
   const at = standing()
   if (at && inPanel(at)) return 'categories'
   if (focused()?.matches('input, textarea')) return 'back'

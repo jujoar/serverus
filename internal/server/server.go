@@ -80,6 +80,7 @@ type server struct {
 	launcher *launcher.Launcher // starts the games of this computer
 	watch    context.Context    // while running games are looked for; nil: never
 	hotkey   Hotkey             // nil without a window of its own
+	keyboard Keyboard           // nil: no on-screen keyboard to show
 
 	restart    func()      // nil: Serverus cannot restart itself
 	restarting atomic.Bool // a restart has been asked for
