@@ -2,6 +2,26 @@
 
 Notable changes to Serverus. A version's section becomes its GitHub release notes, which the app also shows as plain text (first 60 lines) under Settings → About: keep each bullet on one line, without tables or code blocks.
 
+## [1.6.2] - 2027-01-01
+
+Compact song cards, tidier Settings, and an on-screen keyboard and right-stick scrolling for gamepads.
+
+**Updating:** from 1.3.0 or newer, use **Settings → About**; 1.2.0 and older need one manual install. Update every PC in your network.
+
+### Settings
+- **Language** on the **UI** tab is now a list that previews as you move, with **Auto** to follow your browser.
+- On the **Node** tab, **Key combination** shows only while **Global shortcut** is on, and is now a list.
+- **Global shortcut**, **Game launcher** and **Automatic checks** are now compact switches.
+
+### Song Cards
+- Songs in Library, Setlists, Search, Downloads and Recent are compact cards: cover, title, artist, charter, difficulties and instruments.
+- Each song is one D-pad step. Open it (**A**) for the other details and the buttons, preview included; **B** or **Escape** closes it.
+- The **X** quick delete now works on open cards only.
+
+### Gamepad
+- On the Serverus PC, **A** on a text field opens the Windows on-screen keyboard, and leaves one already open as it is.
+- The **right stick** scrolls lists, Settings and dialogs.
+
 ## [1.6.1] - 2027-01-01
 
 A Windows Firewall fix, new controller button images, easier Settings and better game detection.

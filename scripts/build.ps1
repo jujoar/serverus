@@ -3,7 +3,7 @@
 # Both write dist\SHA256SUMS.txt for this version's exes.
 param(
     [switch]$Installer,
-    [string]$Version = '1.6.1'
+    [string]$Version = '1.6.2'
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot

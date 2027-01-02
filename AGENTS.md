@@ -1,7 +1,7 @@
 # AGENTS.md — Serverus
 
 ## Status
-**v1.6.1 complete** (v1.0: Phases 1–4 plus the downcharter from Phase 5; v1.1 to v1.6: see the Future Roadmap). On real hardware, only the Auto-Update from 1.3.0 to 1.5.0 on a ROG Ally has been verified so far; the real-game and other real-hardware checks are still open: see the **v1.5.0 validation checklist** below. Also pending: a manual pass with a real screen reader and a physical Xbox pad, and the "Still to check" items under v1.4.0. The v1.6.0 and v1.6.1 checks are the "Still to check" items under those versions. Planned work is in the Future Roadmap below. Releases follow the Release Checklist below, with notes taken from `CHANGELOG.md`. Build them with `scripts/build.ps1` (which also writes `dist/SHA256SUMS.txt`); icons, installer images, the social preview and Windows metadata come from `scripts/genassets`.
+**v1.6.2 complete** (v1.0: Phases 1–4 plus the downcharter from Phase 5; v1.1 to v1.6: see the Future Roadmap). On real hardware, only the Auto-Update from 1.3.0 to 1.5.0 on a ROG Ally has been verified so far; the real-game and other real-hardware checks are still open: see the **v1.5.0 validation checklist** below. Also pending: a manual pass with a real screen reader and a physical Xbox pad, and the "Still to check" items under v1.4.0. The v1.6.0, v1.6.1 and v1.6.2 checks are the "Still to check" items under those versions. Planned work is in the Future Roadmap below. Releases follow the Release Checklist below, with notes taken from `CHANGELOG.md`. Build them with `scripts/build.ps1` (which also writes `dist/SHA256SUMS.txt`); icons, installer images, the social preview and Windows metadata come from `scripts/genassets`.
 
 ## Project Vision
 **Serverus** is a self-hosted, single-binary platform (*source of truth*) to manage, request, and synchronize rhythm game song libraries across multiple devices.
@@ -312,7 +312,7 @@ Developed on `release/v1.6.1`.
 - **Animations** (`web/src/motion.css`, `web/src/hooks/motion.ts`): 200 ms at most, and none under `prefers-reduced-motion`. Only Escape, B, a backdrop click and × fade a dialog out; a close made by code is immediate.
 - **Still to check:** an elevated install and update on the ROG Ally (`netsh advfirewall firewall show rule name=Serverus verbose`), game detection with real installs, the real WebView2 window, and physical Xbox, PlayStation and Nintendo pads.
 
-### v1.6.2 — Compact song cards & Settings polish (implemented, awaiting review; version not yet bumped)
+### v1.6.2 — Compact song cards, Settings polish & gamepad keyboard (complete, version 1.6.2)
 Developed on `release/v1.6.2`.
 - **Song cards** (Rule 10): collapsible everywhere. A opens and closes a card, Right or Down from its header goes in, B or Escape closes it from anywhere inside; `X` (quick delete) works on open cards only (`web/src/hooks/gamepadCards.ts`). Search's batch checkbox is in the open card, and on every card once one song is picked.
 - **Language:** a `Dropdown` with live preview (`previewLanguage`); the button is held in place while the text around it changes length. Auto is still the `''` preference.
