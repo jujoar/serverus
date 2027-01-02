@@ -22,6 +22,7 @@ export const STACK: Credit[] = [
   credit('Tailwind CSS, @tailwindcss/vite', 'MIT', 'tailwindcss.com', 'credits.tailwind'),
   credit('TypeScript', 'Apache-2.0', 'typescriptlang.org', 'credits.typescript'),
   credit('qrcode (node-qrcode)', 'MIT', 'github.com/soldair/node-qrcode', 'credits.qrcode'),
+  credit('Kenney Input Prompts', 'CC0-1.0', 'kenney.nl/assets/input-prompts', 'credits.kenney'),
   credit('DefinitelyTyped (@types)', 'MIT', 'github.com/DefinitelyTyped/DefinitelyTyped', 'credits.types'),
 ]
 

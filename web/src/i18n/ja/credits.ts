@@ -22,6 +22,7 @@ export default {
   'credits.vite': 'Web アプリのビルド。',
   'credits.tailwind': 'Web アプリのスタイル。',
   'credits.typescript': 'Web アプリの型チェック。',
+  'credits.kenney': 'コントローラーのボタンアイコン。',
   'credits.qrcode': 'スマートフォン用の QR コードの描画。',
   'credits.types': 'React と qrcode の型定義。',
   'credits.enchor': '譜面の検索とメタデータ。',

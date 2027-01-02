@@ -4,7 +4,7 @@ Serverus is an independent project by JuJoAr Labs, released under the MIT
 License below. It is not affiliated with or endorsed by Clone Hero, YARG, YARC,
 enchor.us or RhythmVerse.
 
-The sections after it hold the license texts of the 22 third-party components
+The sections after it hold the license texts of the 23 third-party components
 that ship inside Serverus.exe.
 
 ==============================================================================
@@ -2880,3 +2880,38 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+==============================================================================
+Kenney Input Prompts 1.5, controller button glyphs (CC0 1.0 Public Domain)
+==============================================================================
+
+--- LICENSE.txt ---
+
+	
+
+	Input Prompts (1.5A)
+
+	Created/distributed by Kenney (www.kenney.nl)
+	Creation date: 11-07-2026
+
+			------------------------------
+
+	License: (Creative Commons Zero, CC0)
+	http://creativecommons.org/publicdomain/zero/1.0/
+
+	You can use this content for personal, educational, and commercial purposes.
+
+	Support by crediting 'Kenney' or 'www.kenney.nl' (this is not a requirement)
+
+			------------------------------
+
+	• Website : www.kenney.nl
+	• Donate  : www.kenney.nl/donate
+
+	• Patreon : patreon.com/kenney
+	
+	Follow on social media for updates:
+
+	• Twitter:	twitter.com/KenneyNL
+	• Instagram: 	instagram.com/kenney_nl
+	• Mastodon:	mastodon.gamedev.place/@kenney

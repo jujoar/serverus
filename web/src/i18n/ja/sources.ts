@@ -30,6 +30,8 @@ export default {
   'code.spotify_busy': 'Spotify が混み合っています。少し待ってからやり直してください。',
   'code.spotify_unreachable': 'Spotify に接続できませんでした。接続を確認してやり直してください。',
 
+  'spotify.toggle': 'Spotify プレイリスト',
+  'spotify.toggleHint': 'この端末の検索画面に、プレイリストの取り込みとチャートの照合を表示します。オフにしても何も削除されません。',
   'spotify.title': 'Spotify プレイリストを取り込む',
   'spotify.url': '公開プレイリストのリンク',
   'spotify.limit': '公開プレイリストのみ対応しています。この方法で Spotify が表示するのは約100曲までのため、それより長いプレイリストは途中で切れます。',

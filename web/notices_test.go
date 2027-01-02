@@ -21,6 +21,11 @@ func TestNoticesNameWhatShips(t *testing.T) {
 		return strings.Contains(notices, "=\n"+title+"\n=") || strings.Contains(notices, "=\n"+title+" (")
 	}
 
+	// Art, which neither go.mod nor package-lock.json names.
+	if !has("Kenney Input Prompts 1.5, controller button glyphs") {
+		t.Error("no section for the Kenney controller glyphs")
+	}
+
 	// The Go modules in the Windows build (scripts/build.ps1).
 	cmd := exec.Command("go", "list", "-deps", "-f", "{{if and .Module (not .Module.Main)}}{{.Module.Path}} {{.Module.Version}}{{end}}", "./cmd/serverus")
 	cmd.Dir = ".."

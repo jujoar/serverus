@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { codeText } from '../api'
 import DownchartSetting from '../components/DownchartSetting'
 import ErrorBanner from '../components/ErrorBanner'
@@ -13,7 +13,7 @@ import SpotifyImport from '../components/spotify/SpotifyImport'
 import DownchartPrompt from '../components/DownchartPrompt'
 import { chartKey, useBatch } from '../hooks/useBatch'
 import { useDownloads } from '../hooks/useDownloads'
-import { useStoredFlag } from '../hooks/useStoredFlag'
+import { useSpotifyPlaylists, useStoredFlag } from '../hooks/useStoredFlag'
 import { useSearch } from '../hooks/useSearch'
 import { SOURCE_NAMES, useSources } from '../hooks/useSources'
 import { t } from '../i18n'
@@ -25,7 +25,12 @@ export default function SearchView({ isAdmin, visible }: { isAdmin: boolean; vis
   const search = useSearch(sources.source)
   const { found, busy } = search
   const sourceName = sources.source === 'all' ? `${SOURCE_NAMES.enchor} + ${SOURCE_NAMES.rhythmverse}` : SOURCE_NAMES[sources.source]
+  const [spotify] = useSpotifyPlaylists()
   const [importing, setImporting] = useState(false)
+  // Switched off from another window while the importer was open.
+  useEffect(() => {
+    if (!spotify) setImporting(false)
+  }, [spotify])
   const [open, setOpen] = useState(false)
   const toggle = useRef<HTMLButtonElement>(null)
   const panel = useRef<HTMLDivElement>(null)
@@ -102,13 +107,13 @@ export default function SearchView({ isAdmin, visible }: { isAdmin: boolean; vis
         </div>
       </form>
       {sources.optional && <SourceSelector value={sources.source} onChange={chooseSource} />}
-      {isAdmin && (
+      {isAdmin && spotify && (
         <button type="button" className="btn-secondary" data-focusable aria-haspopup="dialog" onClick={() => setImporting(true)}>
           <Icon name="note" />
           {t('spotify.title')}
         </button>
       )}
-      {importing && <SpotifyImport onClose={() => setImporting(false)} refresh={refresh} />}
+      {spotify && importing && <SpotifyImport onClose={() => setImporting(false)} refresh={refresh} />}
       {!open && active.length > 0 && <FilterChips chips={active} onRemove={(chip) => narrow(chip.without)} onClear={() => narrow(NO_FILTERS)} />}
       {isAdmin && (
         <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">

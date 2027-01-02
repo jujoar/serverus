@@ -22,6 +22,7 @@ export default {
   'credits.vite': 'Compile l’application web.',
   'credits.tailwind': 'Met en forme l’application web.',
   'credits.typescript': 'Vérifie les types de l’application web.',
+  'credits.kenney': 'Les icônes des boutons de la manette.',
   'credits.qrcode': 'Dessine le code QR pour les téléphones.',
   'credits.types': 'Définitions de types pour React et qrcode.',
   'credits.enchor': 'Recherche de charts et métadonnées.',

@@ -30,6 +30,8 @@ export default {
   'code.spotify_busy': 'Spotify está ocupado. Espera un momento e inténtalo de nuevo.',
   'code.spotify_unreachable': 'No se pudo contactar con Spotify. Revisa la conexión e inténtalo de nuevo.',
 
+  'spotify.toggle': 'Playlists de Spotify',
+  'spotify.toggleHint': 'Muestra en Buscar la importación de playlists y la búsqueda de sus charts en este dispositivo. Desactivarlo no borra nada.',
   'spotify.title': 'Importar playlist de Spotify',
   'spotify.url': 'Enlace de la playlist pública',
   'spotify.limit': 'Solo playlists públicas. Spotify muestra así unas 100 canciones, por lo que las playlists más largas quedan recortadas.',

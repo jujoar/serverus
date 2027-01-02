@@ -224,6 +224,7 @@ Serverus shows the same list, as plain text, under **Settings → About → Cred
 | [Tailwind CSS](https://tailwindcss.com) and `@tailwindcss/vite` | MIT | Styling |
 | [TypeScript](https://www.typescriptlang.org) | Apache-2.0 | Type checking |
 | [qrcode](https://github.com/soldair/node-qrcode) | MIT | The QR code for phones |
+| [Kenney Input Prompts](https://kenney.nl/assets/input-prompts) | CC0-1.0 | The controller button glyphs |
 | [DefinitelyTyped](https://github.com/DefinitelyTyped/DefinitelyTyped) (`@types`) | MIT | Type definitions for React and qrcode |
 
 Their own dependencies are listed in [go.mod](go.mod) and [web/package-lock.json](web/package-lock.json). The full license texts of everything that ships in `Serverus.exe` are in [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt), which the installer puts beside it and **Credits** shows under **Full license texts**.

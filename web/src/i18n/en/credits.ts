@@ -23,6 +23,7 @@ export default {
   'credits.vite': 'Builds the web app.',
   'credits.tailwind': 'Styles the web app.',
   'credits.typescript': 'Type-checks the web app.',
+  'credits.kenney': 'The controller button glyphs.',
   'credits.qrcode': 'Draws the QR code for phones.',
   'credits.types': 'Type definitions for React and qrcode.',
   'credits.enchor': 'Chart search and metadata.',
