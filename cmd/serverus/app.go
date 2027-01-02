@@ -19,6 +19,7 @@ import (
 	"serverus/internal/setlists"
 	"serverus/internal/syncer"
 	"serverus/internal/updater"
+	"serverus/internal/visuals/ytdlp"
 	"serverus/internal/yarg"
 	"serverus/web"
 )
@@ -31,6 +32,7 @@ type app struct {
 	registry   *providers.Registry
 	browse     func(string)     // cleared once used, so a reload opens no new tab
 	updater    *updater.Service // nil if unavailable
+	tools      *ytdlp.Manager   // yt-dlp and its runtime; nil if unavailable
 	hotkey     *globalHotkey    // nil without a window of its own
 	restart    func()           // nil if Serverus cannot start itself again
 	// rhythmverse signs its song IDs with the network's key; see SetSecret.
@@ -88,7 +90,6 @@ func (a *app) runNode(ctx context.Context, cfg *config.Config) (reload bool, err
 		worker = downloader.New(a.store, a.registry, cfg.Server.SongsDirs)
 		worker.Logger = a.logger
 		worker.Writable = func() bool { return cfg.Live().SyncMode != config.SyncReadOnly }
-		defer startWorker(nodeCtx, worker)()
 		defer startLocalPlay(nodeCtx, a.store, cfg.Server.LocalPlay, cfg.NodeID)()
 		// Written at startup and after each sync, so that a mirror gets its
 		// files without anyone opening the app.
@@ -118,14 +119,19 @@ func (a *app) runNode(ctx context.Context, cfg *config.Config) (reload bool, err
 	if a.hotkey != nil {
 		hotkey = a.hotkey
 	}
-	err = serve(nodeCtx, ln, server.New(cfg, a.store,
+	handler := server.New(cfg, a.store,
 		server.WithDownloads(a.registry, worker), server.WithLogger(a.logger),
 		server.WithConfigPath(a.configPath), server.WithSyncer(sy),
 		server.WithDiscovery(lan), server.WithReload(requestReload),
 		server.WithAccess(port, port80), server.WithUI(web.Dist()), server.WithUpdater(a.updater),
 		server.WithScoreTracker(tracker), server.WithSetlists(lists), server.WithHotkey(hotkey),
 		server.WithRestart(a.restart), server.WithProgramWatch(nodeCtx),
-		server.WithKeyboard(osk.New(osk.Native(), a.logger))))
+		server.WithKeyboard(osk.New(osk.Native(), a.logger)), server.WithTools(a.tools))
+	// After New, which tells the worker how to run the catalog downloads.
+	if worker != nil {
+		defer startWorker(nodeCtx, worker)()
+	}
+	err = serve(nodeCtx, ln, handler)
 	return reloading.Load() && ctx.Err() == nil, err
 }
 

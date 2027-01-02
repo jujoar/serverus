@@ -32,6 +32,9 @@ type Worker struct {
 
 	currentMu sync.Mutex // guards current
 	current   *activeJob // nil while idle
+
+	handlersMu sync.RWMutex
+	handlers   map[string]Handler // by provider ID
 }
 
 // New returns a worker; start it with Run.
@@ -123,6 +126,9 @@ func (w *Worker) fail(ctx context.Context, logger *slog.Logger, id, message stri
 }
 
 func (w *Worker) download(ctx context.Context, logger *slog.Logger, job db.Download) error {
+	if handle := w.handler(job.ProviderID); handle != nil {
+		return w.runHandler(ctx, logger, job, handle)
+	}
 	provider, ok := w.registry.Get(job.GameID, job.ProviderID)
 	if !ok {
 		return fmt.Errorf("no provider %q for game %q", job.ProviderID, job.GameID)
@@ -132,21 +138,7 @@ func (w *Worker) download(ctx context.Context, logger *slog.Logger, job db.Downl
 		return fmt.Errorf("no songs directory configured for game %q", job.GameID)
 	}
 
-	last := 0
-	saved, err := provider.Download(ctx, job.ProviderSongID, destDir, func(done, total int64) {
-		w.transferred(done, total)
-		if total <= 0 || ctx.Err() != nil {
-			return
-		}
-		percent := int(min(done*100/total, 100))
-		if percent <= last || (percent-last < 5 && percent < 100) {
-			return
-		}
-		last = percent
-		if err := w.store.UpdateDownloadProgress(ctx, job.ID, percent); err != nil {
-			logger.Error("update download progress", "err", err)
-		}
-	})
+	saved, err := provider.Download(ctx, job.ProviderSongID, destDir, w.report(ctx, logger, job.ID))
 	if err != nil {
 		return err
 	}

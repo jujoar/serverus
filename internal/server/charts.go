@@ -148,6 +148,8 @@ func (s *server) describeCharts(ctx context.Context, root string, songs []db.Son
 	if err != nil {
 		return 0, err
 	}
+	// Videos are read from disk each time: they come and go without a rescan.
+	describeVideos(root, byID, listed)
 	for _, l := range listed {
 		if survey, ok := surveys[l.ID]; ok {
 			l.Instruments = instrumentList(survey.Parts, byID[l.ID].ChartTags)

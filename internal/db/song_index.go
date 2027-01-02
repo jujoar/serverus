@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"time"
 )
 
 // KnownHash is the song's hash, or the last one it had while it is being rehashed.
@@ -52,18 +53,19 @@ func (d *DB) IndexSongs(ctx context.Context, songs []Song) error {
 
 // SetSongHashes stores computed hashes in one transaction. A song whose stored
 // fingerprint no longer matches the hashed one is left alone. modified_at moves
-// only if the content differs from the last known hash.
+// only if the content differs from the last known hash, which SameContent says it
+// does not.
 func (d *DB) SetSongHashes(ctx context.Context, songs []Song) error {
 	const query = `
 		UPDATE songs SET
-			modified_at = CASE WHEN old_hash IN ('', ?1) THEN modified_at ELSE ?2 END,
+			modified_at = CASE WHEN ?7 OR old_hash IN ('', ?1) THEN modified_at ELSE ?2 END,
 			file_hash = ?1, old_hash = '', updated_at = CURRENT_TIMESTAMP
 		WHERE game_id = ?3 AND file_path = ?4 AND file_size = ?5 AND mod_time = ?6`
 
 	return d.inTx(ctx, "set song hashes", func(tx *sql.Tx) error {
 		for _, s := range songs {
 			if _, err := tx.ExecContext(ctx, query,
-				s.FileHash, syncNow(), s.GameID, s.FilePath, s.FileSize, s.ModTime,
+				s.FileHash, syncNow(), s.GameID, s.FilePath, s.FileSize, s.ModTime, s.SameContent,
 			); err != nil {
 				return fmt.Errorf("%q: %w", s.FilePath, err)
 			}
@@ -85,6 +87,18 @@ func (d *DB) MoveSong(ctx context.Context, id int64, path string) error {
 			`UPDATE songs SET file_path = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`, path, id)
 		return err
 	})
+}
+
+// AdoptSongModified dates a song as a peer that has the same content, unless it
+// is newer here.
+func (d *DB) AdoptSongModified(ctx context.Context, gameID, path string, modified time.Time) error {
+	at := formatSyncTime(modified)
+	_, err := d.db.ExecContext(ctx, `UPDATE songs SET modified_at = ?
+		WHERE game_id = ? AND file_path = ? AND modified_at < ?`, at, gameID, path, at)
+	if err != nil {
+		return fmt.Errorf("date song %q: %w", path, err)
+	}
+	return nil
 }
 
 func (d *DB) inTx(ctx context.Context, what string, do func(*sql.Tx) error) error {

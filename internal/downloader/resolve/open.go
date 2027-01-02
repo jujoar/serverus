@@ -1,6 +1,7 @@
 package resolve
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -26,6 +27,12 @@ const MaxHops = 8
 // Client downloads from direct links.
 type Client struct {
 	Transport http.RoundTripper
+	// Direct says which links to open; nil: IsDirectDownload. A caller that
+	// takes other files than charts sets it. Every redirect is judged either way.
+	Direct func(raw string) bool
+	// Timeout covers a whole download; 0: 30 minutes, negative: no limit, for
+	// callers that cancel a stalled transfer themselves.
+	Timeout time.Duration
 }
 
 // NewClient returns a client that reaches only public addresses.
@@ -41,16 +48,21 @@ type File struct {
 // Open follows raw to its file. Every step is judged again, so a shortener that
 // leads to a page only a person can use is refused.
 func (c *Client) Open(ctx context.Context, raw string) (*File, error) {
-	if !IsDirectDownload(raw) {
+	direct := c.Direct
+	if direct == nil {
+		direct = IsDirectDownload
+	}
+	u, ok := parse(raw)
+	if !ok || !direct(raw) {
 		return nil, ErrManual
 	}
-	u, _ := parse(raw)
 	jar, err := cookiejar.New(nil) // Google Drive may ask for its cookie back
 	if err != nil {
 		return nil, err
 	}
 	// Covers the whole body, so it must allow large charts with video.
-	client := &http.Client{Transport: c.Transport, Jar: jar, Timeout: 30 * time.Minute,
+	timeout := max(cmp.Or(c.Timeout, 30*time.Minute), 0)
+	client := &http.Client{Transport: c.Transport, Jar: jar, Timeout: timeout,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	confirmed := false
 	for range MaxHops + 1 {

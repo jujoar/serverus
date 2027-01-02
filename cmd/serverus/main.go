@@ -20,6 +20,7 @@ import (
 	"serverus/internal/logging"
 	"serverus/internal/providers"
 	"serverus/internal/updater"
+	"serverus/internal/visuals/ytdlp"
 )
 
 func main() {
@@ -182,6 +183,10 @@ func run(o options) (err error) {
 
 	node := &app{configPath: o.configPath, store: store, logger: logger, registry: registry, browse: o.browse,
 		rhythmverse: rhythmverse, updater: o.updater, hotkey: o.hotkey, restart: o.restart}
+	// In the data folder, which is the working directory by now.
+	if dir, err := filepath.Abs("tools"); err == nil {
+		node.tools = ytdlp.New(dir)
+	}
 	for {
 		reload, err := node.runNode(ctx, cfg)
 		if err != nil || !reload {

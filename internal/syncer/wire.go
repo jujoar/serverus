@@ -13,6 +13,8 @@ type State struct {
 	SyncMode   string         `json:"sync_mode"`
 	Songs      []Song         `json:"songs"`
 	Tombstones []db.Tombstone `json:"tombstones"`
+	// Since v1.7; older nodes ignore it and send none. See mediasync.Feature.
+	Features []string `json:"features,omitempty"`
 	db.Cluster
 }
 

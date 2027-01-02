@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"serverus/internal/db"
+	"serverus/internal/visuals"
 )
 
 type manifestSong struct {
@@ -27,6 +28,8 @@ type manifestSong struct {
 	Instruments []chartInstrument `json:"instruments"`
 	// NeedsDownchart: difficulties are missing that this node can generate.
 	NeedsDownchart bool `json:"needs_downchart"`
+	// Video is the background video of a folder song that has one.
+	Video *visuals.SongVideo `json:"video,omitempty"`
 }
 
 func listedSong(song db.Song) manifestSong {

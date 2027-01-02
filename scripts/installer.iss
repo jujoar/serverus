@@ -4,7 +4,7 @@
 ; Keep this file UTF-8 with BOM.
 
 #ifndef AppVersion
-  #define AppVersion "1.6.3"
+  #define AppVersion "1.7.0"
 #endif
 
 [Setup]

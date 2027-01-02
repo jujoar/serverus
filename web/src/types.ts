@@ -1,4 +1,6 @@
 // Shapes of the Go API (internal/server).
+import type { CatalogDownload } from './catalogTypes'
+
 export type Mode = 'unconfigured' | 'server' | 'client' | 'node'
 export type SyncMode = 'read_write' | 'read_only'
 export type Role = 'admin' | 'user'
@@ -44,6 +46,7 @@ export interface Song {
   duration_ms?: number
   instruments: ChartInstrument[] | null // null until the chart has been read
   needs_downchart: boolean // difficulties are missing that this node can generate
+  video?: SongVideo // its background video, if it has one
 }
 
 export interface Indexing {
@@ -249,6 +252,7 @@ export interface Download {
   // Live values of the running job; zero otherwise.
   bytes_downloaded: number
   total_bytes: number // 0 if unknown
+  catalog?: CatalogDownload // only for a catalog job
   speed_bps: number
   finishing: boolean // downloaded, being added to the library
   can_cancel: boolean
@@ -424,11 +428,16 @@ export interface BulkDelete {
 
 export interface MeshStatus {
   running: boolean
-  phase: '' | 'idle' | 'scanning' | 'connecting' | 'deleting' | 'downloading' | 'merging'
+  phase: '' | 'idle' | 'scanning' | 'connecting' | 'deleting' | 'downloading' | 'merging' | 'media'
   current_peer: string
   processed: number
   total: number
   percent: number
+  // Visuals and song videos, counted apart from songs.
+  media_done: number
+  media_total: number
+  media_bytes: number
+  media_total_bytes: number
   last_sync_at?: string
   last_error: string
   pending_bulk_deletes: BulkDelete[]
@@ -698,4 +707,81 @@ export interface YargSettings {
   status: SetlistsFolderStatus
   running: boolean
   installs: { channel: Exclude<YargChannel, ''>; data_path: string; song_folders: string[] }[]
+}
+
+export type VisualCategory = 'highways' | 'video_backgrounds' | 'image_backgrounds'
+
+/** A highway or background in Clone Hero's Custom folder. */
+export interface Visual {
+  id: string // names it within its category
+  name: string
+  kind: 'image' | 'video'
+  size: number
+  modified_at: string
+  url: string
+  ignored_by_game?: boolean // a video highway Clone Hero does not play
+}
+
+export interface Visuals {
+  folder: 'ok' | 'missing'
+  categories: Record<VisualCategory, Visual[]>
+}
+
+export interface CustomFolder {
+  path: string // the override; '' uses the default
+  default_path: string
+  status: 'ok' | 'missing'
+}
+
+/** What this node copies from its peers beyond charts. */
+export interface MediaSync {
+  sync_visuals_images: boolean
+  sync_visuals_videos: boolean
+  sync_song_videos: boolean
+}
+
+/** The background video in a song's folder. */
+export interface SongVideo {
+  name: string
+  size: number
+  start_ms: number // video_start_time
+}
+
+export interface SongVideoReply {
+  song_id: number
+  video: SongVideo | null
+}
+
+export interface MergeMatch {
+  song_id: number
+  title: string
+  artist: string
+  path: string
+  zip_folder: string
+  has_video: boolean
+  size: number
+  start_ms?: number
+}
+
+/** What merging a video pack would do. */
+export interface MergePreview {
+  token: string
+  name: string
+  matched: number
+  with_video: number
+  unmatched: number
+  bytes: number // without replacing videos
+  bytes_all: number // replacing them
+  matches: MergeMatch[] // the first of them
+  unmatched_folders: string[] // the first of them
+}
+
+export interface MergeJob {
+  state: 'idle' | 'running' | 'done' | 'failed'
+  done: number
+  total: number
+  bytes: number
+  total_bytes: number
+  result?: { added: number; skipped: number; failed: number; failures?: { title: string; code: string }[] }
+  code?: string // why it failed
 }

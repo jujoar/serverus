@@ -17,11 +17,13 @@ type Live struct {
 	RhythmVerse        bool
 	ScoreDataPath      string
 	SetlistsDir        string
+	CustomDir          string
 	YargPlaylistsDir   string
 	YargChannel        string
 	YargScoresPath     string
 	Peers              []string
 	LaunchSettings
+	MediaSync
 }
 
 // Outside Config, which is copied by value when saved.
@@ -33,9 +35,9 @@ func (cfg *Config) Live() Live {
 	defer liveMu.RUnlock()
 	return Live{NodeName: cfg.NodeName, SyncMode: cfg.EffectiveSyncMode(), LaunchMode: cfg.LaunchMode,
 		DeleteMode: cfg.DeleteMode, DisableUpdateCheck: cfg.DisableUpdateCheck,
-		RhythmVerse: cfg.RhythmVerse, ScoreDataPath: cfg.ScoreDataPath, SetlistsDir: cfg.SetlistsDir,
+		RhythmVerse: cfg.RhythmVerse, ScoreDataPath: cfg.ScoreDataPath, SetlistsDir: cfg.SetlistsDir, CustomDir: cfg.CustomDir,
 		YargPlaylistsDir: cfg.YargPlaylistsDir, YargChannel: cfg.YargChannel, YargScoresPath: cfg.YargScoresPath,
-		Peers: slices.Clone(cfg.Peers), LaunchSettings: cfg.LaunchSettings}
+		Peers: slices.Clone(cfg.Peers), LaunchSettings: cfg.LaunchSettings, MediaSync: cfg.MediaSync}
 }
 
 // SetLive replaces the changeable settings of a running node.
@@ -45,6 +47,7 @@ func (cfg *Config) SetLive(l Live) {
 	cfg.NodeName, cfg.SyncMode, cfg.LaunchMode, cfg.Peers = l.NodeName, l.SyncMode, l.LaunchMode, slices.Clone(l.Peers)
 	cfg.DeleteMode, cfg.DisableUpdateCheck = l.DeleteMode, l.DisableUpdateCheck
 	cfg.RhythmVerse, cfg.ScoreDataPath, cfg.SetlistsDir = l.RhythmVerse, l.ScoreDataPath, l.SetlistsDir
+	cfg.CustomDir = l.CustomDir
 	cfg.YargPlaylistsDir, cfg.YargChannel, cfg.YargScoresPath = l.YargPlaylistsDir, l.YargChannel, l.YargScoresPath
-	cfg.LaunchSettings = l.LaunchSettings
+	cfg.LaunchSettings, cfg.MediaSync = l.LaunchSettings, l.MediaSync
 }

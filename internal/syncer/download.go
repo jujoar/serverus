@@ -14,6 +14,7 @@ import (
 
 	"serverus/internal/db"
 	"serverus/internal/diskspace"
+	"serverus/internal/media"
 	"serverus/internal/scanner"
 )
 
@@ -59,14 +60,12 @@ func (s *Syncer) fetchSong(ctx context.Context, p db.Peer, song Song) error {
 		}
 		name = "song"
 	}
-	got, err := scanner.ScanOne(song.GameID, os.DirFS(tmp), name, song.IsFolder)
+	got, err := s.verify(song, tmp, name)
 	if err != nil {
 		return err
 	}
-	if got.FileHash != song.Hash {
-		return errors.New("SHA-256 mismatch")
-	}
 	record := song.record()
+	record.FileHash, record.FileSize = got.FileHash, got.FileSize
 	record.ModTime = got.ModTime // moving it keeps its fingerprint
 	record.DurationMS, record.ChartTags = got.DurationMS, got.ChartTags
 	return s.install(ctx, song, record, filepath.Join(tmp, name), dest, filepath.Join(tmp, "old"))
@@ -150,15 +149,30 @@ func (s *Syncer) install(ctx context.Context, song Song, record db.Song, from, d
 		if !indexed(local, song.Path) {
 			// Not yet scanned: keep it if it is the same, never overwrite it otherwise.
 			got, err := scanner.ScanOne(song.GameID, os.DirFS(root), song.Path, info.IsDir())
-			if err != nil || got.FileHash != song.Hash {
+			if err != nil || got.FileHash != record.FileHash {
 				return errors.New("destination holds something else")
 			}
 			record.ModTime = got.ModTime
 			record.DurationMS, record.ChartTags = got.DurationMS, got.ChartTags
 			return s.catalog(ctx, record)
 		}
-		if err := os.Rename(dest, aside); err != nil {
+	}
+	// The videos of the song here stay with it.
+	back := func() error { return nil }
+	if exists && info.IsDir() && song.IsFolder {
+		release := media.Exclusive()
+		back, err = carryVideos(dest, from)
+		release()
+		if err != nil {
 			return err
+		}
+		if _, record.ModTime, err = scanner.Fingerprint(os.DirFS(from), "."); err != nil {
+			return errors.Join(err, back())
+		}
+	}
+	if exists {
+		if err := os.Rename(dest, aside); err != nil {
+			return errors.Join(err, back())
 		}
 	}
 	err = os.MkdirAll(filepath.Dir(dest), 0o755)
@@ -167,7 +181,7 @@ func (s *Syncer) install(ctx context.Context, song Song, record db.Song, from, d
 	}
 	if err != nil {
 		if exists {
-			err = errors.Join(err, os.Rename(aside, dest))
+			err = errors.Join(err, os.Rename(aside, dest), back())
 		}
 		return err
 	}
@@ -178,6 +192,11 @@ func (s *Syncer) install(ctx context.Context, song Song, record db.Song, from, d
 // it, so those are over.
 func (s *Syncer) catalog(ctx context.Context, record db.Song) error {
 	if err := s.store.UpsertSong(ctx, record); err != nil {
+		return err
+	}
+	// Also where the chart stayed as it was, as when an older peer changed only a
+	// video: it would otherwise be fetched again every time.
+	if err := s.store.AdoptSongModified(ctx, record.GameID, record.FilePath, record.ModifiedAt); err != nil {
 		return err
 	}
 	return s.store.ClearSupersededTombstones(ctx, record.GameID, record.FilePath, record.FileHash, record.ModifiedAt)

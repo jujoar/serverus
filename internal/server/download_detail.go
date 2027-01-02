@@ -115,7 +115,7 @@ func (s *server) describeDownloads(ctx context.Context, gameID string, downloads
 	completed := false
 	for i, d := range downloads {
 		var chart downloadChart
-		if d.Meta != "" && json.Unmarshal([]byte(d.Meta), &chart) == nil {
+		if d.ProviderID != catalogProvider && d.Meta != "" && json.Unmarshal([]byte(d.Meta), &chart) == nil {
 			views[i].Chart = &chart
 		}
 		completed = completed || d.Status == db.StatusCompleted
@@ -130,7 +130,8 @@ func (s *server) describeDownloads(ctx context.Context, gameID string, downloads
 	index := indexSongs(songs)
 	var listed []*manifestSong
 	for i, d := range downloads {
-		if d.Status != db.StatusCompleted {
+		// A catalog download is of a song only if it says where it put a video.
+		if d.Status != db.StatusCompleted || (d.ProviderID == catalogProvider && d.FilePath == "") {
 			continue
 		}
 		if song, ok := index.find(d); ok {

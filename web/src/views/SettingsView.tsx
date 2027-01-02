@@ -8,6 +8,8 @@ import type { Launcher as LauncherState } from '../hooks/useLauncher'
 import { t } from '../i18n'
 import type { Updates } from '../hooks/useUpdate'
 import About from './settings/About'
+import CatalogSheets from './settings/CatalogSheets'
+import CustomFolder from './settings/CustomFolder'
 import Account from './settings/Account'
 import Appearance from './settings/Appearance'
 import DeleteMode from './settings/DeleteMode'
@@ -19,6 +21,7 @@ import NodeIdentity from './settings/NodeIdentity'
 import ScoreData from './settings/ScoreData'
 import SetlistsFolder from './settings/SetlistsFolder'
 import Sources from './settings/Sources'
+import VideoTools from './settings/VideoTools'
 import Yarg from './settings/Yarg'
 
 const SECTIONS = ['clonehero', 'yarg', 'ui', 'node', 'network', 'account', 'about'] as const
@@ -61,7 +64,7 @@ export default function SettingsView({ user, updates, launcher, section, onSecti
   return (
     <section className="view-enter flex flex-col gap-3" aria-labelledby="settings-title">
       <div className="flex items-center gap-3">
-        {/* data-back is what the gamepad's B button clicks, data-close-settings its Menu */}
+        {/* data-back is what the gamepad's B button clicks; data-close-settings names it */}
         <button type="button" className="btn-secondary min-h-11 gap-1 pr-4 pl-2" data-focusable data-back data-close-settings onClick={onBack}>
           <Icon name="back" /> {t('action.back')}
         </button>
@@ -76,6 +79,9 @@ export default function SettingsView({ user, updates, launcher, section, onSecti
           {current === 'clonehero' && (
             <>
               <SetlistsFolder />
+              <CustomFolder />
+              <VideoTools />
+              <CatalogSheets />
               <ScoreData game="clone_hero" />
               <GameProgram game="clone_hero" launcher={launcher} />
             </>

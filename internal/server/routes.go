@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"serverus/internal/visuals"
 )
 
 // routes registers the API. Each path also gets a method-less pattern that
@@ -57,6 +59,8 @@ func (s *server) routes() *http.ServeMux {
 	handle("GET", "/api/mesh/ping", s.RequirePeerAuth(s.meshPing))
 	handle("GET", "/api/mesh/state", s.RequirePeerAuth(s.meshState))
 	handle("GET", "/api/mesh/songs/download", s.RequirePeerAuth(s.meshDownload))
+	handle("GET", "/api/mesh/media", s.RequirePeerAuth(s.meshMedia))
+	handle("GET", "/api/mesh/media/file", s.RequirePeerAuth(s.meshMediaFile))
 	handle("GET", "/api/mesh/status", s.RequireAuth(s.meshStatus))
 	handle("POST", "/api/mesh/sync", s.RequireAdmin(s.meshSync))
 	handle("POST", "/api/mesh/latency", s.RequireAdmin(s.meshLatency))
@@ -83,6 +87,35 @@ func (s *server) routes() *http.ServeMux {
 	handle("PATCH", "/api/node/yarg-scores", s.RequireAdmin(s.setYargScores))
 	handle("GET", "/api/node/setlists-folder", s.RequireAdmin(s.getSetlistsFolder))
 	handle("PATCH", "/api/node/setlists-folder", s.RequireAdmin(s.setSetlistsFolder))
+	handle("GET", "/api/node/custom-folder", s.RequireAdmin(s.getCustomFolder))
+	handle("PATCH", "/api/node/custom-folder", s.RequireAdmin(s.setCustomFolder))
+	handle("GET", "/api/node/media-sync", s.RequireAdmin(s.getMediaSync))
+	handle("PATCH", "/api/node/media-sync", s.RequireAdmin(s.setMediaSync))
+
+	handle("GET", "/api/visuals", s.RequireAuth(s.listVisuals))
+	handle("GET", "/api/visuals/file/{category}/{name}", s.RequireAuth(s.visualFile))
+	// A route per category: a {category} wildcard would clash with merge-zip.
+	for _, c := range visuals.Categories {
+		handle("POST", "/api/visuals/"+string(c), s.RequireAdmin(s.uploadVisual(c)))
+		handle("DELETE", "/api/visuals/"+string(c)+"/{name}", s.RequireAdmin(s.deleteVisual(c)))
+	}
+	handle("POST", "/api/visuals/merge-zip/preview", s.RequireAdmin(s.previewMerge))
+	handle("POST", "/api/visuals/merge-zip/apply", s.RequireAdmin(s.applyMerge))
+	handle("GET", "/api/visuals/merge-zip/status", s.RequireAdmin(s.mergeStatus))
+	handle("DELETE", "/api/visuals/merge-zip", s.RequireAdmin(s.discardMerge))
+	handle("GET", "/api/visuals/catalog", s.RequireAuth(s.listCatalog))
+	handle("POST", "/api/visuals/catalog/sheets", s.RequireAdmin(s.addCatalogSheet))
+	handle("DELETE", "/api/visuals/catalog/sheets/{sheetId}", s.RequireAdmin(s.deleteCatalogSheet))
+	handle("POST", "/api/visuals/catalog/refresh", s.RequireAdmin(s.refreshCatalog))
+	handle("POST", "/api/visuals/catalog/items/{itemId}/download", s.RequireAdmin(s.downloadCatalogItem))
+	handle("GET", "/api/visuals/tools/status", s.RequireAdmin(s.withTools(s.toolsStatus)))
+	handle("POST", "/api/visuals/tools/install", s.RequireAdmin(s.withTools(s.installTools(false))))
+	handle("POST", "/api/visuals/tools/update", s.RequireAdmin(s.withTools(s.installTools(true))))
+	handle("DELETE", "/api/visuals/tools", s.RequireAdmin(s.withTools(s.removeTools)))
+	handle("POST", "/api/songs/{id}/video", s.RequireAdmin(s.putSongVideo))
+	handle("DELETE", "/api/songs/{id}/video", s.RequireAdmin(s.deleteSongVideo))
+	handle("PATCH", "/api/songs/{id}/video-offset", s.RequireAdmin(s.setVideoOffset))
+
 	handle("GET", "/api/node/yarg", s.RequireAdmin(s.getYarg))
 	handle("PATCH", "/api/node/yarg", s.RequireAdmin(s.setYarg))
 	handle("GET", "/api/launcher/status", s.RequireAdmin(s.getLauncher))

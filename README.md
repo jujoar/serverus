@@ -7,7 +7,7 @@
 <p align="center"><b>Self-hosted Clone Hero library sync, downcharter &amp; living-room hub</b></p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/release-v1.6.3-2dd4bf" alt="Release v1.6.3">
+  <img src="https://img.shields.io/badge/release-v1.7.0-2dd4bf" alt="Release v1.7.0">
   <img src="https://img.shields.io/badge/Go-1.26%2B-00ADD8?logo=go&amp;logoColor=white" alt="Go 1.26+">
   <img src="https://img.shields.io/badge/platform-Windows-0078D4" alt="Platform: Windows">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="License: MIT"></a>
@@ -24,7 +24,7 @@ Clone Hero is at its best with a full library and friends around, and keeping th
 
 ## Key features
 
-**New in 1.6.3:** Spotify playlist import stays out of sight until you turn it on, and Xbox, PlayStation and Nintendo controller buttons share one crisp style. See the [changelog](CHANGELOG.md).
+**New in 1.7.0:** manage highways, backgrounds and song videos, download them from community sheets, and choose per device which of them sync. See the [changelog](CHANGELOG.md).
 
 | | |
 |---|---|
@@ -42,6 +42,9 @@ Clone Hero is at its best with a full library and friends around, and keeping th
 | **Result details** | Expand a result for duration and offset, average and maximum NPS, note counts and chart feature flags. |
 | **Audio preview** | Listen before downloading (30 seconds), or play songs in your library, including `.sng` files, from a floating player. |
 | **Library** | Cover art and numbered pages of 10, 20 or 25 songs, with **Recently played**, **Scored** and **Missing difficulties** filters. |
+| **Visuals and song videos** | Browse, preview and add Clone Hero highways and backgrounds, give songs a video, and merge Performance Mode `.zip` packs into your library. |
+| **Community catalog** | Lists built-in community sheets with their credits; admins download from Google Drive, MEGA and, with `yt-dlp`, YouTube. |
+| **Video sync (opt-in)** | Each device chooses whether to copy image visuals, video visuals and song videos from the others. All off by default. |
 | **Setlists** | Admins build setlists with a speed per song; they sync between PCs and are written as Clone Hero `.setlist` files and YARG playlists, with backups. |
 | **YARG** | Finds Stable and Nightly, writes their playlists and shows their scores. |
 | **Score cards** | On a phone, turn a Clone Hero or YARG score from **Recent** into a 9:16 (Instagram Stories), 1:1 or 16:9 PNG. `scoredata.bin` and `scores.db` are only read, and a score can also be typed or left out. |
@@ -66,7 +69,7 @@ Windows 10 or 11, 64-bit.
 
 | File | Use it for |
 |---|---|
-| `Serverus-Setup-1.6.3.exe` | **Installer (recommended).** Adds shortcuts and the firewall rule. |
+| `Serverus-Setup-1.7.0.exe` | **Installer (recommended).** Adds shortcuts and the firewall rule. |
 | `Serverus.exe` | **Portable.** Put it in its own folder and run it. |
 | `SHA256SUMS.txt` | Checksums of both. |
 
@@ -84,7 +87,7 @@ A newer installer upgrades in place. From 1.3.0 on, an admin can also update fro
 Run this in the folder holding the download (use `Serverus.exe` for the portable version):
 
 ```powershell
-(Get-FileHash .\Serverus-Setup-1.6.3.exe -Algorithm SHA256).Hash.ToLower()
+(Get-FileHash .\Serverus-Setup-1.7.0.exe -Algorithm SHA256).Hash.ToLower()
 ```
 
 The result must match that file's line in `SHA256SUMS.txt`.
@@ -127,7 +130,7 @@ Select **Phone / QR** (in the ☰ menu on narrow screens) and scan the code from
 
 ### Settings
 
-Open **Settings** from the gear button or the account menu. Theme and language are saved to your account on that PC, so they follow you to any browser or phone that connects to it; they do not sync between PCs. UI scale is saved in each browser. Admins can also choose how Serverus opens on its own PC (**Browser tab**, **App window** or **Fullscreen**; **Apply** restarts Serverus there in that mode), and set its setlists folder, YARG channel and folders, score files, game launcher and hotkey. Each browser can also hide main-bar tabs it does not use and pick its controller icons; themes and icons preview as you move through the list. Some messages from the server are still in English.
+Open **Settings** from the gear button or the ☰ menu. Theme and language are saved to your account on that PC, so they follow you to any browser or phone that connects to it; they do not sync between PCs. UI scale is saved in each browser. Admins can also choose how Serverus opens on its own PC (**Browser tab**, **App window** or **Fullscreen**; **Apply** restarts Serverus there in that mode), and set its setlists folder, YARG channel and folders, score files, game launcher and hotkey, its `Custom` folder, video tools and extra catalog sheets, and what it syncs. Each browser can also choose which views are pinned to the top bar (every view stays in the ☰ menu) and pick its controller icons; themes and icons preview as you move through the list. Some messages from the server are still in English.
 
 ### TV and handheld
 
@@ -139,13 +142,21 @@ Open **Settings** from the gear button or the account menu. Theme and language a
 
 With the portable version, use the path to your `Serverus.exe`. Sign in once in that window; it remembers you. **F11** switches between fullscreen and a window. Closing the window leaves Serverus in the tray, and starting it again brings the window back. To skip the shortcut, choose **App window** or **Fullscreen** under **Settings** instead; command-line options take precedence.
 
-While a gamepad is in use, a bar at the bottom shows what each button does. **Menu** opens Settings, **View** jumps to the current tab, and **Y** jumps to the audio player and back. In Settings, **B** returns from a panel to the categories.
+While a gamepad is in use, a bar at the bottom shows what each button does. **Menu** opens the ☰ menu with every view and Settings, **View** jumps to the current tab, and **Y** jumps to the audio player and back. In Settings, **B** returns from a panel to the categories.
 
 ### Setlists
 
 On the **Setlists** tab, admins create setlists, order their songs and set each speed, and add songs with **Add to setlist** in the Library or Recent. A read-only mirror receives setlists but cannot edit them.
 
 Each PC writes them for the games it has: Clone Hero `.setlist` files in `Documents\Clone Hero\Setlists`, and YARG playlists (without speeds) in its `playlists` folder. Serverus keeps the previous file in `.serverus-backup` and never overwrites one it did not write or import. **Import** brings in those made in the games; YARG's `favorites.json` is never changed. If a running game does not show a change, restart it.
+
+### Visuals and song videos
+
+The **Visuals** view shows the highways and backgrounds in Clone Hero's `Custom` folder; admins add and delete them there. Open a song's card to see its video; admins can add or remove it and set its start offset (song folders only, not `.sng`).
+
+**Visuals → Catalog** lists community sheets with their own credits and notes. Admins download from it: Google Drive and MEGA by themselves, YouTube with `yt-dlp`, which Serverus fetches only after you confirm. Some packs are many gigabytes. Where a download cannot be automated, **Copy link** gives you the address.
+
+To copy them between devices, turn on what each one should receive under **Settings → Network**. Sync only adds files. Update every device to 1.7.0 before adding song videos: 1.6.x replaces the whole song folder when a chart updates.
 
 ### Launching games
 
@@ -167,6 +178,7 @@ Generating changes the chart file, so existing high scores for that song may not
 
 - `serverus.log` is the log. It rotates to `serverus.log.1` at 5 MiB.
 - `serverus.log.crash` receives the trace if Serverus crashes; it is normally empty.
+- Video tools, if you install them, are kept in a `tools` folder there.
 - To move from the portable version to the installed one, quit Serverus and copy `config.json` and `serverus.db` to `%LOCALAPPDATA%\Serverus`.
 
 Command-line options:
@@ -197,7 +209,7 @@ Requires Windows (x64), [Go](https://go.dev/dl/) 1.26+ and [Node.js](https://nod
 
 ```powershell
 .\scripts\build.ps1              # dist\Serverus.exe
-.\scripts\build.ps1 -Installer   # also dist\Serverus-Setup-1.6.3.exe
+.\scripts\build.ps1 -Installer   # also dist\Serverus-Setup-1.7.0.exe
 ```
 
 Both write `dist\SHA256SUMS.txt`. The installer needs [Inno Setup](https://jrsoftware.org/isdl.php) 6.3 or newer. If PowerShell blocks the script, run `powershell -ExecutionPolicy Bypass -File .\scripts\build.ps1`.
@@ -240,6 +252,14 @@ Their own dependencies are listed in [go.mod](go.mod) and [web/package-lock.json
 - **Public `scoredata.bin` parsers**, consulted for the layout of Clone Hero's score file: [story-hero](https://github.com/jphastings/story-hero) (no license stated), [DMBot](https://github.com/jpetersen5/DMBot) (Apache-2.0), [d-level-tracker](https://github.com/Staycation44/d-level-tracker) (GPL-3.0), [clonehero-score-exporter](https://github.com/Staycation44/clonehero-score-exporter) (GPL-3.0) and [CH_HiScore](https://github.com/Dr-Goofenthol/CH_HiScore) (no license stated).
 - **[webview/webview](https://github.com/webview/webview)** (MIT, Copyright Serge Zaitsev and Steffen André Langnes): consulted for how the WebView2 Runtime is started without Microsoft's loader DLL. The [Microsoft Edge WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) Runtime is used as installed on the PC and is not bundled.
 - **[YARG](https://github.com/YARC-Official/YARG)** and **[YARG.Core](https://github.com/YARC-Official/YARG.Core)** (LGPL-3.0), and the **[YARC Launcher](https://github.com/YARC-Official/YARC-Launcher)** (YARG License 1.0): public format references only, for playlists, scores, chart hashes and launcher settings. No code, logos, assets or binaries of theirs are copied or bundled.
+- **Community spreadsheets**, built into the catalog: *Performance Mode Videos for Clone Hero* by thardwardy, *Wasting Disk Space Since 2021* by sage2001 and moocartoons' *Music Video Time Codes*, plus any public sheet an admin adds. Serverus reads their links and shows each entry with the sheet's own credits and notes. No sheet, video or file of theirs is bundled: downloads come from the Google Drive, MEGA and YouTube addresses the sheets give.
+
+### Optional Tools (Downloaded Only on Request, Never Bundled)
+
+- **[yt-dlp](https://github.com/yt-dlp/yt-dlp)** (Unlicense): downloads the video of a catalog entry from YouTube.
+- **[Deno](https://github.com/denoland/deno)** (MIT): the JavaScript runtime yt-dlp needs for YouTube, installed only where no compatible runtime is found.
+
+An admin confirms before either is downloaded from its official GitHub release, and each is checked against its SHA-256 checksum.
 
 Thanks to the Clone Hero and YARG communities: the chart authors, spreadsheet curators and custom highway and venue creators whose work this is all about.
 
@@ -247,4 +267,4 @@ Thanks to the Clone Hero and YARG communities: the chart authors, spreadsheet cu
 
 Serverus is an independent project by JuJoAr Labs, released under the [MIT License](LICENSE). It is not affiliated with or endorsed by Clone Hero, YARG, YARC, enchor.us or RhythmVerse.
 
-Serverus is **credit-first**: song results name the charter, and any community catalog it adds will name each pack's creator and give the source's address.
+Serverus is **credit-first**: song results name the charter, and the community catalog shows each sheet's own credits and notes.

@@ -13,8 +13,10 @@ import (
 	"time"
 
 	"serverus/internal/db"
+	"serverus/internal/mediasync"
 	"serverus/internal/mesh"
 	"serverus/internal/recycle"
+	"serverus/internal/scanner"
 	"serverus/internal/syncer"
 )
 
@@ -61,7 +63,7 @@ func (s *server) meshState(w http.ResponseWriter, r *http.Request) {
 	s.noticePeer(r.Context(), peerNodeID(r.Context()))
 	live := s.cfg.Live()
 	state := syncer.State{NodeID: s.cfg.NodeID, NodeName: live.NodeName,
-		SyncMode: live.SyncMode, Songs: []syncer.Song{}}
+		SyncMode: live.SyncMode, Songs: []syncer.Song{}, Features: []string{mediasync.Feature}}
 	for _, gameID := range slices.Sorted(maps.Keys(s.songsDirs())) {
 		songs, err := s.store.ListSongsByGame(r.Context(), gameID)
 		if err != nil {
@@ -74,10 +76,16 @@ func (s *server) meshState(w http.ResponseWriter, r *http.Request) {
 	if state.Tombstones, err = s.store.ListTombstones(r.Context(), time.Time{}); err == nil {
 		state.Cluster, err = s.store.ExportCluster(r.Context())
 	}
-	var body []byte
-	if err == nil {
-		body, err = json.Marshal(state)
+	if err != nil {
+		internalError(w, err)
+		return
 	}
+	s.writeSealed(w, r, state)
+}
+
+// writeSealed answers a peer with v as JSON, encrypted and then signed.
+func (s *server) writeSealed(w http.ResponseWriter, r *http.Request, v any) {
+	body, err := json.Marshal(v)
 	var key []byte
 	if err == nil {
 		key, err = mesh.DecodeKey(s.cfg.NetworkKey)
@@ -98,7 +106,7 @@ func (s *server) meshState(w http.ResponseWriter, r *http.Request) {
 }
 
 // meshDownload streams one indexed song. It is not signed: the peer checks the
-// SHA-256 of the signed state.
+// SHA-256 of the signed state. A folder's video is not part of it.
 func (s *server) meshDownload(w http.ResponseWriter, r *http.Request) {
 	gameID, rel := r.URL.Query().Get("game_id"), r.URL.Query().Get("rel_path")
 	root := s.songsDirs()[gameID]
@@ -127,7 +135,7 @@ func (s *server) meshDownload(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		internalError(w, err)
 	case info.IsDir():
-		serveZip(w, r, full, path.Base(rel)+".zip")
+		serveZip(w, r, full, path.Base(rel)+".zip", scanner.IsSongVideo)
 	default:
 		serveFile(w, r, full, info)
 	}

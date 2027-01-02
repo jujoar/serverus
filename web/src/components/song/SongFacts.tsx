@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
-import { formatBytes, t } from '../../i18n'
+import { formatBytes, formatNumber, t } from '../../i18n'
+import type { SongVideo } from '../../types'
 import { formatDuration } from '../search/chart'
 
 interface Props {
@@ -11,10 +12,15 @@ interface Props {
   fileType?: string // 'folder' or 'sng'
   fileSize?: number
   source?: string // where a chart comes from
+  video?: SongVideo // its background video
 }
 
+// The file, and where it starts if not at its beginning.
+const videoText = ({ name, start_ms }: SongVideo) =>
+  start_ms ? `${name} · ${formatNumber(start_ms, { style: 'unit', unit: 'millisecond', signDisplay: 'exceptZero' })}` : name
+
 /** The details of an opened song card; only those that are known. */
-export default function SongFacts({ artist, album, year, genre, durationMs, fileType, fileSize, source }: Props) {
+export default function SongFacts({ artist, album, year, genre, durationMs, fileType, fileSize, source, video }: Props) {
   const facts: [string, ReactNode][] = [
     [t('search.field.artist'), artist],
     [t('search.field.album'), album],
@@ -24,6 +30,7 @@ export default function SongFacts({ artist, album, year, genre, durationMs, file
     [t('song.format'), fileType && (fileType === 'folder' ? t('song.folder') : `.${fileType}`)],
     [t('song.size'), fileSize ? formatBytes(fileSize) : undefined],
     [t('search.source'), source],
+    [t('video.badge'), video && <span data-video-fact>{videoText(video)}</span>],
   ]
   const known = facts.filter(([, value]) => value)
   if (!known.length) return null

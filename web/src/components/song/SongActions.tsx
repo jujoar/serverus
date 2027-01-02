@@ -1,6 +1,7 @@
 import { useContext } from 'react'
 import type { Song } from '../../api'
 import { AddToSetlist } from '../../hooks/addToSetlist'
+import { EditVideo } from '../../hooks/songVideo'
 import { t } from '../../i18n'
 import GenerateButton from './GenerateButton'
 
@@ -19,6 +20,7 @@ interface Props {
 /** What can be done with a library song, alike in every list of them. */
 export default function SongActions({ song, isAdmin, onShare, manage }: Props) {
   const addToSetlist = useContext(AddToSetlist)
+  const editVideo = useContext(EditVideo)
 
   return (
     <div className="ml-auto flex flex-wrap justify-end gap-2 max-sm:w-full">
@@ -27,6 +29,9 @@ export default function SongActions({ song, isAdmin, onShare, manage }: Props) {
       )}
       {addToSetlist && (
         <button type="button" className="btn-secondary px-3 text-sm max-sm:flex-1" data-focusable aria-haspopup="dialog" aria-label={t('setlists.addFor', { title: song.title })} onClick={() => addToSetlist(song)}>{t('setlists.add')}</button>
+      )}
+      {editVideo && (
+        <button type="button" className="btn-secondary px-3 text-sm max-sm:flex-1" data-focusable data-video aria-haspopup="dialog" aria-label={t('video.manageFor', { title: song.title })} onClick={() => editVideo(song)}>{t('video.manage')}</button>
       )}
       {isAdmin && <GenerateButton song={song} />}
       {manage && (

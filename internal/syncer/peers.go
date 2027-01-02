@@ -66,6 +66,10 @@ func BaseURL(address string) string {
 
 // get sends a signed GET to a peer and returns the response and request nonce.
 func (s *Syncer) get(ctx context.Context, p db.Peer, path string, query url.Values) (*http.Response, string, error) {
+	return s.getWith(ctx, s.client, p, path, query)
+}
+
+func (s *Syncer) getWith(ctx context.Context, client *http.Client, p db.Peer, path string, query url.Values) (*http.Response, string, error) {
 	key, err := mesh.DecodeKey(s.cfg.NetworkKey)
 	if err != nil {
 		return nil, "", err
@@ -79,7 +83,7 @@ func (s *Syncer) get(ctx context.Context, p db.Peer, path string, query url.Valu
 		return nil, "", err
 	}
 	mesh.SignRequest(req, s.cfg.NetworkID, s.cfg.NodeID, key, nil, time.Now())
-	resp, err := s.client.Do(req)
+	resp, err := client.Do(req)
 	return resp, req.Header.Get(mesh.HeaderNonce), err
 }
 
@@ -89,41 +93,52 @@ func (s *Syncer) fetchState(ctx context.Context, p db.Peer) (State, error) {
 	var state State
 	ctx, cancel := context.WithTimeout(ctx, stateTimeout)
 	defer cancel()
-	resp, nonce, err := s.get(ctx, p, "/api/mesh/state", nil)
+	nodeID, err := s.fetchSealed(ctx, s.client, p, "/api/mesh/state", nil, &state)
 	if err != nil {
 		return state, err
-	}
-	defer resp.Body.Close()
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxStateBytes+1))
-	switch {
-	case err != nil:
-		return state, err
-	case resp.StatusCode == http.StatusBadRequest && strings.Contains(string(body), selfMessage):
-		return state, errSelf
-	case resp.StatusCode != http.StatusOK:
-		return state, fmt.Errorf("%w: HTTP %d", errUntrusted, resp.StatusCode)
-	case len(body) > maxStateBytes:
-		return state, fmt.Errorf("%w: state too large", errUntrusted)
-	}
-	key, err := mesh.DecodeKey(s.cfg.NetworkKey)
-	if err != nil {
-		return state, err
-	}
-	nodeID, err := mesh.VerifyResponse(resp.Header, resp.StatusCode, nonce, key, body)
-	if err != nil {
-		return state, fmt.Errorf("%w: %w", errUntrusted, err)
-	}
-	plain, err := mesh.DecryptPayload(key, body, mesh.StateAAD(s.cfg.NetworkID, nodeID, nonce))
-	if err != nil {
-		return state, fmt.Errorf("%w: %w", errUntrusted, err)
-	}
-	if err := json.Unmarshal(plain, &state); err != nil {
-		return state, fmt.Errorf("%w: %w", errUntrusted, err)
 	}
 	if nodeID == s.cfg.NodeID || state.NodeID != nodeID {
 		return state, fmt.Errorf("%w: unexpected node ID", errUntrusted)
 	}
 	return state, nil
+}
+
+// fetchSealed reads into out what a peer signed and encrypted for this request,
+// and returns the peer's node ID.
+func (s *Syncer) fetchSealed(ctx context.Context, client *http.Client, p db.Peer, path string,
+	query url.Values, out any) (string, error) {
+	resp, nonce, err := s.getWith(ctx, client, p, path, query)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxStateBytes+1))
+	switch {
+	case err != nil:
+		return "", err
+	case resp.StatusCode == http.StatusBadRequest && strings.Contains(string(body), selfMessage):
+		return "", errSelf
+	case resp.StatusCode != http.StatusOK:
+		return "", fmt.Errorf("%w: HTTP %d", errUntrusted, resp.StatusCode)
+	case len(body) > maxStateBytes:
+		return "", fmt.Errorf("%w: answer too large", errUntrusted)
+	}
+	key, err := mesh.DecodeKey(s.cfg.NetworkKey)
+	if err != nil {
+		return "", err
+	}
+	nodeID, err := mesh.VerifyResponse(resp.Header, resp.StatusCode, nonce, key, body)
+	if err != nil {
+		return "", fmt.Errorf("%w: %w", errUntrusted, err)
+	}
+	plain, err := mesh.DecryptPayload(key, body, mesh.StateAAD(s.cfg.NetworkID, nodeID, nonce))
+	if err != nil {
+		return "", fmt.Errorf("%w: %w", errUntrusted, err)
+	}
+	if err := json.Unmarshal(plain, out); err != nil {
+		return "", fmt.Errorf("%w: %w", errUntrusted, err)
+	}
+	return nodeID, nil
 }
 
 func (s *Syncer) syncPeer(ctx context.Context, p db.Peer, full *bool) error {
@@ -173,6 +188,8 @@ func (s *Syncer) syncPeer(ctx context.Context, p db.Peer, full *bool) error {
 		s.setPhase(PhaseMerging)
 		err = errors.Join(err, s.store.MergeCluster(ctx, state.Cluster, state.Tombstones))
 	}
+	// After the songs, so that videos find those just taken.
+	err = errors.Join(err, s.syncMedia(ctx, p, state, full))
 	if err != nil {
 		p.Status = "error"
 	} else {

@@ -1,7 +1,7 @@
 import ModalHeader from '../../components/ModalHeader'
 import { useModal } from '../../hooks/useModal'
 import { t, type Key } from '../../i18n'
-import { REFERENCES, STACK, type Credit } from './credits'
+import { REFERENCES, STACK, TOOLS, type Credit } from './credits'
 import LicenseTexts from './LicenseTexts'
 
 // A license is shown as it is written, unless it is a phrase to translate.
@@ -44,6 +44,7 @@ export default function CreditsModal({ onClose }: { onClose: () => void }) {
           <ModalHeader id="credits-title" title={t('credits.title')} onClose={() => ref.current?.close()} />
         </div>
         <Section id="credits-stack" title="credits.stack" items={STACK} />
+        <Section id="credits-tools" title="credits.tools" intro="credits.toolsIntro" items={TOOLS} />
         <Section id="credits-references" title="credits.references" intro="credits.referencesIntro" items={REFERENCES} />
         <section className="flex flex-col gap-2" aria-labelledby="credits-independence">
           <h3 id="credits-independence" className="eyebrow">{t('credits.independence')}</h3>

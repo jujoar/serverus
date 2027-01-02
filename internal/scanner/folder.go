@@ -28,8 +28,9 @@ func findSongIni(fsys fs.FS, dir string) (string, error) {
 }
 
 // folderFiles lists the files of a song folder in hashing order and returns
-// their total size and the newest mtime of the files and directories.
-func folderFiles(fsys fs.FS, dir string) (files []string, size, modTime int64, err error) {
+// their total size and the newest mtime of the files and directories. Without
+// videos, the background video counts for none of it.
+func folderFiles(fsys fs.FS, dir string, videos bool) (files []string, size, modTime int64, err error) {
 	err = fs.WalkDir(fsys, dir, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -38,6 +39,9 @@ func folderFiles(fsys fs.FS, dir string) (files []string, size, modTime int64, e
 			if d.IsDir() {
 				return fs.SkipDir
 			}
+			return nil
+		}
+		if !videos && !d.IsDir() && isVideoOf(dir, p) {
 			return nil
 		}
 		info, err := fs.Stat(fsys, p) // follows links, as hashing does
@@ -84,7 +88,7 @@ func describe(fsys fs.FS, c candidate) (db.Song, error) {
 		return db.Song{}, err
 	}
 	meta := parseIni(string(raw))
-	_, size, modTime, err := folderFiles(fsys, c.path)
+	_, size, modTime, err := folderFiles(fsys, c.path, false)
 	if err != nil {
 		return db.Song{}, err
 	}
@@ -104,23 +108,29 @@ func describe(fsys fs.FS, c candidate) (db.Song, error) {
 	}, nil
 }
 
-// hashSong returns the SHA-256 of a .sng file, or of every file of a folder.
+// hashSong returns the SHA-256 of a .sng file, or of the chart files of a folder.
 func hashSong(fsys fs.FS, c candidate) (string, error) {
+	if c.ini != "" {
+		return hashFolder(fsys, c.path, false)
+	}
 	h := sha256.New()
-	if c.ini == "" {
-		if err := hashInto(h, fsys, c.path); err != nil {
+	if err := hashInto(h, fsys, c.path); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+// hashFolder hashes the names and contents of a song folder's files.
+func hashFolder(fsys fs.FS, dir string, videos bool) (string, error) {
+	files, _, _, err := folderFiles(fsys, dir, videos)
+	if err != nil {
+		return "", err
+	}
+	h := sha256.New()
+	for _, p := range files {
+		io.WriteString(h, strings.TrimPrefix(p, dir+"/")+"\x00")
+		if err := hashInto(h, fsys, p); err != nil {
 			return "", err
-		}
-	} else {
-		files, _, _, err := folderFiles(fsys, c.path)
-		if err != nil {
-			return "", err
-		}
-		for _, p := range files {
-			io.WriteString(h, strings.TrimPrefix(p, c.path+"/")+"\x00")
-			if err := hashInto(h, fsys, p); err != nil {
-				return "", err
-			}
 		}
 	}
 	return hex.EncodeToString(h.Sum(nil)), nil

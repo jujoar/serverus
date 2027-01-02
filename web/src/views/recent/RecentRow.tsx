@@ -39,7 +39,7 @@ export default function RecentRow({ play, showGame, last, isAdmin, busy, onShare
       title={play.title} artist={play.artist} charter={song?.charter || play.charter} instruments={song?.instruments}
       art={song && artUrl(song.id, song.file_hash)} status={status} className={last ? 'mb-2 border-accent/60' : ''}
     >
-      {song && <SongFacts album={song.album} year={song.year} genre={song.genre} durationMs={song.duration_ms} fileType={song.file_type} fileSize={song.file_size} />}
+      {song && <SongFacts album={song.album} year={song.year} genre={song.genre} durationMs={song.duration_ms} fileType={song.file_type} fileSize={song.file_size} video={song.video} />}
       <p className="text-xs break-words text-muted">
         {showGame && (
           <span className="badge mr-2">

@@ -26,6 +26,12 @@ export const STACK: Credit[] = [
   credit('DefinitelyTyped (@types)', 'MIT', 'github.com/DefinitelyTyped/DefinitelyTyped', 'credits.types'),
 ]
 
+// Downloaded only when an admin asks, never bundled.
+export const TOOLS: Credit[] = [
+  credit('yt-dlp', 'Unlicense', 'github.com/yt-dlp/yt-dlp', 'credits.ytdlp'),
+  credit('Deno', 'MIT', 'github.com/denoland/deno', 'credits.deno'),
+]
+
 export const REFERENCES: Credit[] = [
   credit('enchor.us / Chorus Encore', 'credits.service', 'enchor.us', 'credits.enchor'),
   credit('RhythmVerse', 'credits.service', 'rhythmverse.co', 'credits.rhythmverse'),
@@ -42,4 +48,7 @@ export const REFERENCES: Credit[] = [
   credit('webview/webview (Serge Zaitsev, Steffen André Langnes)', 'MIT', 'github.com/webview/webview', 'credits.webview'),
   credit('YARG, YARG.Core', 'LGPL-3.0', 'github.com/YARC-Official/YARG', 'credits.yarg'),
   credit('YARC Launcher', 'YARG License 1.0', 'github.com/YARC-Official/YARC-Launcher', 'credits.yarcLauncher'),
+  credit('Performance Mode Videos (thardwardy)', 'credits.noLicense', 'docs.google.com', 'credits.performanceSheet'),
+  credit('Wasting Disk Space Since 2021 (sage2001)', 'credits.noLicense', 'docs.google.com', 'credits.packSheet'),
+  credit('Music Video Time Codes (moocartoons)', 'credits.noLicense', 'docs.google.com', 'credits.timecodeSheet'),
 ]

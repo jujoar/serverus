@@ -1,4 +1,4 @@
-import { artUrl, songAudio, type Download } from '../api'
+import { artUrl, codeText, songAudio, type Download } from '../api'
 import CancelButton from '../components/CancelButton'
 import PlayButton from '../components/song/PlayButton'
 import SongCard from '../components/song/SongCard'
@@ -9,6 +9,7 @@ import { isActive, jobName } from '../hooks/useDownloads'
 import { useHandOff } from '../hooks/useHandOff'
 import { songKey } from '../hooks/player'
 import { t } from '../i18n'
+import CatalogDownload from './CatalogDownload'
 
 interface Props {
   download: Download
@@ -53,9 +54,10 @@ export default function DownloadRow({ download: d, open, onOpenChange, cancellin
           {song?.needs_downchart && <span className="badge border-warning/50 text-warning">{t('downchart.missing')}</span>}
         </p>
       )}
+      {d.catalog && <CatalogDownload job={d.catalog} />}
       {d.note && <p className="border-l-2 border-line-strong pl-2 text-sm break-words text-muted">{d.note}</p>}
       {d.downchart && !d.note && active && <p className="text-sm text-muted">{t('downloads.willGenerate')}</p>}
-      {d.status === 'failed' && <p className="text-sm break-words text-danger">{d.error_message}</p>}
+      {d.status === 'failed' && <p className="text-sm break-words text-danger">{(d.catalog && codeText(d.error_message)) || d.error_message}</p>}
       <div className="flex flex-wrap items-center gap-2 empty:hidden">
         {song && <PlayButton item={{ key: songKey(song.id), title: song.title, artist: song.artist, source: songAudio(song.id) }} />}
         {d.can_cancel && (
