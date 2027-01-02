@@ -1,19 +1,20 @@
-import { useId, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { previewAudio, songAudio, type Download, type SearchResult } from '../api'
 import CancelButton from '../components/CancelButton'
 import Check from '../components/Check'
-import CoverButton from '../components/CoverButton'
 import DownchartPrompt from '../components/DownchartPrompt'
 import ErrorBanner from '../components/ErrorBanner'
 import Icon from '../components/Icon'
-import AlbumArt from '../components/search/AlbumArt'
 import ChartDetails from '../components/search/ChartDetails'
 import InstrumentBadges from '../components/search/InstrumentBadges'
 import ManualLink from '../components/search/ManualLink'
-import SongDetail from '../components/song/SongDetail'
+import PlayButton from '../components/song/PlayButton'
+import SongCard from '../components/song/SongCard'
+import SongFacts from '../components/song/SongFacts'
 import TransferStatus from '../components/TransferStatus'
 import { isActive, jobPhase, useCancelDownload } from '../hooks/useDownloads'
-import { songKey } from '../hooks/player'
+import { useHandOff } from '../hooks/useHandOff'
+import { songKey, type PlayItem } from '../hooks/player'
 import { SOURCE_NAMES } from '../hooks/useSources'
 import { useSongAction } from '../hooks/useSongAction'
 import { formatDay, t } from '../i18n'
@@ -21,22 +22,18 @@ import { formatDay, t } from '../i18n'
 const ENDED_TONES: Record<string, string> = { completed: 'text-success', failed: 'text-danger' }
 
 /** enchor.us charts are previewed; another source's only once it is in the library. */
-function Cover({ song }: { song: SearchResult }) {
+function audio(song: SearchResult): PlayItem | undefined {
   const { title, artist, local_song_id: local } = song
   if (song.provider_id === 'enchor') {
-    return (
-      <CoverButton art={song.album_art_url}
-        item={{ key: `${song.provider_id}:${song.provider_song_id}`, title, artist, source: previewAudio(song.provider_id, song.provider_song_id), previewMs: song.preview_start_ms ?? 0 }} />
-    )
+    return { key: `${song.provider_id}:${song.provider_song_id}`, title, artist, source: previewAudio(song.provider_id, song.provider_song_id), previewMs: song.preview_start_ms ?? 0 }
   }
-  if (local) return <CoverButton art={song.album_art_url} item={{ key: songKey(local), title, artist, source: songAudio(local) }} />
-  return <span className="size-16 shrink-0 sm:size-20"><AlbumArt url={song.album_art_url} /></span>
+  if (local) return { key: songKey(local), title, artist, source: songAudio(local) }
 }
 
 /** A name that searches for more by it. */
 function Browse({ label, value, onClick }: { label: string; value: string; onClick: () => void }) {
   return (
-    <button type="button" className="min-h-6 max-w-full cursor-pointer truncate rounded-sm text-left underline decoration-line-strong underline-offset-4 hover:text-accent hover:decoration-accent" data-focusable aria-label={label} title={value} onClick={onClick}>
+    <button type="button" className="min-h-6 max-w-full cursor-pointer rounded-sm text-left break-words underline decoration-line-strong underline-offset-4 hover:text-accent hover:decoration-accent" data-focusable aria-label={label} onClick={onClick}>
       {value}
     </button>
   )
@@ -48,11 +45,12 @@ interface Props {
   job?: Download // the newest download of this chart
   refresh: () => void // reloads the queue
   picked: boolean // for a batch download
+  selecting: boolean // some are picked, so every card shows its checkbox
   onPick: (el: HTMLButtonElement) => void
   onBrowse: (field: 'artist' | 'album', value: string) => void
 }
 
-export default function SearchCard({ song, isAdmin, job, refresh, picked, onPick, onBrowse }: Props) {
+export default function SearchCard({ song, isAdmin, job, refresh, picked, selecting, onPick, onBrowse }: Props) {
   // The job this card has seen queued or running: only its end is news here.
   const [tracked, setTracked] = useState<string>()
   const { state, message, error, clearError, downchart, start } = useSongAction(song, isAdmin, (queued) => {
@@ -60,15 +58,10 @@ export default function SearchCard({ song, isAdmin, job, refresh, picked, onPick
     refresh()
   })
   const cancelling = useCancelDownload(refresh)
-  const details = useRef<HTMLButtonElement>(null)
-  const [open, setOpen] = useState(false)
   const card = useRef<HTMLLIElement>(null)
-  const panel = useId()
-  const meta = [
-    song.year,
-    song.charter && t('song.chartedBy', { charter: song.charter }),
-    song.modified_at && t('search.modified', { date: formatDay(song.modified_at) }),
-  ].filter(Boolean)
+  const focusHeader = () => card.current?.querySelector<HTMLElement>('[data-song-toggle]')?.focus()
+  // The checkbox goes with the last pick, which may be the one that had focus.
+  const box = useHandOff(focusHeader)
   const title = { title: song.title }
 
   const active = job && isActive(job) ? job : undefined
@@ -84,67 +77,64 @@ export default function SearchCard({ song, isAdmin, job, refresh, picked, onPick
     : song.download_host ? t('song.manualAt', { host: song.download_host }) : t('song.manual')
   const ready = !active && state !== 'busy' && (state === 'idle' || retryable) && !manual
   const done = ended ? !retryable : !active && state === 'done'
-  const status = ended
+  const news = ended
     ? { text: () => t(`downloads.${jobPhase(ended)}`), tone: ENDED_TONES[ended.status] ?? 'text-warning' }
     : message
   const current = active ?? ended
-  const spoken = current ? t(`downloads.said.${jobPhase(current)}`, { name: song.title }) : status?.text()
+  const spoken = current ? t(`downloads.said.${jobPhase(current)}`, { name: song.title }) : news?.text()
+  const play = audio(song)
 
-  function toggle() {
-    setOpen(!open)
-    // Shows the opened panel without moving focus off the button.
-    if (!open) setTimeout(() => card.current?.scrollIntoView({ block: 'nearest' }), 220)
-  }
+  const select = (className: string, text?: string) => (
+    <Check checked={picked && !manual} disabled={manual} label={t(manual ? 'batch.selectManual' : 'batch.select', title)} onClick={onPick} className={className}>
+      {text && <span className="text-sm font-semibold">{text}</span>}
+    </Check>
+  )
+  const status = (song.owned || active || news) && (
+    <div className="mt-0.5 flex w-full flex-col items-start gap-1">
+      {song.owned && (
+        <span className={`badge flex items-center gap-1 normal-case ${song.owned === 'exact' ? 'border-success/60 text-success' : 'border-info/60 text-info'}`}>
+          <Icon name="check" className="size-3" />
+          {t(`song.owned.${song.owned}`)}
+        </span>
+      )}
+      {active ? <div className="w-full"><TransferStatus job={active} name={song.title} /></div> : news && <p className={`text-sm ${news.tone}`}>{news.text()}</p>}
+    </div>
+  )
 
   return (
-    <li ref={card} className="card flex scroll-mb-24 flex-col gap-2 p-3">
-      <ErrorBanner message={error} onDismiss={clearError} />
-      <ErrorBanner message={cancelling.error} onDismiss={cancelling.dismiss} />
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 sm:flex-nowrap">
-        {isAdmin && (
-          <Check checked={picked && !manual} disabled={manual} label={t(manual ? 'batch.selectManual' : 'batch.select', title)} onClick={onPick} className="-ml-1 h-11 w-8" />
-        )}
-        <Cover song={song} />
-        <div className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
-          <p className="line-clamp-2 w-full font-semibold break-words" title={song.title}>{song.title}</p>
-          <p className="flex max-w-full flex-wrap items-center gap-x-2 text-sm">
-            <Browse label={t('search.byArtist', { name: song.artist })} value={song.artist} onClick={() => onBrowse('artist', song.artist)} />
-            {song.album && (
-              <span className="flex max-w-full min-w-0 text-muted">
-                <Browse label={t('search.byAlbum', { name: song.album })} value={song.album} onClick={() => onBrowse('album', song.album)} />
-              </span>
-            )}
-          </p>
-          {meta.length > 0 && <p className="w-full text-xs break-words text-muted">{meta.join(' · ')}</p>}
-          <p className="flex flex-wrap items-center gap-1.5">
-            <span className="badge normal-case">{SOURCE_NAMES[song.provider_id] ?? song.provider_id}</span>
-            {manual && <span className="badge border-warning/60 text-warning normal-case">{manualText}</span>}
-            {song.owned && (
-              <span className={`badge flex items-center gap-1 normal-case ${song.owned === 'exact' ? 'border-success/60 text-success' : 'border-info/60 text-info'}`}>
-                <Icon name="check" className="size-3" />
-                {t(`song.owned.${song.owned}`)}
-              </span>
-            )}
-          </p>
-        </div>
-        {/* Under the text when narrow, beside it when there is room. */}
-        <div className="basis-full sm:basis-auto">
-          <SongDetail instruments={song.instruments ?? []} durationMs={song.duration_ms} />
-        </div>
-      </div>
+    <SongCard
+      ref={card} title={song.title} artist={song.artist} charter={song.charter} art={song.album_art_url} instruments={song.instruments ?? []} status={status}
+      leading={isAdmin && selecting && <span ref={box} className="flex">{select('-ml-1 h-11 w-8')}</span>}
+      banners={
+        <>
+          <ErrorBanner message={error} onDismiss={clearError} />
+          <ErrorBanner message={cancelling.error} onDismiss={cancelling.dismiss} />
+          {/* Read out when the phase changes, not as the numbers move. */}
+          <p role="status" className="sr-only">{spoken}</p>
+          {downchart.pending && <DownchartPrompt onAnswer={downchart.answer} />}
+        </>
+      }
+    >
+      <SongFacts
+        artist={<Browse label={t('search.byArtist', { name: song.artist })} value={song.artist} onClick={() => onBrowse('artist', song.artist)} />}
+        album={song.album && <Browse label={t('search.byAlbum', { name: song.album })} value={song.album} onClick={() => onBrowse('album', song.album)} />}
+        year={song.year} genre={song.genre} source={SOURCE_NAMES[song.provider_id] ?? song.provider_id}
+      />
+      {(manual || song.modified_at) && (
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
+          {manual && <span className="badge border-warning/60 text-warning normal-case">{manualText}</span>}
+          {song.modified_at && <span>{t('search.modified', { date: formatDay(song.modified_at) })}</span>}
+        </p>
+      )}
+      <ChartDetails song={song} />
+      {/* Every part, including those the meters leave out. */}
+      <InstrumentBadges instruments={song.instruments ?? []} missing={song.missing_difficulties} />
       <div className="flex flex-wrap items-center gap-2">
-        <button ref={details} type="button" className="btn-ghost px-3" data-focusable aria-expanded={open} aria-controls={panel} aria-label={t('search.detailsNamed', title)} onClick={toggle}>
-          {t('search.details')}
-          <Icon name="chevron" className={`size-4 transition-transform ${open ? 'rotate-180' : ''}`} />
-        </button>
-        {/* The download slot: status and progress on the left, actions on the right. */}
-        {/* With something to show, it takes a line of its own when narrow. */}
-        <div className={`flex min-w-0 flex-wrap items-center justify-end gap-2 ${active || status ? 'grow basis-48' : 'flex-1'}`}>
-          {active ? (
-            <div className="min-w-40 flex-1"><TransferStatus job={active} name={song.title} /></div>
-          ) : status && <p className={`min-w-40 flex-1 text-sm ${status.tone}`}>{status.text()}</p>}
+        {play && <PlayButton item={play} />}
+        {isAdmin && !manual && select('min-h-11 px-2', t('batch.pick'))}
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           {active?.can_cancel && (
-            <CancelButton name={song.title} busy={cancelling.cancelling.has(active.id)} onCancel={() => void cancelling.cancel(active.id)} onLost={() => details.current?.focus()} />
+            <CancelButton name={song.title} busy={cancelling.cancelling.has(active.id)} onCancel={() => void cancelling.cancel(active.id)} onLost={focusHeader} />
           )}
           {link && <ManualLink url={link} title={song.title} className="shrink-0" />}
           {/* aria-disabled rather than disabled, which would drop the focus. */}
@@ -154,22 +144,8 @@ export default function SearchCard({ song, isAdmin, job, refresh, picked, onPick
               {t(isAdmin ? 'search.download' : 'search.request')}
             </button>
           )}
-          {/* Read out when the phase changes, not as the numbers move. */}
-          <p role="status" className="sr-only">{spoken}</p>
         </div>
       </div>
-      <div id={panel} className="collapsible" data-open={open || undefined} role="group" aria-label={t('search.detailsNamed', title)}>
-        {/* The margins leave room for focus rings inside the clipped box. */}
-        <div className="-mx-2 -mb-2">
-          <div className="flex flex-col gap-3 px-2 pb-2">
-            <ChartDetails song={song} />
-            {song.genre && <p className="text-sm text-muted">{t('search.field.genre')}: {song.genre}</p>}
-            {/* Every part, including those the meters leave out. */}
-            <InstrumentBadges instruments={song.instruments ?? []} missing={song.missing_difficulties} />
-          </div>
-        </div>
-      </div>
-      {downchart.pending && <DownchartPrompt onAnswer={downchart.answer} />}
-    </li>
+    </SongCard>
   )
 }

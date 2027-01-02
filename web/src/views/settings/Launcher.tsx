@@ -1,5 +1,4 @@
-import Segmented from '../../components/Segmented'
-import { arrowKeys } from '../../hooks/arrowKeys'
+import Switch from '../../components/Switch'
 import { useLauncherSettings, type Launcher as LauncherState } from '../../hooks/useLauncher'
 import { t } from '../../i18n'
 import Hotkey from './Hotkey'
@@ -17,11 +16,9 @@ export default function Launcher({ launcher }: { launcher: LauncherState }) {
         <h3 className="eyebrow mr-auto">{t('launcher.settings')}</h3>
         <span className="badge">{t('common.thisNode')}</span>
       </div>
-      <div className="flex flex-col gap-1" onKeyDown={arrowKeys} data-launcher-toggle>
-        <span className="text-sm font-semibold">{t('launcher.enable')}</span>
-        <Segmented label={t('launcher.enable')} options={[['off', t('update.off')], ['on', t('update.on')]]} value={data.enabled ? 'on' : 'off'} onChange={(v) => void save({ enabled: v === 'on' })} />
+      <div className="-mx-2" data-launcher-toggle>
+        <Switch checked={data.enabled} hint={t('launcher.enableHint')} onChange={(enabled) => void save({ enabled })}>{t('launcher.enable')}</Switch>
       </div>
-      <p className="text-sm text-muted">{t('launcher.enableHint')}</p>
       <hr className="border-line" />
       <Hotkey hotkey={data.hotkey} save={save} />
       {error && <p role="alert" className="notice text-sm">{error}</p>}

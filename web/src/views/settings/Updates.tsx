@@ -2,8 +2,7 @@ import { codeText } from '../../api'
 import CopyButton from '../../components/CopyButton'
 import ErrorBanner from '../../components/ErrorBanner'
 import ReleaseNotes from '../../components/ReleaseNotes'
-import Segmented from '../../components/Segmented'
-import { arrowKeys } from '../../hooks/arrowKeys'
+import Switch from '../../components/Switch'
 import type { Updates as UpdateState } from '../../hooks/useUpdate'
 import { formatDate, formatDay, formatNumber, t } from '../../i18n'
 
@@ -39,12 +38,8 @@ export default function Updates({ updates }: { updates: UpdateState }) {
         {t('update.check')}
       </button>
 
-      <div className="flex flex-col gap-1.5">
-        <p className="text-sm font-semibold">{t('update.auto')}</p>
-        <div onKeyDown={arrowKeys}>
-          <Segmented label={t('update.auto')} options={[['on', t('update.on')], ['off', t('update.off')]]} value={status.auto_check ? 'on' : 'off'} onChange={(v) => updates.setAutoCheck(v === 'on')} />
-        </div>
-        <p className="text-sm text-muted">{t('update.autoHint')}</p>
+      <div className="-mx-2" data-auto-check>
+        <Switch checked={status.auto_check} hint={t('update.autoHint')} onChange={updates.setAutoCheck}>{t('update.auto')}</Switch>
       </div>
 
       {available && latest && (

@@ -1,7 +1,7 @@
 import { formatNumber, t } from '../../i18n'
 import type { ChartInstrument } from '../../types'
 import Icon, { type IconName } from '../Icon'
-import { difficultyName, formatDuration, instrumentName } from '../search/chart'
+import { difficultyName, instrumentName } from '../search/chart'
 
 // Clone Hero's difficulty codes, easiest first.
 const LEVELS = [['easy', 'E'], ['medium', 'M'], ['hard', 'H'], ['expert', 'X']] as const
@@ -37,47 +37,31 @@ function Meter({ name, color, instrument }: { name: string; color: string; instr
 
 interface Props {
   instruments?: ChartInstrument[] | null // null: not read yet, so nothing is said
-  durationMs?: number
-  /** Some part lacks difficulties; said when the pills alone would not show it. */
-  incomplete?: boolean
 }
 
 /**
- * What every list of songs shows of a chart: its length, which difficulties are
- * charted, and how hard each main instrument is.
+ * What every song card shows of a chart, also while closed: which difficulties
+ * are charted, and how hard each main instrument is.
  */
-export default function SongDetail({ instruments, durationMs, incomplete }: Props) {
-  if (!instruments && !durationMs) return null
-  const charted = LEVELS.filter(([id]) => instruments?.some((i) => i.tracks?.some((track) => track.difficulty === id)))
+export default function SongDetail({ instruments }: Props) {
+  if (!instruments) return null
+  const charted = LEVELS.filter(([id]) => instruments.some((i) => i.tracks?.some((track) => track.difficulty === id)))
   const levels = charted.map(([id]) => difficultyName(id)).join(', ')
   const described = levels ? t('search.charted', { levels }) : t('search.noLevels')
 
   return (
     <div data-song-detail className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:flex-col sm:items-end">
-      <div className="flex items-center gap-2">
-        {!!durationMs && (
-          <p className="badge text-secondary tabular-nums" title={t('chart.duration')}>
-            <span className="sr-only">{t('chart.duration')} </span>
-            {formatDuration(durationMs)}
-          </p>
-        )}
-        {instruments && (
-          <p className="flex gap-1" title={described}>
-            {LEVELS.map(([id, code]) => (
-              <span key={id} aria-hidden className={`grid size-6 place-items-center rounded-full border font-mono text-xs font-bold ${charted.some(([c]) => c === id) ? 'border-accent bg-accent text-accent-ink' : 'border-dashed border-line-strong text-muted'}`}>
-                {code}
-              </span>
-            ))}
-            <span className="sr-only">{described}</span>
-          </p>
-        )}
-      </div>
-      {instruments && (
-        <ul className="flex gap-1.5" aria-label={t('chart.meters')}>
-          {METERS.map(({ name, color }) => <Meter key={name} name={name} color={color} instrument={instruments.find((i) => i.name === name)} />)}
-        </ul>
-      )}
-      {incomplete && charted.length === LEVELS.length && <p className="badge border-warning/50 text-warning">{t('downchart.missing')}</p>}
+      <p className="flex gap-1" title={described}>
+        {LEVELS.map(([id, code]) => (
+          <span key={id} aria-hidden className={`grid size-6 place-items-center rounded-full border font-mono text-xs font-bold ${charted.some(([c]) => c === id) ? 'border-accent bg-accent text-accent-ink' : 'border-dashed border-line-strong text-muted'}`}>
+            {code}
+          </span>
+        ))}
+        <span className="sr-only">{described}</span>
+      </p>
+      <ul className="flex gap-1.5" aria-label={t('chart.meters')}>
+        {METERS.map(({ name, color }) => <Meter key={name} name={name} color={color} instrument={instruments.find((i) => i.name === name)} />)}
+      </ul>
     </div>
   )
 }

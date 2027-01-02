@@ -1,5 +1,6 @@
 // DOM actions behind the gamepad buttons.
 import { focus, openDialog, openPopup, stops } from './focus'
+import { collapseCard, moveFromHeader, openCard } from './gamepadCards'
 import { LAYERS, nearest } from './gamepadNearest'
 import { category, enterPanel, inPanel, inRail, movePane } from './gamepadPanes'
 import { dismiss, press } from './motion'
@@ -37,7 +38,7 @@ export function move(dx: number, dy: number) {
   if (!current || current === document.body || (dialog && !dialog.contains(current))) return focus(items[0])
   // The page's content as a whole, after the skip link: enter it at its top.
   if (current.tagName === 'MAIN') return focus(items.find((el) => current.contains(el)))
-  if (!dialog && movePane(current, dx, dy)) return
+  if (!dialog && (movePane(current, dx, dy) || moveFromHeader(current, dx, dy))) return
   focus(nearest(current, items, dx, dy))
 }
 
@@ -76,7 +77,10 @@ export function back() {
     left = el
     return el.blur()
   }
+  // An opened song card closes before the view does.
+  const card = openCard(standing())
   left = undefined
+  if (card) return collapseCard(card)
   // A view opened over the tabs, such as Settings.
   backButton()?.click()
 }
@@ -87,6 +91,7 @@ export function activateTarget() {
   const el = focused()
   if (!el || el.matches(':disabled, [aria-disabled="true"]')) return null
   if (el instanceof HTMLSelectElement) return 'change'
+  if (el.matches('[data-song-toggle]')) return el.getAttribute('aria-expanded') === 'true' ? 'collapse' : 'expand'
   // A row, a text field or a slider takes no click.
   return el.matches('button, a[href], input[type="checkbox"], input[type="radio"], input[type="file"], [role="option"]') ? 'select' : null
 }
@@ -96,6 +101,7 @@ export function backTarget() {
   const at = standing()
   if (at && inPanel(at)) return 'categories'
   if (focused()?.matches('input, textarea')) return 'back'
+  if (openCard(standing())) return 'collapse'
   const button = backButton()
   if (!button?.checkVisibility()) return null
   return button.matches('[data-close-settings]') ? 'closeSettings' : 'back'

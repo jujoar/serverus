@@ -20,8 +20,8 @@ export default function Switch({ checked, disabled, onChange, children, hint }: 
         {hint && <span className="block text-xs text-muted">{hint}</span>}
       </span>
       {/* The knob's side tells on from off, besides the color. */}
-      <span aria-hidden className={`flex h-6 w-11 shrink-0 items-center rounded-full border-2 px-0.5 ${checked ? 'justify-end border-accent bg-accent' : 'justify-start border-muted bg-page'} ${disabled ? 'opacity-(--disabled-opacity)' : ''}`}>
-        <span className={`size-4 rounded-full ${checked ? 'bg-accent-ink' : 'bg-muted'}`} />
+      <span aria-hidden className={`flex h-6 w-11 shrink-0 items-center rounded-full border-2 px-0.5 ${checked ? 'border-accent bg-accent' : 'border-muted bg-page'} ${disabled ? 'opacity-(--disabled-opacity)' : ''}`}>
+        <span className={`switch-knob size-4 rounded-full ${checked ? 'translate-x-5 bg-accent-ink' : 'bg-muted'}`} />
       </span>
     </button>
   )

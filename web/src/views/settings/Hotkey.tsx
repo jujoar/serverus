@@ -1,6 +1,6 @@
 import { codeText, type HotkeySetting, type LauncherChange } from '../../api'
-import Segmented from '../../components/Segmented'
-import { arrowKeys } from '../../hooks/arrowKeys'
+import Dropdown from '../../components/Dropdown'
+import Switch from '../../components/Switch'
 import { t } from '../../i18n'
 
 /** The shortcut that shows and hides Serverus on its PC. */
@@ -10,17 +10,18 @@ export default function Hotkey({ hotkey, save }: { hotkey: HotkeySetting; save: 
 
   return (
     <div className="flex flex-col gap-2" data-hotkey>
-      <h4 className="font-semibold">{t('hotkey.title')}</h4>
-      <div onKeyDown={arrowKeys} data-hotkey-toggle>
-        <Segmented label={t('hotkey.title')} options={[['off', t('update.off')], ['on', t('update.on')]]} value={hotkey.enabled ? 'on' : 'off'} onChange={(v) => void save({ hotkey_enabled: v === 'on' })} />
+      <div className="-mx-2" data-hotkey-toggle>
+        <Switch checked={hotkey.enabled} hint={t('hotkey.hint')} onChange={(on) => void save({ hotkey_enabled: on })}>{t('hotkey.title')}</Switch>
       </div>
-      <div className="flex flex-col gap-1" onKeyDown={arrowKeys} data-hotkey-combos>
-        <span className="text-sm font-semibold">{t('hotkey.combo')}</span>
-        {/* Choosing the one already chosen asks Windows again. */}
-        <Segmented label={t('hotkey.combo')} options={hotkey.combos.map((c) => [c, c] as const)} value={hotkey.combo} className="grid-cols-1 min-[30rem]:grid-cols-2" onChange={(combo) => void save({ hotkey: combo })} />
-      </div>
+      {/* Not there at all while off, so that the D-pad does not stop at it. */}
+      {hotkey.enabled && (
+        <div className="reveal flex flex-col gap-1" data-hotkey-combos>
+          <span id="hotkey-combo-label" className="text-sm font-semibold">{t('hotkey.combo')}</span>
+          {/* Choosing the one already chosen asks Windows again. */}
+          <Dropdown labelledBy="hotkey-combo-label" options={hotkey.combos.map((c) => ({ id: c, label: c }))} value={hotkey.combo} onSelect={(combo) => void save({ hotkey: combo })} />
+        </div>
+      )}
       <p role="status" data-hotkey-status className={`text-sm font-semibold ${!hotkey.enabled ? 'text-muted' : hotkey.registered ? 'text-success' : 'text-warning'}`}>{status}</p>
-      <p className="text-sm text-muted">{t('hotkey.hint')}</p>
       <p className="text-sm text-muted">{t('hotkey.notes')}</p>
       {!hotkey.window && <p className="notice text-sm">{t('hotkey.noWindow')}</p>}
     </div>

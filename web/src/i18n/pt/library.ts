@@ -3,6 +3,8 @@ import type en from '../en/library'
 const pt: Record<keyof typeof en, string> = {
   'song.chartedBy': 'Chart de {charter}',
   'song.folder': 'pasta',
+  'song.format': 'Formato',
+  'song.size': 'Tamanho',
   'song.deleteTitle': 'Excluir música?',
   'song.deleteMessage': '"{title}", de {artist}, será excluída permanentemente do disco.',
 
@@ -96,8 +98,6 @@ const pt: Record<keyof typeof en, string> = {
   'downchart.none': 'nenhuma',
   'instrument.guitar': 'guitarra',
   'instrument.bass': 'baixo',
-  'search.details': 'Detalhes',
-  'search.detailsNamed': 'Detalhes de {title}',
   'chart.instruments': 'Instrumentos',
   'chart.instrument': 'Instrumento',
   'chart.difficulty': 'Dificuldade',

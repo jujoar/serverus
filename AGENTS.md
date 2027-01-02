@@ -68,8 +68,9 @@
 9. **Credits Maintenance:**
    - Whenever a new community source, spreadsheet catalog or MIT reference project is integrated, update the **Credits & Acknowledgments** section of `README.md` and the in-app list (`web/src/views/settings/credits.ts`) in the same release, plus `NOTICE`/`LICENSE` if its license requires it.
    - After adding or upgrading a dependency or the Go toolchain, run `npm run notices` (in `web/`) to regenerate `THIRD_PARTY_NOTICES.txt`, which ships in the installer and inside the binary.
-10. **Canonical Song Details:**
-   - All song-list views (Search, Library, Recent, and future views like Setlists or YARG) MUST use the canonical song detail component (`web/src/components/song/SongDetail.tsx`), showing instrument intensities, `E/M/H/X` difficulties and duration, beside metadata with Clone Hero rich text stripped. Do not build a second variant.
+10. **Canonical Song Cards:**
+   - All song-list views (Library, Setlists, Search, Downloads, Recent, and future ones) MUST use the canonical collapsible card (`web/src/components/song/SongCard.tsx`, which shows `SongDetail.tsx`), with Clone Hero rich text stripped from names. Do not build a second variant.
+   - Closed, it shows only the cover, title, artist, charter, `E/M/H/X` difficulties, instruments and what cannot wait (a download's progress or status, "In library", a play's time and score). It holds **no action buttons**: those, and the other details (`SongFacts.tsx`, duration included), are for the open card. Closed, it is one D-pad stop.
    - "Generate difficulties" (`GenerateButton`) is rendered only for an admin and only when the server says `needs_downchart`; never a disabled placeholder. The browser never decides eligibility itself.
 
 11. **No External Links In The App:**
@@ -310,6 +311,13 @@ Developed on `release/v1.6.1`.
 - **Game detection** (`internal/launcher`): registry uninstall entries, Start menu and desktop shortcuts, launcher folders, a few fixed folders (no drive is ever walked), beside the songs folders, and the path of a running game, looked for every 15 s and kept as `clone_hero_seen`/`yarg_seen` in `config.json` (per node). **Re-scan** is `POST /api/launcher/scan` (admin).
 - **Animations** (`web/src/motion.css`, `web/src/hooks/motion.ts`): 200 ms at most, and none under `prefers-reduced-motion`. Only Escape, B, a backdrop click and × fade a dialog out; a close made by code is immediate.
 - **Still to check:** an elevated install and update on the ROG Ally (`netsh advfirewall firewall show rule name=Serverus verbose`), game detection with real installs, the real WebView2 window, and physical Xbox, PlayStation and Nintendo pads.
+
+### v1.6.2 — Compact song cards & Settings polish (implemented, awaiting review; version not yet bumped)
+Developed on `release/v1.6.2`. Frontend only.
+- **Song cards** (Rule 10): collapsible everywhere. A opens and closes a card, Right or Down from its header goes in, B or Escape closes it from anywhere inside; `X` (quick delete) works on open cards only (`web/src/hooks/gamepadCards.ts`). Search's batch checkbox is in the open card, and on every card once one song is picked.
+- **Language:** a `Dropdown` with live preview (`previewLanguage`); the button is held in place while the text around it changes length. Auto is still the `''` preference.
+- **Settings:** `Switch` for the game launcher, global shortcut and automatic update checks; the key combination is a `Dropdown`, there only while the shortcut is on.
+- **Still to check:** against a real node rather than a mock API, in the WebView2 window, and with a physical pad and screen reader.
 
 ### v2.0 — Community Catalog & Clone Hero Customization Studio
 - **Spreadsheet-Backed Community Catalog (Zero Go Bloat):** Parse public community spreadsheets covering setlists, performance/music video packs, custom highways (static and animated), venues and fret color profiles. Extract real cell hyperlinks, pack names, notes and credits with pure Go `.xlsx`/HTML parsing, never plain CSV, which strips URLs.

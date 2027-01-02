@@ -22,7 +22,7 @@ export const LANGUAGES = [
   ['fr', 'Français'],
 ] as const
 export type Locale = (typeof LANGUAGES)[number][0]
-/** The account preference: '' follows the browser. */
+/** The account preference: '' is Auto, which follows the browser. */
 export type Language = Preferences['language']
 
 const DICTIONARIES: Record<Locale, Dictionary> = { en, es, ja, pt, fr }
@@ -46,12 +46,19 @@ export function browserLocale(): Locale {
 let preference: Language = ''
 let active: Locale = 'en'
 
-function apply() {
-  preference = asLocale(localStorage.getItem(KEY)) ?? ''
-  active = preference || browserLocale()
+function show(language: Language) {
+  active = language || browserLocale()
   document.documentElement.lang = active
   listeners.forEach((notify) => notify())
 }
+
+function apply() {
+  preference = asLocale(localStorage.getItem(KEY)) ?? ''
+  show(preference)
+}
+
+/** Shows a language without saving it; with none, back to the saved one. */
+export const previewLanguage = (next?: Language) => show(next ?? preference)
 
 /** Applies the language, then follows other tabs and the browser's setting. */
 export function initLocale() {

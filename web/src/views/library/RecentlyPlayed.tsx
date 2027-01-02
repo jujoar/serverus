@@ -5,19 +5,17 @@ import { useRecentPlays } from '../../hooks/useRecentPlays'
 import { formatDate, t } from '../../i18n'
 import LibraryRow from './LibraryRow'
 
-function Played({ play: { played_at, score, new_best }, showGame }: { play: RecentSong; showGame: boolean }) {
+function Played({ play: { score, new_best }, showGame }: { play: RecentSong; showGame: boolean }) {
+  if (!score) return null
   return (
     <div className="flex max-w-full min-w-0 flex-col items-start gap-1">
-      <p className="text-xs text-muted">
-        {showGame && score && (
-          <span className="badge mr-2">
-            <span className="sr-only">{t('game.label')} </span>
-            {t(`game.${score.source_game ?? 'clone_hero'}`)}
-          </span>
-        )}
-        {t('played.at', { time: formatDate(played_at) })}
-      </p>
-      {score && <PlayedScore score={score} newBest={new_best} />}
+      {showGame && (
+        <span className="badge">
+          <span className="sr-only">{t('game.label')} </span>
+          {t(`game.${score.source_game ?? 'clone_hero'}`)}
+        </span>
+      )}
+      <PlayedScore score={score} newBest={new_best} />
     </div>
   )
 }
@@ -41,7 +39,10 @@ export default function RecentlyPlayed({ isAdmin }: { isAdmin: boolean }) {
       {read && !data.songs.length && !data.pending && <p className="card text-muted">{t('played.empty')}</p>}
       <ul className="flex flex-col gap-2" aria-label={t('library.view.recent')}>
         {data?.songs.map((play) => (
-          <LibraryRow key={play.song.id} song={play.song} isAdmin={isAdmin} detail={<Played play={play} showGame={showGame} />} />
+          <LibraryRow
+            key={play.song.id} song={play.song} isAdmin={isAdmin} detail={<Played play={play} showGame={showGame} />}
+            status={<p className="text-xs text-muted">{t('played.at', { time: formatDate(play.played_at) })}</p>}
+          />
         ))}
       </ul>
       {!!data?.unmatched && <p className="text-sm text-muted">{t('played.unmatched', { count: data.unmatched })}</p>}

@@ -1,10 +1,10 @@
-import type { Play, Song } from '../../api'
+import { artUrl, type Play, type Song } from '../../api'
 import PlayedScore from '../../components/PlayedScore'
-import { songMeta } from '../../components/song/meta'
 import SongActions from '../../components/song/SongActions'
-import SongDetail from '../../components/song/SongDetail'
+import SongCard from '../../components/song/SongCard'
+import SongFacts from '../../components/song/SongFacts'
 import { asGenerated, useGenerator } from '../../hooks/generate'
-import { formatDate, t } from '../../i18n'
+import { formatDate, formatNumber, t } from '../../i18n'
 
 interface Props {
   play: Play
@@ -21,32 +21,37 @@ export default function RecentRow({ play, showGame, last, isAdmin, busy, onShare
   const generator = useGenerator()
   // Absent once the song has left the library: then there is no chart to show.
   const song = play.song && asGenerated(play.song, generator)
-  const meta = song ? songMeta(song) : play.charter && t('song.chartedBy', { charter: play.charter })
+  const { score } = play
+
+  const status = (
+    <div className="mt-0.5 flex max-w-full flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted" data-played>
+      {last && <span className="eyebrow text-accent">{t('recent.lastPlayed')}</span>}
+      {/* The rows of a game of several differ by who played. */}
+      {play.players && score?.player && <span className="max-w-full truncate font-semibold">{score.player}</span>}
+      <span className="font-mono">{formatDate(play.played_at)}</span>
+      {score && <span className="font-mono font-semibold text-fg tabular-nums">{formatNumber(score.score)}</span>}
+      {score?.full_combo && <span className="badge border-accent/50 text-accent">{t('scorecard.badgeFc')}</span>}
+    </div>
+  )
 
   return (
-    <li className={`card flex flex-col gap-2 ${last ? 'mb-2 border-accent/60' : 'py-3'}`} data-row tabIndex={-1}>
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
-        <div className="min-w-0 sm:flex-1">
-          {last && <p className="eyebrow mb-1 text-accent">{t('recent.lastPlayed')}</p>}
-          <p className={`truncate font-semibold ${last ? 'text-xl' : ''}`} title={play.title}>{play.title}</p>
-          <p className="truncate text-sm">{play.artist}</p>
-          {meta && <p className="text-xs break-words text-muted">{meta}</p>}
-          <p className={`text-xs break-words text-muted ${last ? 'lcd mt-2' : 'mt-1 font-mono'}`}>
-            {showGame && (
-              <span className="badge mr-2">
-                <span className="sr-only">{t('game.label')} </span>
-                {t(`game.${play.source_game}`)}
-              </span>
-            )}
-            {/* The rows of a game of several differ by who played. */}
-            {play.players && play.score?.player && <span className="font-semibold">{play.score.player} · </span>}
-            {play.device_name} · {formatDate(play.played_at)}
-          </p>
-        </div>
-        {song && <SongDetail instruments={song.instruments} durationMs={song.duration_ms} incomplete={song.needs_downchart} />}
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-2 empty:hidden">
-        {play.score && <PlayedScore score={play.score} newBest={play.new_best} />}
+    <SongCard
+      title={play.title} artist={play.artist} charter={song?.charter || play.charter} instruments={song?.instruments}
+      art={song && artUrl(song.id, song.file_hash)} status={status} className={last ? 'mb-2 border-accent/60' : ''}
+    >
+      {song && <SongFacts album={song.album} year={song.year} genre={song.genre} durationMs={song.duration_ms} fileType={song.file_type} fileSize={song.file_size} />}
+      <p className="text-xs break-words text-muted">
+        {showGame && (
+          <span className="badge mr-2">
+            <span className="sr-only">{t('game.label')} </span>
+            {t(`game.${play.source_game}`)}
+          </span>
+        )}
+        {play.device_name}
+      </p>
+      {score && <PlayedScore score={score} newBest={play.new_best} />}
+      <div className="flex flex-wrap items-center gap-2">
+        {song?.needs_downchart && <span className="badge border-warning/50 text-warning">{t('downchart.missing')}</span>}
         {song ? (
           <SongActions
             song={song} isAdmin={isAdmin} onShare={onShare && (() => onShare(song))}
@@ -57,6 +62,6 @@ export default function RecentRow({ play, showGame, last, isAdmin, busy, onShare
           <span className="badge ml-auto">{t(play.source_game === 'yarg' ? 'recent.notInLibrary' : 'recent.removed')}</span>
         )}
       </div>
-    </li>
+    </SongCard>
   )
 }

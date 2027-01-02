@@ -2,6 +2,7 @@
 export default {
   'batch.all': 'すべて',
   'batch.selectAll': 'すべて選択',
+  'batch.pick': '選択',
   'batch.select': '{title} を選択',
   'batch.selectManual': '{title} は選択できません（手動ダウンロードのみ）',
   'batch.actions': '選択した曲',

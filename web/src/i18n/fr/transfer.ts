@@ -2,6 +2,7 @@
 export default {
   'batch.all': 'Tout',
   'batch.selectAll': 'Tout sélectionner',
+  'batch.pick': 'Sélectionner',
   'batch.select': 'Sélectionner {title}',
   'batch.selectManual': '{title} ne peut pas être sélectionné : téléchargement manuel uniquement',
   'batch.actions': 'Morceaux sélectionnés',

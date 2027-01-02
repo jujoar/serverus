@@ -3,6 +3,8 @@ import type en from '../en/library'
 const ja: Record<keyof typeof en, string> = {
   'song.chartedBy': '譜面: {charter}',
   'song.folder': 'フォルダ',
+  'song.format': '形式',
+  'song.size': 'サイズ',
   'song.deleteTitle': '曲を削除しますか？',
   'song.deleteMessage': '{artist}の「{title}」をディスクから完全に削除します。',
 
@@ -96,8 +98,6 @@ const ja: Record<keyof typeof en, string> = {
   'downchart.none': 'なし',
   'instrument.guitar': 'ギター',
   'instrument.bass': 'ベース',
-  'search.details': '詳細',
-  'search.detailsNamed': '{title}の詳細',
   'chart.instruments': '楽器',
   'chart.instrument': '楽器',
   'chart.difficulty': '難易度',

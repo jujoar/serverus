@@ -69,6 +69,8 @@ const es: Record<keyof typeof en, string> = {
   'app.restartBody': 'Detén e inicia Serverus para aplicar la nueva configuración y recarga esta página.',
 
   'gamepad.select': 'Elegir',
+  'gamepad.expand': 'Expandir',
+  'gamepad.collapse': 'Contraer',
   'gamepad.back': 'Volver',
   'gamepad.tabs': 'Pestañas',
   'gamepad.delete': 'Eliminar',

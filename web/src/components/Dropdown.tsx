@@ -6,7 +6,8 @@ interface Option<T> {
   id: T
   label: string
   hint?: string
-  preview: ReactNode // a miniature of what the option looks like
+  lang?: string // of a label in a language of its own
+  preview?: ReactNode // a miniature of what the option looks like
 }
 
 interface Props<T extends string> {
@@ -14,7 +15,7 @@ interface Props<T extends string> {
   options: readonly Option<T>[]
   value: T // the saved one
   onSelect: (id: T) => void
-  onPreview: (id?: T) => void // none: back to the saved one
+  onPreview?: (id?: T) => void // none: back to the saved one
 }
 
 /**
@@ -49,7 +50,7 @@ export default function Dropdown<T extends string>({ labelledBy, options, value,
     // What was previewed goes with the list, also when the whole view does.
     return () => {
       document.removeEventListener('pointerdown', outside, true)
-      preview.current()
+      preview.current?.()
     }
   }, [open])
 
@@ -79,8 +80,8 @@ export default function Dropdown<T extends string>({ labelledBy, options, value,
         aria-haspopup="listbox" aria-expanded={open} aria-controls={id} aria-labelledby={`${labelledBy} ${id}value`}
         onClick={() => (open ? close() : setOpen(true))}
       >
-        <span aria-hidden className="dropdown-preview">{current.preview}</span>
-        <span id={`${id}value`} className="mr-auto min-w-0">{current.label}</span>
+        {current.preview && <span aria-hidden className="dropdown-preview">{current.preview}</span>}
+        <span id={`${id}value`} lang={current.lang} className="mr-auto min-w-0">{current.label}</span>
         <Icon name="chevron" className="dropdown-chevron size-5" />
       </button>
       <ul ref={list} id={id} role="listbox" aria-labelledby={labelledBy} className="dropdown-list" hidden={!open} inert={!open}>
@@ -92,12 +93,12 @@ export default function Dropdown<T extends string>({ labelledBy, options, value,
               onSelect(option.id)
               close()
             }}
-            onFocus={() => onPreview(option.id)}
+            onFocus={() => onPreview?.(option.id)}
             // On movement only: a list opening under a resting pointer keeps its place.
             onPointerMove={(e) => e.pointerType === 'mouse' && document.activeElement !== e.currentTarget && e.currentTarget.focus({ preventScroll: true })}
           >
-            <span aria-hidden className="dropdown-preview">{option.preview}</span>
-            <span className="mr-auto min-w-0">
+            {option.preview && <span aria-hidden className="dropdown-preview">{option.preview}</span>}
+            <span lang={option.lang} className="mr-auto min-w-0">
               {option.label}
               {option.hint && <span className="block text-xs font-normal text-muted">{option.hint}</span>}
             </span>

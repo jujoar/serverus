@@ -69,6 +69,8 @@ export default {
   'app.restartBody': 'Stop and start Serverus to apply the new settings, then reload this page.',
 
   'gamepad.select': 'Select',
+  'gamepad.expand': 'Expand',
+  'gamepad.collapse': 'Collapse',
   'gamepad.back': 'Back',
   'gamepad.tabs': 'Tabs',
   'gamepad.delete': 'Delete',

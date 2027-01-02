@@ -1,4 +1,4 @@
-/* The list to pick a theme or a controller from (components/Dropdown.tsx). */
+/* The list to pick a theme, a language and the like from (components/Dropdown.tsx). */
 
 .dropdown { position: relative; }
 .dropdown-trigger {
