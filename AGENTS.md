@@ -1,7 +1,7 @@
 # AGENTS.md — Serverus
 
 ## Status
-**v1.6.3 complete** (v1.0: Phases 1–4 plus the downcharter from Phase 5; v1.1 to v1.6: see the Future Roadmap). On real hardware, only the Auto-Update from 1.3.0 to 1.5.0 on a ROG Ally has been verified so far; the real-game and other real-hardware checks are still open: see the **v1.5.0 validation checklist** below. Also pending: a manual pass with a real screen reader and a physical Xbox pad, and the "Still to check" items under v1.4.0. The v1.6.0 to v1.6.3 checks are the "Still to check" items under those versions. Planned work is in the Future Roadmap below. Releases follow the Release Checklist below, with notes taken from `CHANGELOG.md`. Build them with `scripts/build.ps1` (which also writes `dist/SHA256SUMS.txt`); icons, installer images, the social preview and Windows metadata come from `scripts/genassets`.
+**v1.7.0 complete** (v1.0: Phases 1–4 plus the downcharter from Phase 5; v1.1 to v1.7: see the Future Roadmap). On real hardware, only the Auto-Update from 1.3.0 to 1.5.0 on a ROG Ally has been verified so far; the real-game and other real-hardware checks are still open: see the **v1.5.0 validation checklist** below. Also pending: a manual pass with a real screen reader and a physical Xbox pad, and the "Still to check" items under v1.4.0. The v1.6.0 to v1.7.0 checks are the "Still to check" items under those versions. Planned work is in the Future Roadmap below. Releases follow the Release Checklist below, with notes taken from `CHANGELOG.md`. Build them with `scripts/build.ps1` (which also writes `dist/SHA256SUMS.txt`); icons, installer images, the social preview and Windows metadata come from `scripts/genassets`.
 
 ## Project Vision
 **Serverus** is a self-hosted, single-binary platform (*source of truth*) to manage, request, and synchronize rhythm game song libraries across multiple devices.
@@ -329,8 +329,8 @@ Developed on `release/v1.6.3`.
 - **Tones:** the symbols are cut out. `neutral` glyphs are white, and charcoal on Light; `color` discs are backed in charcoal on Light, behind the symbol only.
 - **Still to check:** the real WebView2 window, and the new glyphs and the switch with physical Xbox, PlayStation and Nintendo pads.
 
-### v1.7.0 — Custom Visuals (in progress on `release/v1.7.0`)
-The version stays 1.6.3 until the wrap-up after Phase 3. Phase 2: Google Sheets catalog import. Phase 3: P2P sync of visuals, with chart sync kept apart from an optional `video.*` sync, so that a handheld never pulls multi-GB packs unasked. All three phases are done; the wrap-up is not.
+### v1.7.0 — Custom Visuals (complete, version 1.7.0)
+Developed on `release/v1.7.0` in three phases: local visuals and song videos, the community sheet catalog, and P2P media sync, with chart sync kept apart from an optional `video.*` sync, so that a handheld never pulls multi-GB packs unasked.
 
 #### Phase 1: Local visuals, song videos and Smart Merge (done)
 With the Go standard library only.
@@ -375,6 +375,7 @@ With the Go standard library only.
 - The gamepad **Menu** button opens and closes that menu (it opened Settings until v1.6.3); **B** still leaves Settings. From an unpinned view, RB goes to the first pinned tab and LB to the last.
 
 ### v2.0 — Community Catalog & Clone Hero Customization Studio
+v1.7.0 shipped part of this early: the sheet catalog and its downloads, the Custom folder, song videos, Smart Merge and selective media sync. The list below is the original plan; check v1.7.0 before building from it.
 - **Spreadsheet-Backed Community Catalog (Zero Go Bloat):** Parse public community spreadsheets covering setlists, performance/music video packs, custom highways (static and animated), venues and fret color profiles. Extract real cell hyperlinks, pack names, notes and credits with pure Go `.xlsx`/HTML parsing, never plain CSV, which strips URLs.
   - **Credit-First UI (mandatory):** Every catalog card, install confirmation and download item prominently shows the exact pack/asset name, its category and notes (DLC coverage, offset notes, SD/HD), the developer/creator credit taken directly from the source, and the original community sheet's address as a static, copyable reference (never a link).
 - **One-Click Download & Setup (role-aware, with fallback):**
@@ -400,7 +401,7 @@ With the Go standard library only.
   - Add synced `PART VOCALS` karaoke, combining an online lyrics lookup (synced LRC and lyrics databases) with forced alignment or ASR.
 - Remote access guide (NordVPN Meshnet / Cloudflare Tunnel).
 - `beat-saber` provider (BeatSaver).
-- Custom backgrounds manager: direct URLs/uploads plus an optional `yt-dlp` adapter for YouTube, placing assets into Clone Hero's `Custom\Video Backgrounds` and `Custom\Image Backgrounds` and syncing `Custom\`.
+- Custom backgrounds from a direct URL or any YouTube address (v1.7.0 has uploads, catalog downloads and `Custom` sync).
 - Optional external webhook alerts (Discord / ntfy.sh).
 - Optional Discord bot, letting members of a Discord server request songs without a Serverus account.
 - Optional OAuth/SMTP, if ever needed.

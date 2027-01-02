@@ -2,6 +2,34 @@
 
 Notable changes to Serverus. A version's section becomes its GitHub release notes, which the app also shows as plain text (first 60 lines) under Settings → About: keep each bullet on one line, without tables or code blocks.
 
+## [1.7.0] - 2027-01-02
+
+Custom visuals and song videos, a community download catalog, and video sync between devices that you control.
+
+**Updating:** from 1.3.0 or newer, use **Settings → About**; 1.2.0 and older need one manual install.
+
+**Upgrade note:** update every device in your network to 1.7.0 before adding song videos: 1.6.x replaces the whole song folder when a chart updates.
+
+### Custom Visuals & Song Videos
+- New **Visuals** view for Clone Hero's `Custom` folder: highways, video highways, video backgrounds and image backgrounds, with streamed previews.
+- Admins upload files there and delete them to the Recycle Bin, unless this PC is set to delete permanently.
+- Expanded song cards show a song's video; admins add or remove `video.*` and set `video_start_time` on song folders (not `.sng`).
+- **Smart ZIP Merger** adds the videos of a Performance Mode `.zip` to the matching songs, in the background and without touching charts.
+
+### Community Catalog & Downloads
+- **Visuals → Catalog** comes with community Google Sheets: Performance Mode packs, highways and venues, and moocartoons' music video timecodes.
+- Admins download Google Drive and MEGA files and folders; from Singles folders, only videos for songs you have that lack one.
+- YouTube entries use `yt-dlp` and, if needed, a JavaScript runtime, downloaded only after an admin confirms and checked by SHA-256.
+- A sheet's timecode is written to `video_start_time` with its video. MediaFire, Dropbox folders and web pages stay manual (**Copy link**).
+
+### Navigation Menu
+- The **≡** menu (gamepad **Menu**) now lists every view; turning one off under **Settings → UI** only unpins it from the top bar.
+
+### Video Sync Between Devices
+- Adding or removing a song's `video.*` no longer counts as a chart change, so it never re-downloads the song.
+- Three switches under **Settings → Network**, per device and all off by default: image visuals (light), video visuals and song videos (large).
+- Sync only adds files: none is replaced or deleted, one you delete is not copied back, and progress is shown in bytes.
+
 ## [1.6.3] - 2027-01-02
 
 A quieter Search page and new controller button images.
